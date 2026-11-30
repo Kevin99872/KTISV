@@ -96,13 +96,19 @@ namespace KTISV.Services
         }
 
         /// <summary>送出指令但不等回應 —— 給推桿這種高頻更新用。</summary>
-        public void Post(string command, object? args = null)
+        /// <remarks>
+        /// 不能丟給 <c>Task.Run</c>:執行緒池不保證先排的先跑,拖動進度條或推桿時
+        /// 連續送出的同一個指令就可能互相超車,引擎最後停在「舊的那個值」,
+        /// 畫面卻顯示新的。直接呼叫的話,id 配發與 <see cref="_writeLock"/> 的排隊
+        /// (SemaphoreSlim 的非同步等待是先進先出)都照呼叫順序發生,寫進 socket
+        /// 的順序就跟呼叫順序一致。
+        /// </remarks>
+        public void Post(string command, object? args = null) => _ = PostAsync(command, args);
+
+        private async Task PostAsync(string command, object? args)
         {
-            _ = Task.Run(async () =>
-            {
-                try { await CallAsync(command, args); }
-                catch (Exception) { /* 推桿掉一次更新不值得打擾使用者 */ }
-            });
+            try { await CallAsync(command, args); }
+            catch (Exception) { /* 推桿掉一次更新不值得打擾使用者 */ }
         }
 
         private async Task ReadLoopAsync(CancellationToken cancellation)

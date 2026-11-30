@@ -38,6 +38,19 @@ namespace KTISV.ViewModels
             MusicEq = new EqViewModel("music", "影片 / 音樂 EQ", DefaultEqBands(), this);
             MicEq = new EqViewModel("mic", "麥克風 EQ", DefaultEqBands(), this);
             _process.DiagnosticReceived += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+
+            // 上次選的介面語言。切換時有存進 ui-settings.json,但啟動時從來沒讀回來,
+            // 所以每次重開都退回繁體中文。抑制回授:這只是還原,不是使用者剛改的。
+            _suppressPush = true;
+            try
+            {
+                LanguageIndex = Localization.IndexOf(_uiSettings.Language);
+                Localization.Current = _uiSettings.Language;
+            }
+            finally
+            {
+                _suppressPush = false;
+            }
         }
 
         private static readonly double[] EqFrequencies =
@@ -135,10 +148,18 @@ namespace KTISV.ViewModels
 
         public bool HasPlaylist => Playlist.Count > 0;
 
+        /// <summary>
+        /// 目前播放的歌是歌單裡的第幾首;不在歌單裡(例如直接點了搜尋結果)時是 -1。
+        /// </summary>
+        private int CurrentPlaylistIndex =>
+            CurrentTrack is null ? -1 : Playlist.IndexOf(CurrentTrack);
+
+        // 直接點搜尋結果播放時 CurrentTrack 不在歌單裡,IndexOf 是 -1 ——
+        // 以前照樣 +1 印出來,就變成「正在播放第 0 首」。
         public string PlaylistSummary => Playlist.Count == 0
             ? "歌單是空的 —— 從搜尋結果按「加入」"
             : $"{Playlist.Count} 首"
-              + (CurrentTrack is null ? "" : $"  ·  正在播放第 {Playlist.IndexOf(CurrentTrack) + 1} 首");
+              + (CurrentPlaylistIndex < 0 ? "" : $"  ·  正在播放第 {CurrentPlaylistIndex + 1} 首");
 
         private void RaisePlaylistChanged()
         {
@@ -1176,6 +1197,13 @@ namespace KTISV.ViewModels
                     if (sep.TryGetProperty("strength", out var s)) SeparationStrength = s.GetDouble() * 100;
                     if (sep.TryGetProperty("low_cut", out var lo)) SeparationLowCut = lo.GetDouble();
                     if (sep.TryGetProperty("high_cut", out var hi)) SeparationHighCut = hi.GetDouble();
+                    // 演算法說明裡留了顯示延遲的位置,但這個值以前從來沒被填過
+                    if (sep.TryGetProperty("latency_ms", out var lat)
+                        && lat.ValueKind == JsonValueKind.Number)
+                    {
+                        var latency = lat.GetDouble();
+                        SeparatorLatencyText = latency > 0 ? $"延遲約 {latency:0.#} ms。" : "";
+                    }
                 }
 
                 if (status.TryGetProperty("remove_vocals", out var rv)) RemoveVocals = rv.GetBoolean();
@@ -1215,6 +1243,14 @@ namespace KTISV.ViewModels
                 {
                     if (echo.TryGetProperty("enabled", out var on))
                         MicEchoEnabled = on.GetBoolean();
+                    if (echo.TryGetProperty("delay_ms", out var ms))
+                        MicEchoDelayMs = ms.GetDouble();
+                    if (echo.TryGetProperty("feedback", out var fb))
+                        MicEchoFeedback = fb.GetDouble() * 100;
+                    if (echo.TryGetProperty("mix", out var mix))
+                        MicEchoMix = mix.GetDouble() * 100;
+                    if (echo.TryGetProperty("damping", out var damping))
+                        MicEchoDamping = damping.GetDouble() * 100;
                 }
 
                 if (status.TryGetProperty("mic_denoise", out var dn)
@@ -1236,14 +1272,9 @@ namespace KTISV.ViewModels
                             ? $"底噪 {df.GetDouble():0.#} dB · 閘門門檻 {dt.GetDouble():0.#} dB"
                             : "";
                     }
-                    if (echo.TryGetProperty("delay_ms", out var ms))
-                        MicEchoDelayMs = ms.GetDouble();
-                    if (echo.TryGetProperty("feedback", out var fb))
-                        MicEchoFeedback = fb.GetDouble() * 100;
-                    if (echo.TryGetProperty("mix", out var mix))
-                        MicEchoMix = mix.GetDouble() * 100;
-                    if (echo.TryGetProperty("damping", out var damping))
-                        MicEchoDamping = damping.GetDouble() * 100;
+                    // 回音參數原本誤放在這個降噪區塊裡:狀態少了 mic_echo 時,上面的
+                    // echo 是 default,對它 TryGetProperty 會直接丟例外,後面所有欄位
+                    // (獨佔模式、緩衝大小、延遲)都套不上。已移回回音那一段。
                 }
 
                 DcDelaySuggestedMs =
@@ -1511,8 +1542,10 @@ namespace KTISV.ViewModels
                     case "track_finished":
                         // 單曲循環由引擎自己處理(Loop 旗標),這裡只管歌單推進。
                         // 兩者都開時以引擎的單曲循環優先,不會跳走。
+                        // 只有正在播的是歌單裡的歌才往下推。直接點搜尋結果聽的那首播完,
+                        // 不該突然跳去播歌單的第一首。
                         if (AutoAdvance && !Loop && Playlist.Count > 1
-                            && CurrentTrack is not null)
+                            && CurrentPlaylistIndex >= 0)
                         {
                             StatusText = "播放結束 —— 換下一首";
                             Advance(1);
@@ -1680,8 +1713,20 @@ namespace KTISV.ViewModels
         [RelayCommand]
         private async Task RefreshDevicesAsync()
         {
-            var result = await _client.CallAsync("get_devices", new { refresh = true });
-            var devices = result.Deserialize<DeviceList>() ?? new DeviceList();
+            // 這個指令綁在「重新掃描裝置」「重新偵測」按鈕上。AsyncRelayCommand 預設會把
+            // 未處理的例外丟回 UI 執行緒 —— 引擎還沒連上或已經斷線時按一下,整個程式就崩潰。
+            DeviceList devices;
+            try
+            {
+                var result = await _client.CallAsync("get_devices", new { refresh = true });
+                devices = result.Deserialize<DeviceList>() ?? new DeviceList();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"get_devices: {ex.Message}");
+                StatusText = $"無法取得裝置清單:{ex.Message}";
+                return;
+            }
 
             _suppressPush = true;
             try
@@ -1736,8 +1781,7 @@ namespace KTISV.ViewModels
         private void EvaluateSetupState()
         {
             _driverInstaller.Refresh();
-            CanInstallBundledDriver = _driverInstaller.IsAvailable
-                                      && _driverInstaller.HasDriverFiles;
+            CanInstallBundledDriver = _driverInstaller.CanInstall;
 
             var ready = HasVirtualInput && HasVirtualOutput;
             if (ready)
@@ -1761,8 +1805,7 @@ namespace KTISV.ViewModels
             SetupMessage = "";
             OfferTestSigning = false;
             _driverInstaller.Refresh();
-            CanInstallBundledDriver = _driverInstaller.IsAvailable
-                                      && _driverInstaller.HasDriverFiles;
+            CanInstallBundledDriver = _driverInstaller.CanInstall;
             ShowSetupWizard = true;
         }
 

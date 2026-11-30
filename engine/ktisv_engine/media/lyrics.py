@@ -485,6 +485,28 @@ def pick_language(available: dict, wanted: str = "") -> str | None:
     return next(iter(available), None)
 
 
+def pick_auto_caption(available: dict, wanted: str = "") -> str | None:
+    """從自動字幕裡挑一個。
+
+    自動字幕的清單跟上傳者字幕不一樣:除了影片原本語言的那一軌(yt-dlp 標成
+    ``<語言>-orig``),其餘全是 YouTube **把它機器翻譯**成各國語言的版本 ——
+    一支英文歌也會列出 zh-Hant、ja、ko…。照 PREFERRED_LANGUAGES 直接挑的話,
+    英文歌會拿到機器翻成中文的「歌詞」,跟歌手唱的完全對不上。
+
+    所以沒指定語言時先拿原文那一軌;指定了就照使用者的意思(他可能真的想看翻譯),
+    但同一個語言有原文版時優先原文。舊版 yt-dlp 沒有 ``-orig`` 標記時退回原本的挑法。
+    """
+    if not available:
+        return None
+    if wanted:
+        original = f"{wanted}-orig"
+        return original if original in available else pick_language(available, wanted)
+    originals = [key for key in available if key.endswith("-orig")]
+    if originals:
+        return originals[0]
+    return pick_language(available)
+
+
 def fetch_youtube(url: str, options=None, language: str = "") -> Lyrics:
     """取得 YouTube 影片附帶的字幕。
 
@@ -522,7 +544,8 @@ def fetch_youtube(url: str, options=None, language: str = "") -> Lyrics:
     for key, label in (("subtitles", "youtube-manual"),
                        ("automatic_captions", "youtube-auto")):
         tracks = info.get(key) or {}
-        chosen = pick_language(tracks, language)
+        chosen = (pick_auto_caption(tracks, language) if key == "automatic_captions"
+                  else pick_language(tracks, language))
         if not chosen:
             continue
         text = _download_track(tracks[chosen])

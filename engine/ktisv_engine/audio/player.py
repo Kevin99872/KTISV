@@ -63,6 +63,11 @@ class StemPlayer:
             self._position = 0
             self._finished = False
             self.title = title
+            # 新歌從淡入開始。播放中換歌時傳輸增益還停在 1.0,不歸零的話新歌會
+            # 在一個 block 之內從無到滿格,前一首被切斷的那一刀也直接接上去 —— 就是一聲爆音。
+            self._transport.snap(0.0)
+            if self._playing:
+                self._transport.target = 1.0
 
     def waveform(self, bins: int = 1200) -> dict:
         """給前端畫音軌用的包絡:每一格取 RMS,量化成 0–255。

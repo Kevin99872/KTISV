@@ -171,9 +171,18 @@ class IpcServer:
             client.send({"id": None, "ok": False, "error": f"JSON 解析失敗: {exc}"})
             return
 
+        # 合法的 JSON 不一定是物件 —— `[1, 2]` 或 `"hi"` 一樣解析得過。直接拿去
+        # .get() 會丟 AttributeError,而這裡在 reader 執行緒上、不在下面那個
+        # try 裡,例外會一路衝出去把整條連線收掉。
+        if not isinstance(message, dict):
+            client.send({"id": None, "ok": False, "error": "訊息必須是 JSON 物件"})
+            return
+
         msg_id = message.get("id")
         cmd = message.get("cmd") or ""
         args = message.get("args") or {}
+        if not isinstance(args, dict):
+            args = {}
 
         if not client.authenticated:
             if cmd != "hello":

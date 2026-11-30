@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -47,6 +48,12 @@ namespace KTISV.Services
             DriverDirectory is null ? "" : Path.Combine(DriverDirectory, "install-driver.ps1");
 
         public bool IsAvailable => DriverDirectory is not null && File.Exists(ScriptPath);
+
+        /// <summary>
+        /// 驅動檔、安裝腳本、nefconw.exe 三樣都齊了,按「安裝」才有機會成功。
+        /// 少了 nefconw.exe 時腳本一定在提權之後以結束碼 6 失敗 —— 使用者白按一次 UAC。
+        /// </summary>
+        public bool CanInstall => IsAvailable && HasDriverFiles && HasNefcon;
 
         /// <summary>安裝驅動。<paramref name="testSigning"/> 是簽章被拒時的最後手段。</summary>
         public Task<DriverInstallResult> InstallAsync(bool testSigning = false) =>
@@ -98,14 +105,22 @@ namespace KTISV.Services
             }
         }
 
-        private Task<int> RunPowerShellAsync(string[] extraArgs, string logPath, bool elevate)
+        private async Task<int> RunPowerShellAsync(string[] extraArgs, string logPath, bool elevate)
         {
             // UAC 提權(Verb=runas)必須 UseShellExecute=true,而那時就不能重導向
             // 標準輸出。所以讓 PowerShell 自己把所有輸出串流寫進暫存檔,事後再讀。
+            //
+            // 腳本若不是走自己的 exit N、而是被未處理的例外中斷,例外訊息不屬於任何
+            // 輸出串流,*> 收不到 —— 它只會印在看不見的主控台上,記錄裡什麼都沒有,
+            // 使用者只看到「結束碼 1」。所以包一層 try/catch 把例外寫進記錄,並明確回報 1。
             var args = string.Join(" ", extraArgs);
+            var log = Quote(logPath);
             var command =
-                $"& {Quote(ScriptPath)} -DriverPath {Quote(DriverDirectory!)} {args} " +
-                $"*> {Quote(logPath)}; exit $LASTEXITCODE";
+                "$code = 1; " +
+                $"try {{ & {Quote(ScriptPath)} -DriverPath {Quote(DriverDirectory!)} {args} *> {log}; " +
+                "$code = $LASTEXITCODE } " +
+                $"catch {{ $_ | Out-File -Append -FilePath {log}; $code = 1 }}; " +
+                "exit $code";
 
             var info = new ProcessStartInfo
             {
@@ -122,27 +137,29 @@ namespace KTISV.Services
 
             if (elevate) info.Verb = "runas";
 
-            var process = Process.Start(info);
-            if (process is null)
+            Process? started;
+            try
             {
-                // 使用者在 UAC 對話框按了「否」
-                throw new OperationCanceledException();
+                started = Process.Start(info);
             }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
+            {
+                // 使用者在 UAC 對話框按了「否」。ShellExecute 在這種情況是丟
+                // ERROR_CANCELLED,不是回傳 null —— 只看 null 的話,取消會被當成
+                // 「執行安裝腳本失敗」顯示成錯誤。
+                throw new OperationCanceledException("使用者未同意提權", ex);
+            }
+            if (started is null) throw new OperationCanceledException();
 
-            var tcs = new TaskCompletionSource<int>();
-            process.EnableRaisingEvents = true;
-            process.Exited += (_, _) =>
-            {
-                tcs.TrySetResult(process.ExitCode);
-                process.Dispose();
-            };
-            if (process.HasExited)
-            {
-                tcs.TrySetResult(process.ExitCode);
-                process.Dispose();
-            }
-            return tcs.Task;
+            // 直接等它結束。原本在 Exited 事件裡 Dispose,和下面 HasExited 的檢查
+            // 會互搶:事件先跑完的話,這裡就是在碰一個已經 Dispose 的物件。
+            using var process = started;
+            await process.WaitForExitAsync();
+            return process.ExitCode;
         }
+
+        /// <summary>Win32 ERROR_CANCELLED:使用者取消了 UAC 提權。</summary>
+        private const int ErrorCancelled = 1223;
 
         /// <summary>PowerShell 單引號字串:內部的單引號要成對加倍。</summary>
         private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";

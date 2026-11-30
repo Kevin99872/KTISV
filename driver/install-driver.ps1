@@ -295,11 +295,23 @@ if ($certs) {
 
 # 2. 加入驅動存放區
 Write-Step "將驅動加入驅動程式存放區…"
-$addOutput = pnputil /add-driver $inf.FullName /install 2>&1 | Out-String
-Write-Host $addOutput.Trim().Split("`n")[-1].Trim() -ForegroundColor DarkGray
+# 這一段要暫時放下 Stop。Windows PowerShell 5.1 在 $ErrorActionPreference = "Stop"
+# 時,原生程式只要往 stderr 寫一個字、又被 2>&1 合併進來,就會變成終止錯誤 ——
+# 腳本當場中斷、走不到下面的 exit 7,簽章被拒時使用者拿不到對應的說明。
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    $addOutput = pnputil /add-driver $inf.FullName /install 2>&1 | Out-String
+    $addExit = $LASTEXITCODE
+}
+finally {
+    $ErrorActionPreference = $previousPreference
+}
+$lastLine = @($addOutput.Trim() -split "`n")[-1]
+if ($lastLine) { Write-Host $lastLine.Trim() -ForegroundColor DarkGray }
 
-if ($LASTEXITCODE -ne 0) {
-    Write-Err "pnputil 失敗(結束碼 $LASTEXITCODE)"
+if ($addExit -ne 0) {
+    Write-Err "pnputil 失敗(結束碼 $addExit)"
     if ($addOutput -match "0x800B0109|signature|簽章") {
         Write-Host ""
         Write-Warn "這看起來是驅動簽章被拒絕。"

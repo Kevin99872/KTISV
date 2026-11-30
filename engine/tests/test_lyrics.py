@@ -167,7 +167,8 @@ def test_sidecar() -> None:
               result.lines[0].text if result.lines else "(空)")
 
 
-def test_language_pick() -> None:
+def test_language_pick_basic() -> None:
+    # 原本跟下面的 test_language_pick 同名,被後者蓋掉,這幾項從來沒有執行過
     print("字幕語言選擇")
     check("優先繁中",
           L.pick_language({"en": [], "zh-Hant": [], "ja": []}) == "zh-Hant")
@@ -308,11 +309,28 @@ def test_language_pick() -> None:
     check("只有一種語言就用它", L.pick_language({"ko": []}) == "ko")
 
 
+def test_auto_caption_pick() -> None:
+    """自動字幕清單裡除了原文,其餘全是機器翻譯。"""
+    print("自動字幕挑選")
+    # 一支英文歌的自動字幕:en-orig 是原文,其他(包含 zh-Hant)都是機器翻的
+    english_song = {"en-orig": [], "en": [], "zh-Hant": [], "ja": [], "ko": []}
+    check("沒指定語言時拿原文,不拿機器翻成中文的",
+          L.pick_auto_caption(english_song) == "en-orig",
+          str(L.pick_auto_caption(english_song)))
+    check("指定的語言有原文版時用原文",
+          L.pick_auto_caption(english_song, "en") == "en-orig")
+    check("明確指定翻譯語言時照辦",
+          L.pick_auto_caption(english_song, "ja") == "ja")
+    check("舊版 yt-dlp 沒有 -orig 標記時照偏好挑",
+          L.pick_auto_caption({"en": [], "zh-Hant": []}) == "zh-Hant")
+    check("沒有自動字幕回 None", L.pick_auto_caption({}) is None)
+
+
 def main() -> int:
     tests = (test_lrc, test_vtt, test_srt, test_plain, test_auto_detect,
-             test_dedupe, test_sidecar, test_language_pick, test_current_index,
+             test_dedupe, test_sidecar, test_language_pick_basic, test_current_index,
              test_ass, test_ttml, test_json3,
-             test_auto_detect_new, test_language_pick)
+             test_auto_detect_new, test_language_pick, test_auto_caption_pick)
     for fn in tests:
         fn()
         print()

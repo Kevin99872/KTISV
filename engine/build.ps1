@@ -69,6 +69,9 @@ try {
         Write-Host "要隨前端一起發佈,把整個 dist\ktisv-engine\ 複製到前端輸出資料夾下的 engine-bin\。"
     } else {
         Write-Host "產物 selftest 有缺項,請見上方輸出。" -ForegroundColor Yellow
+        # 明確回報失敗。不寫 exit 的話,單獨執行這支腳本時結束碼是 0,
+        # 自動化流程會把一個缺東西的產物當成成功。
+        exit 1
     }
 }
 finally {

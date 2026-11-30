@@ -442,6 +442,10 @@ def main() -> int:
 
         client.sock.sendall(b"{ this is not json }\n")
         check("壞掉的 JSON 不會弄死引擎", client.call("ping") is not None)
+
+        # 合法但不是物件的 JSON:以前會在 reader 執行緒丟 AttributeError,連線直接斷掉
+        client.sock.sendall(b"[1, 2, 3]\n")
+        check("不是物件的 JSON 不會斷線", client.call("ping") is not None)
         print()
 
     finally:

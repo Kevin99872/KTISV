@@ -62,7 +62,7 @@
 
                             <TextBlock Classes="hint" Foreground="#8d97a5"
                                        IsVisible="{Binding !CanInstallBundledDriver}"
-                                       Text="driver 資料夾裡還沒有驅動檔。請依該資料夾的 README.md 下載後放入,再重新開啟這個精靈。"/>
+                                       Text="driver 資料夾裡的驅動檔還沒備齊(需要 .inf 與 nefconw.exe)。請依該資料夾的 README.md 執行 fetch-driver.ps1 下載後,再重新開啟這個精靈。"/>
                             <Button Content="開啟專案頁面" HorizontalAlignment="Left"
                                     IsVisible="{Binding !CanInstallBundledDriver}"
                                     Command="{Binding OpenUrlCommand}"

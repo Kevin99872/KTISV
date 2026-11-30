@@ -583,7 +583,12 @@ class Session:
                 stems = {"mix": audio}
 
             self._check_cancel()
-            self.engine.player.load(stems, title=info.title)
+            player = self.engine.player
+            if self.engine.running and player.playing:
+                # 前一首還在放:先讓它走完 8 ms 的淡出再換,不要從波形中間一刀切斷
+                player.pause()
+                time.sleep(0.03)
+            player.load(stems, title=info.title)
             self.media = info
             self._apply_separation()
 

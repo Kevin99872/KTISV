@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -115,7 +116,10 @@ def count_clips(samplerate: int) -> tuple[list[np.ndarray], bool]:
             if _speak_to_wav(words, staged):
                 for src, dst in zip(staged, paths):
                     try:
-                        os.replace(src, dst)
+                        # 不能用 os.replace:暫存目錄與 KTISV_DATA_DIR 可能在不同磁碟,
+                        # 跨磁碟時 os.replace 會失敗,快取永遠存不進去,每次校準都
+                        # 只能退回嗶聲。shutil.move 會在需要時改成複製再刪除。
+                        shutil.move(src, dst)
                     except Exception:
                         pass
 
