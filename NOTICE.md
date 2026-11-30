@@ -105,20 +105,6 @@ MPL 是檔案層級的弱 copyleft:只有**修改過的 MPL 檔案**需要開源
 > `imageio-ffmpeg` 這個 **Python 封裝**是 BSD,但它**內附的 ffmpeg binary**
 > 是 GPL v3 —— 兩者要分開看。
 
-### 研究與訓練(Python)
-
-| 元件 | 版本 | 授權 |
-|---|---|---|
-| PyTorch | 2.13.0+cu130 | Apache-2.0 AND BSD-2/3-Clause AND BSL-1.0 AND MIT |
-| torchaudio | 2.11.0+cu130 | BSD |
-| Demucs(程式碼) | 4.1.0 | MIT |
-| einops | 0.8.2 | MIT |
-| julius | 0.2.8 | MIT |
-| soundfile | 0.14.0 | BSD-3-Clause |
-| libsndfile(soundfile 內附) | — | LGPL-2.1 |
-| requests | 2.34.2 | Apache-2.0 |
-| fast-bss-eval | — | MIT |
-
 ---
 
 ## 🔶 不隨專案散布,但使用者會裝的東西
@@ -174,7 +160,6 @@ KTISV 可以從影片網站下載音訊供本機使用。這些檔案:
 - 是版權內容,**不可再散布**
 - 其分離結果是衍生物,**同樣不可再散布**
 - 存放於 `%LOCALAPPDATA%\KTISV\cache\`,不在專案內
-- `research/.gitignore` 已設定排除所有音訊檔,避免誤推上公開 repo
 
 使用者需自行遵守所在地的著作權法規與各平台服務條款。
 

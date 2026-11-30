@@ -50,7 +50,8 @@
 | **一個 App 就好** | 發佈產物自帶 .NET 與 Python 引擎,目標電腦什麼都不用裝 |
 
 介面分四個分頁:**YouTube 搜尋**、**卡拉 OK 設定**、**EQ 調整**、**其他設定**;
-首次啟動有設定精靈。介面支援正體中文與英文。
+首次啟動有設定精靈。介面支援正體中文與英文,切換後立即生效(引擎回報的例外訊息仍是中文)。
+按「儲存設定」存下的推桿、EQ、效果、分離與裝置選擇,下次開啟時自動載回。
 
 ## 專案結構
 
@@ -60,6 +61,7 @@ KTISV/                  ← 版本庫根目錄
 │  ├─ Views/            四個分頁的 XAML + 設定精靈
 │  ├─ ViewModels/       MVVM 的 VM 層,所有對引擎的指令都從這裡送出
 │  ├─ Services/         引擎行程管理、TCP 客戶端、參數批次送出、驅動安裝、在地化
+│  ├─ Localizing/       XAML 的翻譯標記 {l:Tr '…'}
 │  ├─ Controls/         自訂控制項(電平表、數值輸入框)
 │  └─ Assets/ktisv.ico  應用程式圖示
 ├─ engine/              Python 即時音訊引擎 —— 執行期的本體
@@ -71,16 +73,12 @@ KTISV/                  ← 版本庫根目錄
 │     └─ session.py     指令分派 —— 前端看得到的所有指令都在這裡
 ├─ driver/              選用的虛擬音效卡驅動(版本庫裡只有腳本,二進位另外抓)
 ├─ installer/           Inno Setup 打包 → KTISV-Setup.exe
-├─ research/            自訓輕量分離模型的訓練與評估。**不參與執行期**
 ├─ docs/                品牌資產(可縮放的圖示)
 └─ publish.ps1          一鍵產出可散布的整包
 ```
 
 前端啟動時自己把引擎行程拉起來、從 stdout 讀出埠號與 token 再連上 localhost TCP,
 關閉時一併收掉 —— 你不需要手動啟動引擎。
-
-> `research/` 刻意與 `engine/` 分開:訓練相依(PyTorch GPU 版約 2 GB)不該進入要發佈的
-> 即時引擎。發佈產物完全不含 `research/`。
 
 ## 快速上手(使用者)
 
@@ -128,6 +126,8 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1   # 安�
 ```bash
 cd engine
 python -m tests.test_dsp        # 離線 DSP —— 不開任何裝置,隨時可跑
+python -m tests.test_settings   # 設定存檔與還原的往返 —— 不開任何裝置
+python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
 python -m tests.test_ipc        # 端對端:啟動真的引擎行程,走一輪所有指令
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)
 python -m tests.test_loopback   # VB-CABLE 回送:驗證對端到底收到什麼
@@ -136,6 +136,10 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 
 前端用編譯期繫結(`AvaloniaUseCompiledBindingsByDefault`),繫結路徑打錯會在
 `dotnet build` 就報錯 —— 建置通過本身就是一層驗證。
+
+介面字串以中文原文當鍵:XAML 寫 `{l:Tr '麥克風'}`、C# 寫 `L.T("麥克風")` 或
+`L.F("已加入 {0} 首", n)`,英文放在 `KTISV/Services/LocalizationEnglish.cs`。
+這兩種寫法不受編譯期檢查,少了英文時畫面會顯示中文原文。
 
 ## 文件
 
@@ -146,9 +150,6 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 | [NOTICE.md](NOTICE.md) | 第三方元件與授權,以及散布時的義務(**Demucs 權重那節務必先讀**) |
 | [SIGNING.md](SIGNING.md) | 程式碼簽章 |
 | [driver/README.md](driver/README.md) | 為什麼一定要驅動、各方案比較、自帶驅動的作法 |
-| [research/MODELS.md](research/MODELS.md) | 現成分離模型比較與選型理由 |
-| [research/DATASETS.md](research/DATASETS.md) | 語料調查與授權能不能商用 |
-| [research/TRAINING.md](research/TRAINING.md) | 訓練管線、損失函數、評估指標與實測結果 |
 
 ## 圖示與配色
 

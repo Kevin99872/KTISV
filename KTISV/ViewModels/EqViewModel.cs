@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KTISV.Models;
 using KTISV.Services;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.ViewModels
 {
@@ -90,8 +91,8 @@ namespace KTISV.ViewModels
 
         /// <summary>兩端會自動變成 shelf,那時 Q 控制的是轉折斜率而不是頻寬。</summary>
         public string ShapeTip => _owner.IsShelf(this)
-            ? "這一段在最外側,會自動變成 shelf;Q 控制的是轉折斜率。"
-            : "peaking:Q 越大影響的頻率範圍越窄。";
+            ? L.T("這一段在最外側,會自動變成 shelf;Q 控制的是轉折斜率。")
+            : L.T("peaking:Q 越大影響的頻率範圍越窄。");
 
         partial void OnGainDbChanged(double value)
         {
@@ -156,11 +157,13 @@ namespace KTISV.ViewModels
         private readonly IEqBridge _bridge;
         private bool _suppress;
 
-        public EqViewModel(string target, string title,
+        private readonly string _titleKey;
+
+        public EqViewModel(string target, string titleKey,
                            IEnumerable<EqBandSpec> bands, IEqBridge bridge)
         {
             Target = target;
-            Title = title;
+            _titleKey = titleKey;
             _bridge = bridge;
             Bands = [];
             Bands.CollectionChanged += (_, _) => RaiseStructureChanged();
@@ -168,7 +171,13 @@ namespace KTISV.ViewModels
         }
 
         public string Target { get; }
-        public string Title { get; }
+        public string Title => L.T(_titleKey);
+
+        public void RefreshLanguage()
+        {
+            OnPropertyChanged(string.Empty);
+            foreach (var band in Bands) band.RaiseShapeTip();
+        }
         public ObservableCollection<EqBandViewModel> Bands { get; }
 
         [ObservableProperty] private bool _isEnabled = true;
@@ -179,7 +188,7 @@ namespace KTISV.ViewModels
 
         /// <summary>防削波目前壓低了多少。沒有壓低時不顯示數字,免得像是出了什麼事。</summary>
         public string HeadroomText => IsEnabled && IsAutoHeadroom && HeadroomDb > 0.05
-            ? $"整體 −{HeadroomDb:0.0} dB"
+            ? L.F("整體 −{0:0.0} dB", HeadroomDb)
             : "";
 
         partial void OnHeadroomDbChanged(double value) => OnPropertyChanged(nameof(HeadroomText));
@@ -220,7 +229,7 @@ namespace KTISV.ViewModels
         public bool CanAddBand => Bands.Count < MaxBands;
         public bool CanRemoveBand => Bands.Count > 1;
 
-        public string BandSummary => $"{Bands.Count} 段";
+        public string BandSummary => L.F("{0} 段", Bands.Count);
 
         /// <summary>最低與最高的那一段由引擎自動當成 shelf。</summary>
         public bool IsShelf(EqBandViewModel band)

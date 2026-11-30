@@ -1,4 +1,5 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:KTISV.Localizing"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KTISV.ViewModels"
              xmlns:models="using:KTISV.Models"
@@ -16,21 +17,21 @@
             <DockPanel LastChildFill="True">
 
                 <StackPanel DockPanel.Dock="Top" Spacing="10">
-                    <TextBlock Classes="heading" Text="搜尋"/>
+                    <TextBlock Classes="heading" Text="{l:Tr '搜尋'}"/>
 
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <TextBox Grid.Column="0" Text="{Binding SourceInput}"
-                                 PlaceholderText="輸入歌名關鍵字,或貼上 YouTube 網址 / 本機檔案路徑"
+                                 PlaceholderText="{l:Tr '輸入歌名關鍵字,或貼上 YouTube 網址 / 本機檔案路徑'}"
                                  VerticalContentAlignment="Center">
                             <TextBox.KeyBindings>
                                 <KeyBinding Gesture="Enter"
                                             Command="{Binding LoadSourceCommand}"/>
                             </TextBox.KeyBindings>
                         </TextBox>
-                        <Button Grid.Column="1" Classes="accent" Content="搜尋 / 載入"
+                        <Button Grid.Column="1" Classes="accent" Content="{l:Tr '搜尋 / 載入'}"
                                 Command="{Binding LoadSourceCommand}"
                                 IsEnabled="{Binding !IsBusy}"/>
-                        <Button Grid.Column="2" Content="瀏覽…"
+                        <Button Grid.Column="2" Content="{l:Tr '瀏覽…'}"
                                 Command="{Binding BrowseCommand}"/>
                     </Grid>
 
@@ -43,10 +44,10 @@
                         <TextBlock Grid.Column="0" Classes="hint"
                                    VerticalAlignment="Center"
                                    Text="{Binding SearchHint}"/>
-                        <Button Grid.Column="1" Classes="tiny" Content="全部加入歌單"
+                        <Button Grid.Column="1" Classes="tiny" Content="{l:Tr '全部加入歌單'}"
                                 Command="{Binding AddAllResultsCommand}"
                                 IsVisible="{Binding HasSearchResults}"/>
-                        <Button Grid.Column="2" Classes="tiny" Content="清除"
+                        <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '清除'}"
                                 Command="{Binding ClearSearchCommand}"
                                 IsVisible="{Binding HasSearchResults}"/>
                     </Grid>
@@ -70,7 +71,7 @@
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Classes="value"
                                                Text="{Binding DurationText}"/>
-                                    <Button Grid.Column="2" Classes="tiny" Content="＋ 歌單"
+                                    <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '＋ 歌單'}"
                                             Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}"
                                             CommandParameter="{Binding}"/>
                                 </Grid>
@@ -89,17 +90,17 @@
 
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Grid.Column="0" Classes="heading" Text="歌詞"/>
+                        <TextBlock Grid.Column="0" Classes="heading" Text="{l:Tr '歌詞'}"/>
                         <TextBlock Grid.Column="1" Classes="hint" Margin="10,0,0,0"
                                    VerticalAlignment="Center"
                                    Text="{Binding Lyrics.SourceLabel}"/>
-                        <Button Grid.Column="2" Classes="tiny" Content="重新尋找"
+                        <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '重新尋找'}"
                                 Command="{Binding RefreshLyricsCommand}"/>
                     </Grid>
 
                     <!-- 字級調整 -->
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <TextBlock Grid.Column="0" Classes="label" Text="字級"/>
+                        <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '字級'}"/>
                         <Slider Grid.Column="1" Minimum="12" Maximum="48"
                                 Value="{Binding Lyrics.FontSize}"/>
                         <TextBlock Grid.Column="2" Classes="value" Width="34"
@@ -107,16 +108,16 @@
                     </Grid>
 
                     <StackPanel Spacing="4" IsVisible="{Binding Lyrics.HasLanguages}">
-                        <TextBlock Classes="label" Text="字幕語言"/>
+                        <TextBlock Classes="label" Text="{l:Tr '字幕語言'}"/>
                         <ComboBox ItemsSource="{Binding Lyrics.Languages}"
                                   SelectedItem="{Binding Lyrics.SelectedLanguage}"
                                   DisplayMemberBinding="{Binding Display}"
                                   HorizontalAlignment="Stretch"/>
                         <TextBlock Classes="hint"
-                                   Text="標「自動生成」的是 YouTube 機器聽打的,斷句與用字常有錯;上傳者自己提供的比較準。"/>
+                                   Text="{l:Tr '標「自動生成」的是 YouTube 機器聽打的,斷句與用字常有錯;上傳者自己提供的比較準。'}"/>
                     </StackPanel>
 
-                    <CheckBox Content="自動捲動" IsChecked="{Binding Lyrics.AutoScroll}"/>
+                    <CheckBox Content="{l:Tr '自動捲動'}" IsChecked="{Binding Lyrics.AutoScroll}"/>
 
                     <!-- 查找很快(本機檔或字幕),用不定進度條就夠了 -->
                     <StackPanel Spacing="4" IsVisible="{Binding Lyrics.IsWorking}">
@@ -170,22 +171,22 @@
 
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0" Classes="heading" Text="歌單"/>
-                        <Button Grid.Column="1" Classes="tiny" Content="清空"
+                        <TextBlock Grid.Column="0" Classes="heading" Text="{l:Tr '歌單'}"/>
+                        <Button Grid.Column="1" Classes="tiny" Content="{l:Tr '清空'}"
                                 Command="{Binding ClearPlaylistCommand}"
                                 IsVisible="{Binding HasPlaylist}"/>
                     </Grid>
 
                     <TextBlock Classes="hint" Text="{Binding PlaylistSummary}"/>
 
-                    <CheckBox Content="播完自動下一首" IsChecked="{Binding AutoAdvance}"/>
+                    <CheckBox Content="{l:Tr '播完自動下一首'}" IsChecked="{Binding AutoAdvance}"/>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="6"
                           IsVisible="{Binding HasPlaylist}">
-                        <Button Grid.Column="0" Content="⏮ 上一首"
+                        <Button Grid.Column="0" Content="{l:Tr '⏮ 上一首'}"
                                 HorizontalAlignment="Stretch"
                                 Command="{Binding PlayPreviousCommand}"/>
-                        <Button Grid.Column="1" Content="下一首 ⏭"
+                        <Button Grid.Column="1" Content="{l:Tr '下一首 ⏭'}"
                                 HorizontalAlignment="Stretch"
                                 Command="{Binding PlayNextCommand}"/>
                     </Grid>
@@ -206,16 +207,16 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal"
                                                 Spacing="2" VerticalAlignment="Center">
-                                        <Button Classes="tiny" Content="▶" ToolTip.Tip="播放"
+                                        <Button Classes="tiny" Content="▶" ToolTip.Tip="{l:Tr '播放'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).PlayItemCommand}"
                                                 CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="↑" ToolTip.Tip="上移"
+                                        <Button Classes="tiny" Content="↑" ToolTip.Tip="{l:Tr '上移'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).MoveUpCommand}"
                                                 CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="↓" ToolTip.Tip="下移"
+                                        <Button Classes="tiny" Content="↓" ToolTip.Tip="{l:Tr '下移'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).MoveDownCommand}"
                                                 CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="✕" ToolTip.Tip="移除"
+                                        <Button Classes="tiny" Content="✕" ToolTip.Tip="{l:Tr '移除'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).RemoveFromPlaylistCommand}"
                                                 CommandParameter="{Binding}"/>
                                     </StackPanel>

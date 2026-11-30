@@ -43,14 +43,10 @@ engine/           Python 即時音訊引擎 —— 執行期的本體
 │  └─ session.py  指令分派 —— 前端看得到的所有指令都在這裡
 └─ tests/         見下方「測試」
 
-research/         人聲分離模型的訓練與評估。**不參與執行期**
 driver/           虛擬音效卡驅動(選用的內建安裝路徑)
 installer/        安裝檔打包
 publish.ps1       一鍵產出可散布的整包
 ```
-
-> `research/` 刻意與 `engine/` 分開:訓練相依(PyTorch 約 2 GB)不該進入
-> 要發佈的即時引擎。發佈產物完全不含 `research/`。
 
 ---
 
@@ -90,12 +86,12 @@ cd engine && uv run python -m ktisv_engine --selftest
 powershell -ExecutionPolicy Bypass -File publish.ps1
 ```
 
-它會先用 PyInstaller 打包 Python 引擎,再把前端發佈成**單一自包含 exe**,並自動把引擎
+它會先用 PyInstaller 打包 Python 引擎,再把前端發佈成自包含的資料夾部署,並自動把引擎
 帶進輸出的 `engine-bin\`。產物在:
 
 ```
 KTISV\bin\Release\net10.0\win-x64\publish\
-├─ KTISV.exe        ← 自包含,含 .NET runtime;雙擊即可執行
+├─ KTISV.exe        ← 雙擊即可執行(.NET runtime 就在旁邊)
 └─ engine-bin\      ← 內建的 Python 引擎;目標電腦不需要裝 Python
 ```
 
@@ -103,13 +99,13 @@ KTISV\bin\Release\net10.0\win-x64\publish\
 不需要 Python 也不需要 .NET。前端會**優先**使用 `engine-bin\` 裡的引擎,只有在開發樹
 (沒有 engine-bin)才退回原始碼 + Python。
 
-> 為什麼不是「單一個檔案」?`KTISV.exe` 本身已是單檔(把 .NET 與所有相依都塞進去了),
-> 但 Python 引擎另外放在 `engine-bin\` 而非再塞進同一個 exe —— 那樣做會讓 exe 每次啟動
-> 都得把上百 MB 解壓到暫存目錄,又慢又容易被防毒攔。一個資料夾、一個雙擊,對使用者
-> 來說就是一個 App。
+> 為什麼預設不是「單一個檔案」?自解壓縮的單一 exe 執行時要把內容解到暫存目錄再載入,
+> 那是加殼器的行為特徵,防毒容易誤判;用安裝檔散布時單檔也沒有好處。真的需要時加
+> `-SingleFile`。Python 引擎一律放在 `engine-bin\`。
 
-> 打包版不含 PyTorch(會多 2 GB),所以只有即時分離。需要 Demucs 的人,另外建一個裝了
-> demucs 的環境,設定環境變數 `KTISV_DEMUCS_PYTHON` 指向其 `python.exe`。
+> 打包版內建 **CPU 版** PyTorch 與 Demucs,不用另外安裝;權重在第一次分離時自行下載
+> (見 `NOTICE.md`)。要用 GPU 加速的人,另外建一個裝了 CUDA 版 demucs 的環境,
+> 設定環境變數 `KTISV_DEMUCS_PYTHON` 指向其 `python.exe`。
 
 只想打包引擎(不發佈前端)的話,單獨跑 `engine\build.ps1` 即可,產物在
 `engine\dist\ktisv-engine\`。
@@ -140,19 +136,20 @@ Windows 沒有內建「把程式輸出變成麥克風」的功能,需要一張�
 > 兩端取樣率要一致。在「音效 → 進階 → 裝置內容」把 `CABLE Input` 與 `CABLE Output`
 > 的預設格式都設成 48000 Hz,和引擎一致,否則會破音或音調跑掉。
 
-### 3. Demucs 高品質分離(選用)
+### 3. Demucs 高品質分離
 
-即時模式不需要任何模型就能用。想要更乾淨的分離再裝這個。
+即時模式不需要任何模型。想要更乾淨的分離就在「分離引擎」選 Demucs —— `uv sync` 與
+打包版都已內含 CPU 版的 PyTorch 與 Demucs,第一次分離時會自動下載模型權重。
 
-PyTorch 對 Python 3.14 的支援還不完整,建議開一個 3.12 的獨立環境:
+CPU 分離一首歌要幾分鐘。要用 GPU 加速,另外建一個 3.12 的環境裝 CUDA 版:
 
 ```bash
 py -3.12 -m venv engine/.venv-demucs
 engine\.venv-demucs\Scripts\python -m pip install -r engine/requirements-demucs.txt
 ```
 
-放在 `engine/.venv-demucs` 會被自動偵測到。放別處的話設定環境變數
-`KTISV_DEMUCS_PYTHON` 指向那個 `python.exe`。裝好後在 UI 上按「偵測」確認。
+再把環境變數 `KTISV_DEMUCS_PYTHON` 指向那個 `python.exe`(**要設環境變數**:內建版本
+可用時,不設的話一律走內建)。裝好後在 UI 上按「偵測」確認。
 
 ### 4. 執行
 
@@ -192,8 +189,9 @@ dotnet run --project KTISV/KTISV.csproj
 | 20–30 ms | 明顯,講話會有點怪 |
 | > 30 ms | 會干擾發聲 |
 
-延遲由三段組成:麥克風輸入緩衝 + 跨時脈環形緩衝 + 耳機輸出緩衝。中間的 DSP(分離、EQ、
-混音)是零延遲的 —— 逐 block 處理,沒有前瞻。環形緩衝會自動修剪到只留一個 block 的餘裕。
+耳返延遲由四段組成:麥克風輸入緩衝 + 跨時脈環形緩衝 + 耳機輸出緩衝 + 限幅器前瞻
+(一個 block)。麥克風路徑上其他的 DSP(EQ、回音、降噪)都是零延遲。環形緩衝會自動
+修剪到只留一個 block 的餘裕。
 
 剩下兩段由驅動與 WASAPI 模式決定,是延遲的大宗。**開「WASAPI 獨佔模式」是最有效的手段**,
 在開發機上實測從 51.5 ms 降到 13.2 ms。代價是這些裝置會被本程式獨佔,其他程式(包含
@@ -276,11 +274,13 @@ Discord 自己的提示音)發不出聲音。不支援獨佔的裝置會自動�
 | 去人聲品質 | 好 —— 實測把置中人聲壓下 27 dB,同時保住貝斯與大鼓 | 很好 | 好,可用「人聲抑制」再壓掉殘留 |
 | 取人聲品質 | 普通 —— 只能把左右分離的樂器壓掉約 6 dB | 很好 | 普通 |
 
-**自訓模型**已內建在發佈包的 `engine-bin\models\`(原始碼樹是 `engine/models/`,`build.ps1` 會帶進去);自己訓練的模型放 `%LOCALAPPDATA%\KTISV\models\*.onnx` 也會出現在選單裡,同名時以後者為準,沒指定時用最新的那個。
+**自訓模型**的 `.onnx` 不在版本庫裡。放進 `engine/models/` 的話 `build.ps1` 會帶進發佈包的 `engine-bin\models\`;也可以放 `%LOCALAPPDATA%\KTISV\models\*.onnx` 也會出現在選單裡,同名時以後者為準,沒指定時用最新的那個。
 選這個引擎後勾「剝離人聲」,就只剩樂器。模型之後還有一道「人聲抑制」後處理:把模型
 給的人聲 / 伴奏當先驗,逐個時頻格做偏向伴奏的 Wiener 遮罩,把模型漏掉的那一點歌聲
 也從伴奏裡拿掉(拿掉的部分歸人聲軌,兩軌相加仍精確還原原曲)。強度越高殘留越少,
-但和人聲同頻段的樂器會變薄;調整後要重新載入歌曲。訓練方式見 `research/TENSORFLOW.md`。
+但和人聲同頻段的樂器會變薄;調整後要重新載入歌曲。
+
+模型的輸入是 `mixture`、輸出是 `vocals` 與 `accompaniment`,片段長度固定。
 
 即時模式的原理是 mid/side 相消:主唱通常擺在正中央,`(L−R)` 就能把它消掉。代價是**所有**
 置中的東西都會一起消失,所以用「保留低頻 / 保留高頻」把貝斯、大鼓、鈸這些置中樂器留下來。
@@ -297,6 +297,8 @@ Discord 自己的提示音)發不出聲音。不支援獨佔的裝置會自動�
 cd engine
 python -m tests.test_dsp        # 離線 DSP:環形緩衝、EQ、變調、回音、分離、混音路由
 python -m tests.test_ipc        # 端對端:啟動真的引擎行程,走一輪所有指令
+python -m tests.test_settings   # 設定存檔與還原的往返(不開任何裝置)
+python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)
 python -m tests.test_loopback   # VB-CABLE 回送:從 CABLE Output 錄回來驗證對端收到什麼
 python -m tests.test_latency    # 耳返延遲:拆解各段延遲,掃描 block 大小與獨佔模式
@@ -321,62 +323,6 @@ dotnet build KTISV/KTISV.csproj
 XAML 用編譯期繫結(`AvaloniaUseCompiledBindingsByDefault`),所以繫結路徑打錯
 會**在建置時**就報錯,而不是執行時才變成空白畫面。建置通過本身就是一層驗證。
 
-### 研究(`research/`)
-
-```bash
-cd research
-python -m tests.test_metrics    # SDR/SIR/SAR 指標
-python -m tests.test_mixing     # 訓練資料合成的可加性與響度
-python -m tests.test_model      # 模型形狀、VRAM 實測、過擬合單一樣本
-python -m tests.test_data       # 資料管線切分、ONNX 匯出與跨引擎比對
-```
-
-TensorFlow 那條路線住在另一個環境(理由見 `TENSORFLOW.md`),所以要用
-它自己的直譯器跑:
-
-```bash
-cd research
-.venv-tf\Scripts\python -m tests.test_tf
-```
-
----
-
-## 人聲分離模型(`research/`)
-
-專案內建的即時分離是 mid/side 相消(零延遲、無模型),高品質選項是外部的
-Demucs。`research/` 是第三條路:**自己訓練一個輕量的頻譜 U-Net**,目標是能在
-6 GB VRAM 上訓練完,並針對華語卡拉 OK 這個場域微調。
-
-訓練完匯出 **ONNX** 給 C# 端的 ONNX Runtime 推論 —— 這樣 KTISV 之後不必為
-這個模型再開 Python 子行程。有兩條並行的訓練路線,**輸出同一份 ONNX 契約**
-(輸入 `mixture`、輸出 `vocals` / `accompaniment`),所以可以直接換檔案比較:
-PyTorch(`ktisv_research/`)與 TensorFlow(`ktisv_tf/`)。
-
-| 文件 | 內容 |
-|---|---|
-| **`research/MODELS.md`** | 現成模型(Demucs / BS-RoFormer / Spleeter…)比較,與本專案架構的選型理由 |
-| **`research/DATASETS.md`** | 語料調查:哪裡拿得到、授權能不能商用、對這個專案合不合適 |
-| **`research/TRAINING.md`** | PyTorch 版的訓練管線、損失函數、評估指標與改進路線 |
-| **`research/TENSORFLOW.md`** | TensorFlow 版:環境、用快取自製訓練資料、實測結果 |
-
-**目前狀態:整條管線已經端到端跑完並產出可用的 ONNX。**
-訓練資料是用內建的 htdemucs 去標 KTISV 自己的快取(34 首 / 121 分鐘),
-也就是對 htdemucs 做知識蒸餾。在一首沒訓練過的歌上,人聲比「完全不分離」
-改善 **+7.2 dB**,而 ONNX 在 **CPU** 上跑到約 **12 倍即時** ——
-htdemucs 在 CPU 上要好幾分鐘,所以這是「邊播邊分離」唯一可行的路。
-細節與完整數字見 `TENSORFLOW.md`。
-
-想要更高的品質仍然要更好的語料:MIR-1K 與 MUSDB18-HQ 都需要先向 Zenodo
-申請並接受授權條款,細節見 `DATASETS.md`。
-
-> ⚠️ 授權提醒:公開的分離語料幾乎都是**非商業 / 學術用途**,而上面那個
-> 用快取蒸餾出來的權重更直接 —— 標籤衍生自影片網站的版權音源,**不能跟著
-> 程式一起發佈**,只能自用。KTISV 目前用的 htdemucs 是 MIT 且權重可再散布,
-> 就「能不能隨程式發佈」而言,自訓模型反而比現況更麻煩。投入前值得先想
-> 清楚,`DATASETS.md` 第〇節有詳述。
-
----
-
 ## 疑難排解
 
 **「引擎啟動失敗」**
@@ -394,7 +340,7 @@ Windows 預設播放裝置被 VB-CABLE 搶走了。設定 → 系統 → 音效 
 KTISV 走的是自己選的裝置,不受這個設定影響,所以改回來不會影響本程式運作。
 
 **破音 / 爆音**
-輸出端有軟限幅,但輸入端過載救不回來。看哪一格電平表的削波指示(右側小方塊)在亮,
+輸出端有限幅器,但輸入端過載救不回來。看哪一格電平表的削波指示(右側小方塊)在亮,
 把該路的推桿拉下來。
 
 **聲音卡頓、xrun 一直增加**
@@ -427,20 +373,19 @@ KTISV 走的是自己選的裝置,不受這個設定影響,所以改回來不會
 | 內容 | 位置 | 重開後會回來嗎 |
 |---|---|---|
 | 介面設定(語言、緩衝大小、獨佔模式、精靈狀態) | `%LOCALAPPDATA%\KTISV\ui-settings.json` | ✅ 會 |
-| 引擎設定(推桿、EQ、延遲、回音…) | `%LOCALAPPDATA%\KTISV\settings.json` | ❌ **不會**,見下 |
+| 引擎設定(推桿、EQ、效果、分離、裝置) | `%LOCALAPPDATA%\KTISV\settings.json` | ✅ 回到上次按「儲存設定」時的值 |
 | 下載的音訊 | `%LOCALAPPDATA%\KTISV\cache\downloads\` | — |
 | Demucs 分離結果 | `%LOCALAPPDATA%\KTISV\cache\stems\` | — |
 
 同一個網址第二次載入會直接用快取,不會重新下載或重跑 Demucs。快取可以隨時整個刪掉。
 
-> **已知限制:「儲存設定」目前是單向的。** 按下去會把推桿、EQ 頻段、DC 延遲、
-> 回音等參數寫進 `settings.json`,引擎那側也實作了讀取指令,但前端從來沒有
-> 呼叫它 —— 所以重開程式後這些值會退回預設。
->
-> 會跟著回來的只有 `ui-settings.json` 那幾項(語言、緩衝大小、獨佔模式),
-> 那是前端自己存的、另一套機制。
->
-> 檔案本身是完整且正確的,缺的只是啟動時載入那一步。
+**要按「儲存設定」才會記住**,關閉程式時不會自動存。下次啟動時引擎自動套回,
+包含推桿與開關、兩組 EQ、DC 對時、升降 key、回音、降噪、分離引擎與參數、裝置選擇。
+
+* 裝置依**名稱**找回,插拔後編號改變也沒關係;找不到時使用自動挑的裝置。
+* 「耳機改聽送給 Discord 的訊號」是校對用的暫時開關,不會跟著回來。
+* 緩衝大小與獨佔模式不需要按儲存,改了就記住。
+* 舊版存的檔案沒有裝置名稱與部分欄位,缺的項目維持預設;再按一次儲存即可補齊。
 
 ## 版權提醒
 

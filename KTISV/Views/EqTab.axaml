@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:KTISV.Localizing"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KTISV.ViewModels"
              xmlns:controls="using:KTISV.Controls"
@@ -28,27 +29,27 @@
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                         <TextBlock Grid.Column="0" Classes="heading"
                                    Text="{Binding Title}" VerticalAlignment="Center"/>
-                        <CheckBox Grid.Column="1" Content="啟用" Margin="12,0,0,0"
+                        <CheckBox Grid.Column="1" Content="{l:Tr '啟用'}" Margin="12,0,0,0"
                                   IsChecked="{Binding IsEnabled}"/>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
                                     VerticalAlignment="Center">
-                            <CheckBox Content="自動防削波"
+                            <CheckBox Content="{l:Tr '自動防削波'}"
                                       IsChecked="{Binding IsAutoHeadroom}"
-                                      ToolTip.Tip="EQ 往上推多少,整體就自動壓低多少 —— 音色照樣改變,但峰值不會因為 EQ 變高而破音。"/>
+                                      ToolTip.Tip="{l:Tr 'EQ 往上推多少,整體就自動壓低多少 —— 音色照樣改變,但峰值不會因為 EQ 變高而破音。'}"/>
                             <TextBlock Classes="label" VerticalAlignment="Center"
                                        Text="{Binding HeadroomText}"/>
-                            <Button Classes="tiny" Content="＋ 新增頻段"
+                            <Button Classes="tiny" Content="{l:Tr '＋ 新增頻段'}"
                                     Command="{Binding AddBandCommand}"
                                     IsEnabled="{Binding CanAddBand}"/>
                             <TextBlock Classes="label" Text="{Binding BandSummary}"/>
                         </StackPanel>
-                        <Button Grid.Column="3" Content="人聲"
+                        <Button Grid.Column="3" Content="{l:Tr '人聲'}"
                                 Command="{Binding PresetVoiceCommand}"/>
-                        <Button Grid.Column="4" Content="電話"
+                        <Button Grid.Column="4" Content="{l:Tr '電話'}"
                                 Command="{Binding PresetRadioCommand}"/>
-                        <Button Grid.Column="5" Content="微笑曲線"
+                        <Button Grid.Column="5" Content="{l:Tr '微笑曲線'}"
                                 Command="{Binding PresetSmileCommand}"/>
-                        <Button Grid.Column="6" Content="歸零"
+                        <Button Grid.Column="6" Content="{l:Tr '歸零'}"
                                 Command="{Binding ResetCommand}"/>
                     </Grid>
 
@@ -84,7 +85,7 @@
                                         <TextBlock Classes="label" HorizontalAlignment="Center"
                                                    FontSize="11" Text="Hz"/>
                                         <controls:NumericTextBox Classes="band"
-                                                ToolTip.Tip="中心頻率。可以打「1.5k」這種寫法。"
+                                                ToolTip.Tip="{l:Tr '中心頻率。可以打「1.5k」這種寫法。'}"
                                                 Text="{Binding FrequencyText,
                                                        UpdateSourceTrigger=LostFocus}"/>
 
@@ -95,7 +96,7 @@
                                                 Text="{Binding QText,
                                                        UpdateSourceTrigger=LostFocus}"/>
 
-                                        <Button Classes="tiny" Content="✕ 刪除"
+                                        <Button Classes="tiny" Content="{l:Tr '✕ 刪除'}"
                                                 HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Center"
                                                 IsEnabled="{Binding Owner.CanRemoveBand}"
@@ -117,9 +118,9 @@
             <ContentControl Content="{Binding MicEq}"
                             ContentTemplate="{StaticResource EqTemplate}"/>
             <TextBlock Classes="hint"
-                       Text="拖動推桿即時生效,參數變化會在約 50 ms 內平滑過渡,不會有爆音或「滋滋」聲。影片 EQ 同時影響耳機與虛擬麥克風;麥克風 EQ 只影響你的聲音。"/>
+                       Text="{l:Tr '拖動推桿即時生效,參數變化會在約 50 ms 內平滑過渡,不會有爆音或「滋滋」聲。影片 EQ 同時影響耳機與虛擬麥克風;麥克風 EQ 只影響你的聲音。'}"/>
             <TextBlock Classes="hint"
-                       Text="頻率與 Q 打完按 Enter 或點到別處才會送出。最左與最右那兩段會自動變成 shelf(從轉折點起整片抬升或壓低),中間各段是 peaking(只動那一小塊);Q 在 peaking 上代表頻寬、在 shelf 上代表轉折斜率。預設集會依每一段目前的頻率重新取值,所以增刪頻段之後仍然套得準。"/>
+                       Text="{l:Tr '頻率與 Q 打完按 Enter 或點到別處才會送出。最左與最右那兩段會自動變成 shelf(從轉折點起整片抬升或壓低),中間各段是 peaking(只動那一小塊);Q 在 peaking 上代表頻寬、在 shelf 上代表轉折斜率。預設集會依每一段目前的頻率重新取值,所以增刪頻段之後仍然套得準。'}"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

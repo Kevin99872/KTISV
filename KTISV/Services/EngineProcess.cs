@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.Services
 {
@@ -46,9 +47,8 @@ namespace KTISV.Services
 
             if (packaged is null && string.IsNullOrEmpty(EngineDirectory))
             {
-                throw new InvalidOperationException(
-                    "找不到引擎。預期會有打包好的 ktisv-engine.exe,或原始碼的 " +
-                    "engine\\ktisv_engine\\__main__.py。");
+                throw new InvalidOperationException(L.T(
+                    "找不到引擎。預期會有打包好的 ktisv-engine.exe,或原始碼的 engine\\ktisv_engine\\__main__.py。"));
             }
 
             var lastError = "";
@@ -71,10 +71,9 @@ namespace KTISV.Services
             }
 
             throw new InvalidOperationException(
-                "無法啟動音訊引擎。若是從原始碼執行,請在 engine 目錄執行 `uv sync`" +
-                "(或 pip install -r requirements.txt);若是打包版,請確認 " +
-                "ktisv-engine.exe 就在應用程式旁邊。\n" +
-                (string.IsNullOrEmpty(lastError) ? "" : $"最後的錯誤: {lastError}"));
+                L.T("無法啟動音訊引擎。若是從原始碼執行,請在 engine 目錄執行 `uv sync`(或 pip install -r requirements.txt);若是打包版,請確認 ktisv-engine.exe 就在應用程式旁邊。") +
+                "\n" +
+                (string.IsNullOrEmpty(lastError) ? "" : L.F("最後的錯誤: {0}", lastError)));
         }
 
         private IEnumerable<LaunchSpec> LaunchSpecs(string? packaged)

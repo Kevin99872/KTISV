@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using KTISV.ViewModels;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.Views
 {
@@ -30,16 +31,16 @@ namespace KTISV.Views
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "選擇音訊或影片檔",
+                Title = L.T("選擇音訊或影片檔"),
                 AllowMultiple = false,
                 FileTypeFilter =
                 [
-                    new FilePickerFileType("音訊 / 影片")
+                    new FilePickerFileType(L.T("音訊 / 影片"))
                     {
                         Patterns = ["*.mp3", "*.m4a", "*.wav", "*.flac", "*.ogg", "*.opus",
                                     "*.aac", "*.wma", "*.mp4", "*.mkv", "*.webm", "*.mov"],
                     },
-                    new FilePickerFileType("所有檔案") { Patterns = ["*"] },
+                    new FilePickerFileType(L.T("所有檔案")) { Patterns = ["*"] },
                 ],
             });
 

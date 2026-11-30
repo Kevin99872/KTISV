@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KTISV.Models;
 using KTISV.Services;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.ViewModels
 {
@@ -31,7 +32,7 @@ namespace KTISV.ViewModels
             {
                 if (_suppressPush) return;
                 Lyrics.IsWorking = true;
-                Lyrics.Status = "換語言,重新尋找歌詞…";
+                Lyrics.Status = L.T("換語言,重新尋找歌詞…");
                 _client.Post("set_lyrics_options", new { language = code });
             };
 
@@ -45,12 +46,102 @@ namespace KTISV.ViewModels
             try
             {
                 LanguageIndex = Localization.IndexOf(_uiSettings.Language);
-                Localization.Current = _uiSettings.Language;
             }
             finally
             {
                 _suppressPush = false;
             }
+            Localization.LanguageChanged += RefreshLanguage;
+        }
+
+        public string EngineVersionLabel => L.F("引擎 {0}", EngineVersion);
+
+        partial void OnEngineVersionChanged(string value)
+            => OnPropertyChanged(nameof(EngineVersionLabel));
+
+        /// <summary>
+        /// 切換語言後把 ViewModel 這一側的文字換掉。XAML 裡寫死的字由
+        /// <c>{l:Tr}</c> 自己更新,這裡處理的是程式組出來的那些。
+        /// </summary>
+        private void RefreshLanguage()
+        {
+            var wasSuppressed = _suppressPush;
+            _suppressPush = true;
+            try
+            {
+                Relabel(SeparationEngines, SeparationEngineNames(),
+                        SeparationEngineIndex, v => SeparationEngineIndex = v,
+                        nameof(SeparationEngineIndex));
+                Relabel(SeparatorQualities, SeparatorQualityNames(),
+                        SeparatorQualityIndex, v => SeparatorQualityIndex = v,
+                        nameof(SeparatorQualityIndex));
+                Relabel(BlockSizes, BlockSizeNames(),
+                        BlockSizeIndex, v => BlockSizeIndex = v, nameof(BlockSizeIndex));
+                Relabel(HumOptions, HumOptionNames(),
+                        MicHumIndex, v => MicHumIndex = v, nameof(MicHumIndex));
+                RelabelDevices();
+
+                StatusText = L.Retranslate(StatusText);
+                TrackTitle = L.Retranslate(TrackTitle);
+                DemucsStatus = L.Retranslate(DemucsStatus);
+                CustomModelStatus = L.Retranslate(CustomModelStatus);
+                TuneStatus = L.Retranslate(TuneStatus);
+                CalibrationStatus = L.Retranslate(CalibrationStatus);
+                SetupMessage = L.Retranslate(SetupMessage);
+
+                MusicEq.RefreshLanguage();
+                MicEq.RefreshLanguage();
+                Lyrics.RefreshLanguage();
+
+                // 空字串 = 全部屬性都變了:歌單摘要、方向說明這些計算屬性一次更新
+                OnPropertyChanged(string.Empty);
+            }
+            finally
+            {
+                _suppressPush = wasSuppressed;
+            }
+
+            // 帶數字的即時文字(延遲、建議值)靠下一次狀態推送換掉;
+            // 沒連線就沒有推送,也沒有那些文字
+            if (IsConnected) _ = RefreshLiveTextAsync();
+        }
+
+        private async Task RefreshLiveTextAsync()
+        {
+            try { ApplyStatus(await _client.CallAsync("get_status")); }
+            catch (Exception ex) { AppendLog($"get_status: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// 換掉下拉選單的文字。替換項目時 ComboBox 會丟掉選取(甚至把 -1 寫回來),
+        /// 所以換完要把索引設回去並再通知一次。呼叫端必須已經抑制推送。
+        /// </summary>
+        private void Relabel(ObservableCollection<string> items, string[] names,
+                             int selected, Action<int> select, string property)
+        {
+            for (var i = 0; i < items.Count && i < names.Length; i++) items[i] = names[i];
+            select(selected);
+            OnPropertyChanged(property);
+        }
+
+        /// <summary>「(不使用)」那一項的文字不會自己更新,拿掉再放回去。</summary>
+        private void RelabelDevices()
+        {
+            var headphone = HeadphoneDevice;
+            var virtualOut = VirtualDevice;
+            var mic = MicDevice;
+            foreach (var list in new[] { OutputDevices, InputDevices })
+            {
+                if (list.Count == 0 || list[0].Index >= 0) continue;
+                list.RemoveAt(0);
+                list.Insert(0, AudioDevice.None);
+            }
+            HeadphoneDevice = headphone;
+            VirtualDevice = virtualOut;
+            MicDevice = mic;
+            OnPropertyChanged(nameof(HeadphoneDevice));
+            OnPropertyChanged(nameof(VirtualDevice));
+            OnPropertyChanged(nameof(MicDevice));
         }
 
         private static readonly double[] EqFrequencies =
@@ -77,7 +168,7 @@ namespace KTISV.ViewModels
 
         // ── 連線 / 狀態 ─────────────────────────────────────────────────
         [ObservableProperty] private bool _isConnected;
-        [ObservableProperty] private string _statusText = "尚未連線";
+        [ObservableProperty] private string _statusText = L.T("尚未連線");
         [ObservableProperty] private string _engineVersion = "";
         [ObservableProperty] private bool _isAudioRunning;
         [ObservableProperty] private bool _hasFfmpeg = true;
@@ -85,7 +176,7 @@ namespace KTISV.ViewModels
 
         public ObservableCollection<string> LogLines { get; } = [];
 
-        public string AudioButtonText => IsAudioRunning ? "■  停止音訊" : "▶  啟動音訊";
+        public string AudioButtonText => IsAudioRunning ? L.T("■  停止音訊") : L.T("▶  啟動音訊");
 
         partial void OnIsAudioRunningChanged(bool value) => OnPropertyChanged(nameof(AudioButtonText));
 
@@ -94,7 +185,7 @@ namespace KTISV.ViewModels
         [ObservableProperty] private bool _isBusy;
         [ObservableProperty] private double _progress;
         [ObservableProperty] private string _progressStage = "";
-        [ObservableProperty] private string _trackTitle = "尚未載入音源";
+        [ObservableProperty] private string _trackTitle = L.T("尚未載入音源");
 
         /// <summary>由 View 注入的檔案選擇器(需要視窗才能開對話框)。</summary>
         public Func<Task<string?>>? PickAudioFileAsync { get; set; }
@@ -132,11 +223,11 @@ namespace KTISV.ViewModels
         {
             Lyrics.Clear();
             Lyrics.IsWorking = true;
-            Lyrics.Status = "重新尋找歌詞…";
+            Lyrics.Status = L.T("重新尋找歌詞…");
             if (!await SafeCallAsync("get_lyrics", new { refresh = true }))
             {
                 Lyrics.IsWorking = false;
-                Lyrics.Status = "重新尋找失敗";
+                Lyrics.Status = L.T("重新尋找失敗");
             }
         }
 
@@ -157,9 +248,9 @@ namespace KTISV.ViewModels
         // 直接點搜尋結果播放時 CurrentTrack 不在歌單裡,IndexOf 是 -1 ——
         // 以前照樣 +1 印出來,就變成「正在播放第 0 首」。
         public string PlaylistSummary => Playlist.Count == 0
-            ? "歌單是空的 —— 從搜尋結果按「加入」"
-            : $"{Playlist.Count} 首"
-              + (CurrentPlaylistIndex < 0 ? "" : $"  ·  正在播放第 {CurrentPlaylistIndex + 1} 首");
+            ? L.T("歌單是空的 —— 從搜尋結果按「加入」")
+            : L.F("{0} 首", Playlist.Count)
+              + (CurrentPlaylistIndex < 0 ? "" : L.F("  ·  正在播放第 {0} 首", CurrentPlaylistIndex + 1));
 
         private void RaisePlaylistChanged()
         {
@@ -177,12 +268,12 @@ namespace KTISV.ViewModels
             // 同一首不重複加入 —— 以網址為識別
             if (Playlist.Any(t => t.Url == item.Url))
             {
-                StatusText = $"「{item.Title}」已在歌單中";
+                StatusText = L.F("「{0}」已在歌單中", item.Title);
                 return;
             }
             Playlist.Add(item);
             RaisePlaylistChanged();
-            StatusText = $"已加入歌單:{item.Title}";
+            StatusText = L.F("已加入歌單:{0}", item.Title);
         }
 
         [RelayCommand]
@@ -196,7 +287,7 @@ namespace KTISV.ViewModels
                 added++;
             }
             RaisePlaylistChanged();
-            StatusText = added > 0 ? $"已加入 {added} 首" : "這些歌都已在歌單中";
+            StatusText = added > 0 ? L.F("已加入 {0} 首", added) : L.T("這些歌都已在歌單中");
         }
 
         [RelayCommand]
@@ -262,7 +353,7 @@ namespace KTISV.ViewModels
             {
                 if (!Loop)
                 {
-                    StatusText = "歌單已播完";
+                    StatusText = L.T("歌單已播完");
                     return;
                 }
                 next = 0;
@@ -310,8 +401,10 @@ namespace KTISV.ViewModels
         }
 
         // ── 分離 ────────────────────────────────────────────────────────
-        public ObservableCollection<string> SeparationEngines { get; } =
-            ["即時中央消除(零延遲)", "Demucs 高品質(離線處理)", "自訓模型 · 只留樂器(離線處理)"];
+        public ObservableCollection<string> SeparationEngines { get; } = [.. SeparationEngineNames()];
+
+        private static string[] SeparationEngineNames() =>
+            [L.T("即時中央消除(零延遲)"), L.T("Demucs 高品質(離線處理)"), L.T("自訓模型 · 只留樂器(離線處理)")];
 
         /// <summary>下拉選單索引 → 引擎的模式名稱。</summary>
         private static readonly string[] SeparationModes = ["realtime", "demucs", "custom"];
@@ -324,8 +417,10 @@ namespace KTISV.ViewModels
         [ObservableProperty] private double _separationHighCut = 9000;
 
         // ── 即時分離的演算法選擇 ────────────────────────────────────────
-        public ObservableCollection<string> SeparatorQualities { get; } =
-            ["品質優先(頻譜域逐格)", "低延遲(時域 mid/side)"];
+        public ObservableCollection<string> SeparatorQualities { get; } = [.. SeparatorQualityNames()];
+
+        private static string[] SeparatorQualityNames() =>
+            [L.T("品質優先(頻譜域逐格)"), L.T("低延遲(時域 mid/side)")];
 
         /// <summary>索引 0 = quality,索引 1 = fast。</summary>
         private static readonly string[] QualityKeys = ["quality", "fast"];
@@ -337,8 +432,8 @@ namespace KTISV.ViewModels
         public bool IsSpectralSeparator => SeparatorQualityIndex == 0;
 
         public string SeparatorQualityHint => IsSpectralSeparator
-            ? $"逐時頻格判斷置中程度,偏側樂器保留得更好。{SeparatorLatencyText}"
-            : "零延遲,但對整個中頻段做同一決策,偏側樂器會被削掉一些。";
+            ? L.F("逐時頻格判斷置中程度,偏側樂器保留得更好。{0}", SeparatorLatencyText)
+            : L.T("零延遲,但對整個中頻段做同一決策,偏側樂器會被削掉一些。");
 
         partial void OnSeparatorQualityIndexChanged(int value)
         {
@@ -372,7 +467,7 @@ namespace KTISV.ViewModels
             // 參數變了,已載入的歌要重跑才會反映
             if (DurationSeconds > 0 && IsDemucsSeparation) NeedsReload = true;
         }
-        [ObservableProperty] private string _demucsStatus = "尚未偵測";
+        [ObservableProperty] private string _demucsStatus = L.T("尚未偵測");
         [ObservableProperty] private bool _needsReload;
 
         public bool IsRealtimeSeparation => SeparationEngineIndex == 0;
@@ -397,7 +492,7 @@ namespace KTISV.ViewModels
         private readonly List<string> _customModelPaths = [];
 
         [ObservableProperty] private int _customModelIndex = -1;
-        [ObservableProperty] private string _customModelStatus = "尚未偵測";
+        [ObservableProperty] private string _customModelStatus = L.T("尚未偵測");
 
         /// <summary>殘留人聲抑制(0–100%)。越高伴奏裡越聽不到人聲,但和人聲同頻的樂器會變薄。</summary>
         [ObservableProperty] private double _customSuppression;
@@ -419,7 +514,7 @@ namespace KTISV.ViewModels
         [RelayCommand]
         private async Task RefreshCustomModelsAsync()
         {
-            CustomModelStatus = "偵測中…";
+            CustomModelStatus = L.T("偵測中…");
             try
             {
                 var result = await _client.CallAsync("list_custom_models");
@@ -452,12 +547,12 @@ namespace KTISV.ViewModels
                 var available = result.TryGetProperty("available", out var a) && a.GetBoolean();
                 var dir = result.TryGetProperty("dir", out var d) ? d.GetString() : "";
                 CustomModelStatus = available
-                    ? $"可用 · 共 {CustomModels.Count} 個模型"
-                    : $"不可用 —— {(result.TryGetProperty("reason", out var r) ? r.GetString() : "")}(模型資料夾:{dir})";
+                    ? L.F("可用 · 共 {0} 個模型", CustomModels.Count)
+                    : L.F("不可用 —— {0}(模型資料夾:{1})", (result.TryGetProperty("reason", out var r) ? r.GetString() : ""), dir);
             }
             catch (Exception ex)
             {
-                CustomModelStatus = $"偵測失敗: {ex.Message}";
+                CustomModelStatus = L.F("偵測失敗: {0}", ex.Message);
             }
         }
 
@@ -515,8 +610,8 @@ namespace KTISV.ViewModels
         [ObservableProperty] private bool _canInstallBundledDriver;
 
         public string VirtualStatusText => HasVirtualInput && HasVirtualOutput
-            ? $"已偵測到虛擬音訊裝置:{VirtualFamilies}"
-            : "沒有偵測到虛擬麥克風";
+            ? L.F("已偵測到虛擬音訊裝置:{0}", VirtualFamilies)
+            : L.T("沒有偵測到虛擬麥克風");
 
         // ── 低延遲(耳返品質)────────────────────────────────────────────
         /// <summary>目前分頁。0=YouTube 1=卡拉OK 2=EQ 3=設定</summary>
@@ -530,9 +625,7 @@ namespace KTISV.ViewModels
 
         [ObservableProperty] private int _languageIndex;
 
-        public string LanguageHint => LanguageIndex == 0
-            ? "介面語言。切換後立即生效。"
-            : "Interface language. Takes effect immediately.";
+        public string LanguageHint => L.T("介面語言。切換後立即生效。");
 
         partial void OnLanguageIndexChanged(int value)
         {
@@ -542,18 +635,18 @@ namespace KTISV.ViewModels
             _uiSettings.Language = code;
             _uiSettings.Save();
             Localization.Current = code;
-            StatusText = value == 0
-                ? "語言已切換為繁體中文"
-                : "Language switched to English";
+            StatusText = L.T("語言已切換為繁體中文");
         }
 
         // 960 拿掉了 —— 實機量測中它沒有一次勝出過,只是把延遲往上推。
         // 32 是實測過的下限(獨佔模式 8.8 ms、0 xrun),但預算只剩 0.67 ms,
         // 慢一點的機器會爆音,所以標成「極限」而不是預設。
-        public ObservableCollection<string> BlockSizes { get; } =
+        public ObservableCollection<string> BlockSizes { get; } = [.. BlockSizeNames()];
+
+        private static string[] BlockSizeNames() =>
         [
-            "32 取樣(0.7 ms · 極限)", "64 取樣(1.3 ms)", "128 取樣(2.7 ms)",
-            "240 取樣(5 ms)", "480 取樣(10 ms)",
+            L.T("32 取樣(0.7 ms · 極限)"), L.T("64 取樣(1.3 ms)"), L.T("128 取樣(2.7 ms)"),
+            L.T("240 取樣(5 ms)"), L.T("480 取樣(10 ms)"),
         ];
 
         private static readonly int[] BlockSizeValues = [32, 64, 128, 240, 480];
@@ -574,13 +667,13 @@ namespace KTISV.ViewModels
         {
             if ((MicDevice?.Index ?? -1) < 0 || (HeadphoneDevice?.Index ?? -1) < 0)
             {
-                TuneStatus = "需要同時選好麥克風與耳機才能調校";
+                TuneStatus = L.T("需要同時選好麥克風與耳機才能調校");
                 return;
             }
 
             IsTuning = true;
             TuneProgress = 0;
-            TuneStatus = "準備中…";
+            TuneStatus = L.T("準備中…");
             // 調校要不要試獨佔,直接看上面那個開關 —— 獨佔會鎖住裝置,
             // 那是同一個取捨,沒有必要問兩次。
             var ok = await SafeCallAsync("tune_latency", new
@@ -591,7 +684,7 @@ namespace KTISV.ViewModels
             if (!ok)
             {
                 IsTuning = false;
-                TuneStatus = "無法開始調校";
+                TuneStatus = L.T("無法開始調校");
             }
         }
 
@@ -724,9 +817,9 @@ namespace KTISV.ViewModels
         /// </summary>
         public string DcDelayDirectionText => DcDelayMs switch
         {
-            > 0 => $"音樂放慢 {DcDelayMs:0.#} ms   ·   歌聲相對加快",
-            < 0 => $"歌聲放慢 {-DcDelayMs:0.#} ms   ·   音樂相對加快",
-            _ => "兩邊同步,沒有偏移",
+            > 0 => L.F("音樂放慢 {0:0.#} ms   ·   歌聲相對加快", DcDelayMs),
+            < 0 => L.F("歌聲放慢 {0:0.#} ms   ·   音樂相對加快", -DcDelayMs),
+            _ => L.T("兩邊同步,沒有偏移"),
         };
 
         [ObservableProperty] private double _dcDelaySuggestedMs;
@@ -758,7 +851,7 @@ namespace KTISV.ViewModels
         {
             if (!IsAudioRunning)
             {
-                CalibrationStatus = "請先按「啟動音訊」";
+                CalibrationStatus = L.T("請先按「啟動音訊」");
                 return;
             }
 
@@ -766,12 +859,12 @@ namespace KTISV.ViewModels
             HasCalibrationResult = false;
             CalibrationResult = "";
             CalibrationProgress = 0;
-            CalibrationStatus = "準備…";
+            CalibrationStatus = L.T("準備…");
 
             if (!await SafeCallAsync("start_calibration"))
             {
                 IsCalibrating = false;
-                CalibrationStatus = "無法開始校準 —— 麥克風與耳機都要選好";
+                CalibrationStatus = L.T("無法開始校準 —— 麥克風與耳機都要選好");
             }
         }
 
@@ -780,7 +873,7 @@ namespace KTISV.ViewModels
         {
             _client.Post("cancel_calibration", new { });
             IsCalibrating = false;
-            CalibrationStatus = "已取消";
+            CalibrationStatus = L.T("已取消");
         }
 
         private void OnCalibrationDone(JsonElement data)
@@ -792,7 +885,7 @@ namespace KTISV.ViewModels
             {
                 HasCalibrationResult = false;
                 CalibrationStatus = data.TryGetProperty("reason", out var why)
-                    ? why.GetString() ?? "校準失敗" : "校準失敗";
+                    ? L.FromEngine(why.GetString() ?? "校準失敗") : L.T("校準失敗");
                 return;
             }
 
@@ -801,16 +894,17 @@ namespace KTISV.ViewModels
             var beats = data.TryGetProperty("beats_detected", out var bd) ? bd.GetInt32() : 0;
             var used = data.TryGetProperty("beats_used", out var bu) ? bu.GetInt32() : 0;
             var reliable = data.TryGetProperty("reliable", out var rl) && rl.GetBoolean();
-            var warning = data.TryGetProperty("warning", out var wn) ? wn.GetString() ?? "" : "";
+            var warning = L.FromEngine(
+                data.TryGetProperty("warning", out var wn) ? wn.GetString() : "");
 
             CalibrationOffsetMs = Math.Round(offset, 1);
             HasCalibrationResult = true;
 
-            var direction = offset > 0 ? "你的聲音比拍子晚" : "你的聲音比拍子早";
-            CalibrationStatus = $"量到 {offset:+0.#;-0.#;0} ms —— {direction}";
+            var direction = offset > 0 ? L.T("你的聲音比拍子晚") : L.T("你的聲音比拍子早");
+            CalibrationStatus = L.F("量到 {0:+0.#;-0.#;0} ms —— {1}", offset, direction);
             CalibrationResult =
-                $"抓到 {beats}/{used} 拍,每拍差距 {spread:0.#} ms"
-                + (reliable ? "" : "  ·  這次量得不穩,建議再測一次")
+                L.F("抓到 {0}/{1} 拍,每拍差距 {2:0.#} ms", beats, used, spread)
+                + (reliable ? "" : L.T("  ·  這次量得不穩,建議再測一次"))
                 + (string.IsNullOrEmpty(warning) ? "" : "  ·  " + warning);
         }
 
@@ -820,7 +914,7 @@ namespace KTISV.ViewModels
         {
             if (!HasCalibrationResult) return;
             DcDelayMs = CalibrationOffsetMs;
-            CalibrationStatus = $"已套用 {CalibrationOffsetMs:+0.#;-0.#;0} ms";
+            CalibrationStatus = L.F("已套用 {0:+0.#;-0.#;0} ms", CalibrationOffsetMs);
         }
 
         /// <summary>
@@ -860,7 +954,7 @@ namespace KTISV.ViewModels
 
         /// <summary>「原調」/「+2」/「−3」。用真正的減號,對齊時比較好看。</summary>
         public string MusicPitchText => MusicPitchSemitones == 0
-            ? "原調"
+            ? L.T("原調")
             : $"{(MusicPitchSemitones > 0 ? "+" : "−")}{Math.Abs(MusicPitchSemitones):0}";
 
         /// <summary>把半音換算成音樂人習慣的說法。</summary>
@@ -869,12 +963,12 @@ namespace KTISV.ViewModels
             get
             {
                 var steps = (int)Math.Round(MusicPitchSemitones);
-                if (steps == 0) return "沒有做任何變調處理";
-                var direction = steps > 0 ? "升" : "降";
+                if (steps == 0) return L.T("沒有做任何變調處理");
+                var direction = steps > 0 ? L.T("升") : L.T("降");
                 var count = Math.Abs(steps);
                 return count % 12 == 0
-                    ? $"{direction} {count} 個半音(整整一個八度)"
-                    : $"{direction} {count} 個半音";
+                    ? L.F("{0} {1} 個半音(整整一個八度)", direction, count)
+                    : L.F("{0} {1} 個半音", direction, count);
             }
         }
 
@@ -927,8 +1021,10 @@ namespace KTISV.ViewModels
         [ObservableProperty] private double _micGateReductionDb = 18;
         [ObservableProperty] private string _micNoiseFloorText = "";
 
-        public string[] HumOptions { get; } =
-            ["不切哼聲", "50 Hz(台灣以外多數地區)", "60 Hz(台灣 / 日本東部 / 美洲)"];
+        public ObservableCollection<string> HumOptions { get; } = [.. HumOptionNames()];
+
+        private static string[] HumOptionNames() =>
+            [L.T("不切哼聲"), L.T("50 Hz(台灣以外多數地區)"), L.T("60 Hz(台灣 / 日本東部 / 美洲)")];
 
         private static readonly double[] HumFrequencies = [0, 50, 60];
 
@@ -962,7 +1058,7 @@ namespace KTISV.ViewModels
         private void LearnNoiseFloor()
         {
             PushMicDenoise(learn: true);
-            MicNoiseFloorText = "正在聽底噪…請保持安靜一秒半";
+            MicNoiseFloorText = L.T("正在聽底噪…請保持安靜一秒半");
         }
 
         private void PushMicEcho()
@@ -1093,30 +1189,32 @@ namespace KTISV.ViewModels
         {
             try
             {
-                StatusText = "正在啟動音訊引擎…";
+                StatusText = L.T("正在啟動音訊引擎…");
                 await _process.StartAsync();
                 await _client.ConnectAsync(_process.Port, _process.Token);
 
                 _client.EventReceived += OnEngineEvent;
                 _client.Disconnected += OnDisconnected;
                 _client.DispatchError += ex => Dispatcher.UIThread.Post(
-                    () => AppendLog($"訊息處理錯誤(連線仍正常):{ex.Message}"));
+                    () => AppendLog(L.F("訊息處理錯誤(連線仍正常):{0}", ex.Message)));
                 _sender = new ParameterSender(_client);
 
                 IsConnected = true;
                 EngineVersion = _process.EngineVersion;
 
                 await RefreshDevicesAsync();
+                // 排在裝置清單之後:存檔裡的裝置要能覆蓋掉清單挑出的預設值
+                await RestoreSavedSettingsAsync();
                 await LoadStatusAsync();
                 await LoadEqLayoutAsync();
                 RestoreLowLatencySettings();
                 PushAllGains();
 
-                StatusText = "引擎已就緒 —— 選好裝置後按「啟動音訊」";
-                AppendLog($"引擎 {EngineVersion} 已連線(埠 {_process.Port},Python: {_process.PythonPath})");
+                StatusText = L.T("引擎已就緒 —— 選好裝置後按「啟動音訊」");
+                AppendLog(L.F("引擎 {0} 已連線(埠 {1},Python: {2})", EngineVersion, _process.Port, _process.PythonPath));
 
                 if (!HasFfmpeg)
-                    AppendLog("警告:找不到 ffmpeg,無法解碼音源。請執行 pip install imageio-ffmpeg");
+                    AppendLog(L.T("警告:找不到 ffmpeg,無法解碼音源。請執行 pip install imageio-ffmpeg"));
 
                 // 沒有虛擬麥克風時彈出首次啟動精靈(除非使用者說過略過)
                 EvaluateSetupState();
@@ -1124,7 +1222,7 @@ namespace KTISV.ViewModels
             catch (Exception ex)
             {
                 IsConnected = false;
-                StatusText = "引擎啟動失敗";
+                StatusText = L.T("引擎啟動失敗");
                 AppendLog(ex.Message);
             }
         }
@@ -1170,12 +1268,23 @@ namespace KTISV.ViewModels
             });
         }
 
+        /// <summary>
+        /// 整份狀態套回介面,**包含設定值**。只在啟動、還原存檔、自動調校之後呼叫。
+        /// </summary>
         private async Task LoadStatusAsync()
         {
             var status = await _client.CallAsync("get_status");
+            ApplySettings(status);
             ApplyStatus(status);
         }
 
+        /// <summary>
+        /// 套用「引擎自己會變」的即時狀態。引擎每秒推送一次,走的就是這裡。
+        ///
+        /// 這裡**不能**寫任何使用者可以調的值。設定只有這個前端會改,引擎推回來的
+        /// 最多是它剛剛收到的舊值 —— 使用者正在拖的推桿會被一秒拉回一次。
+        /// 設定值要放進 <see cref="ApplySettings"/>。
+        /// </summary>
         private void ApplyStatus(JsonElement status)
         {
             if (status.ValueKind != JsonValueKind.Object) return;
@@ -1187,28 +1296,6 @@ namespace KTISV.ViewModels
                 if (status.TryGetProperty("ffmpeg", out var ffmpeg))
                     HasFfmpeg = ffmpeg.GetBoolean();
 
-                if (status.TryGetProperty("music_eq", out var musicEq))
-                    MusicEq.LoadFrom(ReadGains(musicEq), ReadEnabled(musicEq), ReadAutoHeadroom(musicEq));
-                if (status.TryGetProperty("mic_eq", out var micEq))
-                    MicEq.LoadFrom(ReadGains(micEq), ReadEnabled(micEq), ReadAutoHeadroom(micEq));
-
-                if (status.TryGetProperty("separator", out var sep))
-                {
-                    if (sep.TryGetProperty("strength", out var s)) SeparationStrength = s.GetDouble() * 100;
-                    if (sep.TryGetProperty("low_cut", out var lo)) SeparationLowCut = lo.GetDouble();
-                    if (sep.TryGetProperty("high_cut", out var hi)) SeparationHighCut = hi.GetDouble();
-                    // 演算法說明裡留了顯示延遲的位置,但這個值以前從來沒被填過
-                    if (sep.TryGetProperty("latency_ms", out var lat)
-                        && lat.ValueKind == JsonValueKind.Number)
-                    {
-                        var latency = lat.GetDouble();
-                        SeparatorLatencyText = latency > 0 ? $"延遲約 {latency:0.#} ms。" : "";
-                    }
-                }
-
-                if (status.TryGetProperty("remove_vocals", out var rv)) RemoveVocals = rv.GetBoolean();
-                if (status.TryGetProperty("remove_instrumental", out var ri)) RemoveInstrumental = ri.GetBoolean();
-
                 if (status.TryGetProperty("player", out var player)) ApplyPlayerState(player);
 
                 if (status.TryGetProperty("xruns", out var xruns)
@@ -1217,72 +1304,103 @@ namespace KTISV.ViewModels
                     DiagnosticsText = $"CPU {cpu.GetDouble() * 100:0.#}%   ·   xrun {xruns.GetInt32()}";
                 }
 
-                if (status.TryGetProperty("vc_sync_ms", out var delay)
-                    && delay.ValueKind == JsonValueKind.Number)
-                {
-                    DcDelayMs = delay.GetDouble();
-                }
-
                 if (status.TryGetProperty("music_pitch", out var pitch)
                     && pitch.ValueKind == JsonValueKind.Object)
                 {
-                    if (pitch.TryGetProperty("semitones", out var semitones))
-                        MusicPitchSemitones = semitones.GetDouble();
-
                     // 變調是唯一會讓音樂路徑多出延遲的東西,而它剛好也是使用者
                     // 自己開的 —— 講清楚代價,不要讓他以為是機器變慢了。
                     var latency = pitch.TryGetProperty("latency_ms", out var ms)
                         ? ms.GetDouble() : 0;
                     MusicPitchLatencyHint = latency > 0
-                        ? $"變調讓音樂多 {latency:0.#} ms 延遲(你的歌聲與對方聽到的相對時間不受影響)"
+                        ? L.F("變調讓音樂多 {0:0.#} ms 延遲(你的歌聲與對方聽到的相對時間不受影響)", latency)
                         : "";
                 }
 
-                if (status.TryGetProperty("mic_echo", out var echo)
-                    && echo.ValueKind == JsonValueKind.Object)
+                if (status.TryGetProperty("separator", out var sep)
+                    && sep.TryGetProperty("latency_ms", out var lat)
+                    && lat.ValueKind == JsonValueKind.Number)
                 {
-                    if (echo.TryGetProperty("enabled", out var on))
-                        MicEchoEnabled = on.GetBoolean();
-                    if (echo.TryGetProperty("delay_ms", out var ms))
-                        MicEchoDelayMs = ms.GetDouble();
-                    if (echo.TryGetProperty("feedback", out var fb))
-                        MicEchoFeedback = fb.GetDouble() * 100;
-                    if (echo.TryGetProperty("mix", out var mix))
-                        MicEchoMix = mix.GetDouble() * 100;
-                    if (echo.TryGetProperty("damping", out var damping))
-                        MicEchoDamping = damping.GetDouble() * 100;
+                    var latency = lat.GetDouble();
+                    SeparatorLatencyText = latency > 0 ? L.F("延遲約 {0:0.#} ms。", latency) : "";
                 }
 
                 if (status.TryGetProperty("mic_denoise", out var dn)
-                    && dn.ValueKind == JsonValueKind.Object)
+                    && dn.ValueKind == JsonValueKind.Object
+                    && dn.TryGetProperty("floor_db", out var df)
+                    && dn.TryGetProperty("threshold_db", out var dt))
                 {
-                    if (dn.TryGetProperty("enabled", out var de))
-                        MicDenoiseEnabled = de.GetBoolean();
-                    if (dn.TryGetProperty("gate_enabled", out var dg))
-                        MicGateEnabled = dg.GetBoolean();
-                    if (dn.TryGetProperty("hum_hz", out var dh))
-                    {
-                        var idx = Array.IndexOf(HumFrequencies, dh.GetDouble());
-                        if (idx >= 0) MicHumIndex = idx;
-                    }
-                    if (dn.TryGetProperty("floor_db", out var df)
-                        && dn.TryGetProperty("threshold_db", out var dt))
-                    {
-                        MicNoiseFloorText = MicDenoiseEnabled
-                            ? $"底噪 {df.GetDouble():0.#} dB · 閘門門檻 {dt.GetDouble():0.#} dB"
-                            : "";
-                    }
-                    // 回音參數原本誤放在這個降噪區塊裡:狀態少了 mic_echo 時,上面的
-                    // echo 是 default,對它 TryGetProperty 會直接丟例外,後面所有欄位
-                    // (獨佔模式、緩衝大小、延遲)都套不上。已移回回音那一段。
+                    MicNoiseFloorText = MicDenoiseEnabled
+                        ? L.F("底噪 {0:0.#} dB · 閘門門檻 {1:0.#} dB", df.GetDouble(), dt.GetDouble())
+                        : "";
                 }
 
                 DcDelaySuggestedMs =
                     status.TryGetProperty("vc_sync_suggested_ms", out var sug)
                     && sug.ValueKind == JsonValueKind.Number ? sug.GetDouble() : 0;
                 DcDelayHint = DcDelaySuggestedMs > 0
-                    ? $"建議從 {DcDelaySuggestedMs:0.#} ms 起(= 目前耳返延遲),再往兩邊微調"
-                    : "建議值需要同時選好麥克風與耳機";
+                    ? L.F("建議從 {0:0.#} ms 起(= 目前耳返延遲),再往兩邊微調", DcDelaySuggestedMs)
+                    : L.T("建議值需要同時選好麥克風與耳機");
+
+                ApplyLatency(status);
+            }
+            finally
+            {
+                _suppressPush = false;
+            }
+        }
+
+        /// <summary>把引擎目前的設定值寫回介面上的控制項(不會再回送給引擎)。</summary>
+        private void ApplySettings(JsonElement status)
+        {
+            if (status.ValueKind != JsonValueKind.Object) return;
+            var previousEngine = SeparationEngineIndex;
+            _suppressPush = true;
+            try
+            {
+                ApplyDeviceSelection(status);
+                ApplyMixerSettings(status);
+
+                if (status.TryGetProperty("music_eq", out var musicEq))
+                    MusicEq.LoadFrom(ReadGains(musicEq), ReadEnabled(musicEq), ReadAutoHeadroom(musicEq));
+                if (status.TryGetProperty("mic_eq", out var micEq))
+                    MicEq.LoadFrom(ReadGains(micEq), ReadEnabled(micEq), ReadAutoHeadroom(micEq));
+
+                ApplySeparationSettings(status);
+
+                if (TryGetNumber(status, "vc_sync_ms", out var delay))
+                    DcDelayMs = delay;
+
+                if (status.TryGetProperty("music_pitch", out var pitch)
+                    && pitch.ValueKind == JsonValueKind.Object
+                    && TryGetNumber(pitch, "semitones", out var semitones))
+                {
+                    MusicPitchSemitones = semitones;
+                }
+
+                if (status.TryGetProperty("mic_echo", out var echo)
+                    && echo.ValueKind == JsonValueKind.Object)
+                {
+                    if (echo.TryGetProperty("enabled", out var on)) MicEchoEnabled = on.GetBoolean();
+                    if (TryGetNumber(echo, "delay_ms", out var ms)) MicEchoDelayMs = ms;
+                    if (TryGetNumber(echo, "feedback", out var fb)) MicEchoFeedback = fb * 100;
+                    if (TryGetNumber(echo, "mix", out var mix)) MicEchoMix = mix * 100;
+                    if (TryGetNumber(echo, "damping", out var damping)) MicEchoDamping = damping * 100;
+                }
+
+                if (status.TryGetProperty("mic_denoise", out var dn)
+                    && dn.ValueKind == JsonValueKind.Object)
+                {
+                    if (dn.TryGetProperty("enabled", out var de)) MicDenoiseEnabled = de.GetBoolean();
+                    if (dn.TryGetProperty("gate_enabled", out var dg)) MicGateEnabled = dg.GetBoolean();
+                    if (TryGetNumber(dn, "hum_hz", out var hum))
+                    {
+                        var idx = Array.IndexOf(HumFrequencies, hum);
+                        if (idx >= 0) MicHumIndex = idx;
+                    }
+                    if (TryGetNumber(dn, "margin_db", out var margin)) MicGateMarginDb = margin;
+                    if (TryGetNumber(dn, "reduction_db", out var reduction))
+                        MicGateReductionDb = reduction;
+                }
 
                 if (status.TryGetProperty("exclusive_mode", out var exclusive))
                     ExclusiveMode = exclusive.GetBoolean();
@@ -1291,12 +1409,141 @@ namespace KTISV.ViewModels
                     var index = Array.IndexOf(BlockSizeValues, blocksize.GetInt32());
                     if (index >= 0) BlockSizeIndex = index;
                 }
-
-                ApplyLatency(status);
             }
             finally
             {
                 _suppressPush = false;
+            }
+
+            // 回填時推送被抑制,切到離線引擎該做的偵測要自己補上
+            if (SeparationEngineIndex != previousEngine)
+            {
+                if (IsDemucsSeparation) _ = ProbeDemucsAsync();
+                if (IsCustomSeparation) _ = RefreshCustomModelsAsync();
+            }
+        }
+
+        private void ApplyDeviceSelection(JsonElement status)
+        {
+            AudioDevice? Find(string name, IEnumerable<AudioDevice> devices)
+            {
+                if (!status.TryGetProperty(name, out var value)) return null;
+                if (value.ValueKind != JsonValueKind.Number) return AudioDevice.None;
+                return Pick(devices, value.GetInt32());
+            }
+
+            if (Find("headphone_device", OutputDevices) is { } headphone) HeadphoneDevice = headphone;
+            if (Find("virtual_device", OutputDevices) is { } virtualOut) VirtualDevice = virtualOut;
+            if (Find("mic_device", InputDevices) is { } mic) MicDevice = mic;
+        }
+
+        private void ApplyMixerSettings(JsonElement status)
+        {
+            if (!status.TryGetProperty("params", out var mixer)
+                || mixer.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            void Gain(string name, Action<double> apply)
+            {
+                if (TryGetNumber(mixer, name, out var linear)) apply(LinearToDb(linear));
+            }
+
+            void Flag(string name, Action<bool> apply)
+            {
+                if (mixer.TryGetProperty(name, out var value)
+                    && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    apply(value.GetBoolean());
+                }
+            }
+
+            Gain("music_fader", v => MusicFaderDb = v);
+            Gain("mic_fader", v => MicFaderDb = v);
+            Gain("send_music_hp", v => MusicToHeadphoneDb = v);
+            Gain("send_music_vc", v => MusicToVirtualDb = v);
+            Gain("send_mic_vc", v => MicToVirtualDb = v);
+            Gain("send_mic_monitor", v => MicMonitorDb = v);
+            Gain("master_hp", v => MasterHeadphoneDb = v);
+            Gain("master_vc", v => MasterVirtualDb = v);
+
+            Flag("monitor_self", v => MonitorSelf = v);
+            Flag("monitor_send", v => MonitorSend = v);
+            Flag("mic_muted", v => MicMuted = v);
+            Flag("music_muted", v => MusicMuted = v);
+        }
+
+        private void ApplySeparationSettings(JsonElement status)
+        {
+            if (status.TryGetProperty("separator", out var sep))
+            {
+                if (sep.TryGetProperty("quality", out var quality))
+                {
+                    var index = Array.IndexOf(QualityKeys, quality.GetString());
+                    if (index >= 0) SeparatorQualityIndex = index;
+                }
+                if (TryGetNumber(sep, "strength", out var strength)) SeparationStrength = strength * 100;
+                if (TryGetNumber(sep, "low_cut", out var low)) SeparationLowCut = low;
+                if (TryGetNumber(sep, "high_cut", out var high)) SeparationHighCut = high;
+            }
+            if (TryGetNumber(status, "separator_sharpness", out var sharpness))
+                SeparationSharpness = sharpness;
+
+            if (TryGetNumber(status, "demucs_shifts", out var shifts)) DemucsShifts = shifts;
+            if (TryGetNumber(status, "demucs_overlap", out var overlap)) DemucsOverlap = overlap;
+            if (TryGetNumber(status, "custom_suppression", out var suppression))
+                CustomSuppression = Math.Round(suppression * 100);
+
+            if (status.TryGetProperty("separation_engine", out var engine))
+            {
+                var index = Array.IndexOf(SeparationModes, engine.GetString());
+                if (index >= 0) SeparationEngineIndex = index;
+            }
+
+            if (status.TryGetProperty("remove_vocals", out var rv)) RemoveVocals = rv.GetBoolean();
+            if (status.TryGetProperty("remove_instrumental", out var ri))
+                RemoveInstrumental = ri.GetBoolean();
+        }
+
+        private static bool TryGetNumber(JsonElement element, string name, out double value)
+        {
+            value = 0;
+            if (!element.TryGetProperty(name, out var property)
+                || property.ValueKind != JsonValueKind.Number)
+            {
+                return false;
+            }
+            value = property.GetDouble();
+            return true;
+        }
+
+        /// <summary>引擎存的是線性增益,推桿用 dB。-60 dB 以下引擎視為靜音。</summary>
+        private static double LinearToDb(double linear) =>
+            linear <= 0.001 ? -60 : Math.Round(20 * Math.Log10(linear), 2);
+
+        /// <summary>
+        /// 套回上次按「儲存設定」存下的內容。引擎負責套用,之後的
+        /// <see cref="LoadStatusAsync"/> 再把結果顯示到介面上。
+        /// </summary>
+        private async Task RestoreSavedSettingsAsync()
+        {
+            try
+            {
+                var result = await _client.CallAsync("restore_settings");
+                if (result.TryGetProperty("errors", out var errors)
+                    && errors.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var error in errors.EnumerateArray())
+                        AppendLog(L.F("有部分設定沒能還原:{0}", error.GetString()));
+                }
+                if (result.TryGetProperty("restored", out var restored) && restored.GetBoolean())
+                    AppendLog(L.T("已載回上次儲存的設定"));
+            }
+            catch (Exception ex)
+            {
+                // 還原只是便利功能,失敗時用預設值照常啟動
+                AppendLog($"restore_settings: {ex.Message}");
             }
         }
 
@@ -1316,11 +1563,11 @@ namespace KTISV.ViewModels
                      && monitor.ValueKind == JsonValueKind.Number)
             {
                 var ms = monitor.GetDouble();
-                LatencyText = $"耳返延遲 {ms:0.#} ms —— {LatencyVerdict(ms)}";
+                LatencyText = L.F("耳返延遲 {0:0.#} ms —— {1}", ms, LatencyVerdict(ms));
             }
             else
             {
-                LatencyText = "耳返延遲:需要同時選好麥克風與耳機";
+                LatencyText = L.T("耳返延遲:需要同時選好麥克風與耳機");
             }
 
             var active = status.TryGetProperty("exclusive_active", out var a)
@@ -1343,7 +1590,7 @@ namespace KTISV.ViewModels
                 if (notes.Length > 0)
                     lines.AddRange(notes);
                 else if (active.Length > 0)
-                    lines.Add($"獨佔生效:{string.Join("、", active)}");
+                    lines.Add(L.F("獨佔生效:{0}", string.Join("、", active)));
             }
             // 取樣率轉換跟獨佔模式無關,開不開都要講 —— 這是「聽起來怪」
             // 的時候第一個要看的線索。
@@ -1376,27 +1623,26 @@ namespace KTISV.ViewModels
             foreach (var role in slow.EnumerateArray())
             {
                 var key = role.GetString() ?? "";
-                var label = key == "mic" ? "麥克風" : "耳機";
+                var label = key == "mic" ? L.T("麥克風") : L.T("耳機");
                 var api = names.ValueKind == JsonValueKind.Object
                           && names.TryGetProperty(key, out var v)
                     ? v.GetString() ?? "?" : "?";
-                parts.Add($"{label}走 {api}");
+                parts.Add(L.F("{0}走 {1}", label, api));
             }
 
             HostApiWarning = parts.Count == 0
                 ? ""
-                : $"{string.Join("、", parts)} —— 這是高延遲路徑。"
-                  + "請在裝置清單裡改選同名的 WASAPI 版本,那一項就能省下數十毫秒。";
+                : L.F("{0} —— 這是高延遲路徑。請在裝置清單裡改選同名的 WASAPI 版本,那一項就能省下數十毫秒。", string.Join("、", parts));
         }
 
         [ObservableProperty] private string _hostApiWarning = "";
 
         private static string LatencyVerdict(double ms) => ms switch
         {
-            < 10 => "察覺不到",
-            < 20 => "唱歌沒問題",
-            < 30 => "明顯,講話會有點怪",
-            _ => "會干擾發聲,建議開啟獨佔模式",
+            < 10 => L.T("察覺不到"),
+            < 20 => L.T("唱歌沒問題"),
+            < 30 => L.T("明顯,講話會有點怪"),
+            _ => L.T("會干擾發聲,建議開啟獨佔模式"),
         };
 
         private static double[] ReadGains(JsonElement element) =>
@@ -1455,7 +1701,7 @@ namespace KTISV.ViewModels
 
                     case "progress":
                         if (data.TryGetProperty("stage", out var stage))
-                            ProgressStage = stage.GetString() ?? "";
+                            ProgressStage = L.FromEngine(stage.GetString());
                         if (data.TryGetProperty("value", out var value))
                             Progress = value.GetDouble() * 100;
                         if (data.TryGetProperty("busy", out var busy))
@@ -1468,14 +1714,14 @@ namespace KTISV.ViewModels
 
                     case "load_failed":
                         IsBusy = false;
-                        var error = data.TryGetProperty("error", out var e) ? e.GetString() : "未知的錯誤";
-                        StatusText = "載入失敗";
-                        AppendLog($"載入失敗: {error}");
+                        var error = data.TryGetProperty("error", out var e) ? e.GetString() : L.T("未知的錯誤");
+                        StatusText = L.T("載入失敗");
+                        AppendLog(L.F("載入失敗: {0}", error));
                         break;
 
                     case "load_cancelled":
                         IsBusy = false;
-                        StatusText = "已取消載入";
+                        StatusText = L.T("已取消載入");
                         break;
 
                     case "search_results":
@@ -1499,8 +1745,8 @@ namespace KTISV.ViewModels
                         {
                             var beat = cb.GetInt32();
                             CalibrationStatus = beat == 0
-                                ? "準備…跟著念出來"
-                                : $"跟著念:{((beat - 1) % 4) + 1}";
+                                ? L.T("準備…跟著念出來")
+                                : L.F("跟著念:{0}", ((beat - 1) % 4) + 1);
                         }
                         break;
 
@@ -1510,7 +1756,7 @@ namespace KTISV.ViewModels
 
                     case "calibration_failed":
                         IsCalibrating = false;
-                        CalibrationStatus = "校準失敗:"
+                        CalibrationStatus = L.T("校準失敗:")
                             + (data.TryGetProperty("error", out var ce) ? ce.GetString() : "");
                         break;
 
@@ -1519,7 +1765,7 @@ namespace KTISV.ViewModels
                         if (data.TryGetProperty("value", out var tp))
                             TuneProgress = tp.GetDouble() * 100;
                         if (data.TryGetProperty("stage", out var ts))
-                            TuneStatus = ts.GetString() ?? "";
+                            TuneStatus = L.FromEngine(ts.GetString());
                         break;
 
                     case "tune_done":
@@ -1528,15 +1774,15 @@ namespace KTISV.ViewModels
 
                     case "tune_failed":
                         IsTuning = false;
-                        TuneStatus = "調校失敗:"
+                        TuneStatus = L.T("調校失敗:")
                             + (data.TryGetProperty("error", out var te) ? te.GetString() : "");
                         break;
 
                     case "search_failed":
                         IsSearching = false;
                         var reason = data.TryGetProperty("error", out var se) ? se.GetString() : "";
-                        SearchHint = $"搜尋失敗:{reason}";
-                        StatusText = "搜尋失敗";
+                        SearchHint = L.F("搜尋失敗:{0}", reason);
+                        StatusText = L.T("搜尋失敗");
                         break;
 
                     case "track_finished":
@@ -1547,12 +1793,12 @@ namespace KTISV.ViewModels
                         if (AutoAdvance && !Loop && Playlist.Count > 1
                             && CurrentPlaylistIndex >= 0)
                         {
-                            StatusText = "播放結束 —— 換下一首";
+                            StatusText = L.T("播放結束 —— 換下一首");
                             Advance(1);
                         }
                         else
                         {
-                            StatusText = "播放結束";
+                            StatusText = L.T("播放結束");
                         }
                         break;
 
@@ -1585,12 +1831,12 @@ namespace KTISV.ViewModels
                 case "searching":
                     Lyrics.Clear();
                     Lyrics.IsWorking = true;
-                    Lyrics.Status = "尋找歌詞中…";
+                    Lyrics.Status = L.T("尋找歌詞中…");
                     break;
 
                 case "none":
                     Lyrics.IsWorking = false;
-                    Lyrics.Status = string.IsNullOrEmpty(reason) ? "找不到歌詞" : reason;
+                    Lyrics.Status = string.IsNullOrEmpty(reason) ? L.T("找不到歌詞") : L.FromEngine(reason);
                     // 這次沒抓到,但清單要更新 —— 不然使用者連「有哪些語言」
                     // 都看不到,也就無從換起。
                     Lyrics.SetLanguages(data, "");
@@ -1598,7 +1844,7 @@ namespace KTISV.ViewModels
 
                 case "failed":
                     Lyrics.IsWorking = false;
-                    Lyrics.Status = $"歌詞取得失敗:{reason}";
+                    Lyrics.Status = L.F("歌詞取得失敗:{0}", reason);
                     break;
             }
         }
@@ -1611,7 +1857,7 @@ namespace KTISV.ViewModels
             if (!data.TryGetProperty("best", out var best)
                 || best.ValueKind != JsonValueKind.Object)
             {
-                TuneStatus = "找不到可用的設定 —— 所有組合都掉幀或無法開啟";
+                TuneStatus = L.T("找不到可用的設定 —— 所有組合都掉幀或無法開啟");
                 return;
             }
 
@@ -1620,15 +1866,32 @@ namespace KTISV.ViewModels
             var block = best.TryGetProperty("blocksize", out var b) ? b.GetInt32() : 0;
             var met = data.TryGetProperty("met_target", out var mt) && mt.GetBoolean();
 
-            var mode = exclusive ? "獨佔模式" : "共享模式";
+            var mode = exclusive ? L.T("獨佔模式") : L.T("共享模式");
             TuneStatus = met
-                ? $"已套用:{mode} · {block} 取樣 → 耳返 {latency:0.#} ms"
-                : $"最佳僅能到 {latency:0.#} ms({mode} · {block} 取樣)。"
-                  + (exclusive ? "" : "開啟獨佔模式可再大幅降低。");
+                ? L.F("已套用:{0} · {1} 取樣 → 耳返 {2:0.#} ms", mode, block, latency)
+                : L.F("最佳僅能到 {0:0.#} ms({1} · {2} 取樣)。", latency, mode, block)
+                  + (exclusive ? "" : L.T("開啟獨佔模式可再大幅降低。"));
 
             AppendLog(TuneStatus);
             // 引擎已經套用設定,把 UI 的顯示同步過來
-            _ = LoadStatusAsync();
+            _ = SyncTunedSettingsAsync();
+        }
+
+        private async Task SyncTunedSettingsAsync()
+        {
+            try
+            {
+                await LoadStatusAsync();
+                // 同步過程不會觸發推送,調出來的結果要自己記下來,否則重開就沒了
+                _uiSettings.ExclusiveMode = ExclusiveMode;
+                _uiSettings.BlockSize =
+                    BlockSizeValues[Math.Clamp(BlockSizeIndex, 0, BlockSizeValues.Length - 1)];
+                _uiSettings.Save();
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"get_status: {ex.Message}");
+            }
         }
 
         private void OnSearchResults(JsonElement data)
@@ -1658,9 +1921,9 @@ namespace KTISV.ViewModels
 
             OnPropertyChanged(nameof(HasSearchResults));
             SearchHint = SearchResults.Count > 0
-                ? $"「{query}」找到 {SearchResults.Count} 首 —— 點一下就載入"
-                : $"「{query}」沒有找到結果";
-            StatusText = SearchResults.Count > 0 ? "請選擇一首" : "沒有搜尋結果";
+                ? L.F("「{0}」找到 {1} 首 —— 點一下就載入", query, SearchResults.Count)
+                : L.F("「{0}」沒有找到結果", query);
+            StatusText = SearchResults.Count > 0 ? L.T("請選擇一首") : L.T("沒有搜尋結果");
         }
 
         private void OnMediaLoaded(JsonElement data)
@@ -1670,7 +1933,7 @@ namespace KTISV.ViewModels
             if (data.TryGetProperty("media", out var media))
             {
                 TrackTitle = media.TryGetProperty("title", out var title)
-                    ? title.GetString() ?? "(無標題)" : "(無標題)";
+                    ? title.GetString() ?? L.T("(無標題)") : L.T("(無標題)");
                 if (media.TryGetProperty("duration", out var duration))
                     DurationSeconds = duration.GetDouble();
             }
@@ -1682,8 +1945,8 @@ namespace KTISV.ViewModels
                 WaveformPeaks = ReadPeaks(waveform, "mix");
                 WaveformVocalPeaks = ReadPeaks(waveform, "vocals");
             }
-            StatusText = "音源已就緒";
-            AppendLog($"已載入: {TrackTitle}");
+            StatusText = L.T("音源已就緒");
+            AppendLog(L.F("已載入: {0}", TrackTitle));
         }
 
         private static byte[]? ReadPeaks(JsonElement waveform, string name)
@@ -1704,8 +1967,8 @@ namespace KTISV.ViewModels
             {
                 IsConnected = false;
                 IsAudioRunning = false;
-                StatusText = "與引擎的連線中斷";
-                AppendLog(error?.Message ?? "引擎已關閉。");
+                StatusText = L.T("與引擎的連線中斷");
+                AppendLog(error?.Message ?? L.T("引擎已關閉。"));
             });
         }
 
@@ -1724,7 +1987,7 @@ namespace KTISV.ViewModels
             catch (Exception ex)
             {
                 AppendLog($"get_devices: {ex.Message}");
-                StatusText = $"無法取得裝置清單:{ex.Message}";
+                StatusText = L.F("無法取得裝置清單:{0}", ex.Message);
                 return;
             }
 
@@ -1818,20 +2081,20 @@ namespace KTISV.ViewModels
             _uiSettings.SetupSkipped = true;
             _uiSettings.Save();
             ShowSetupWizard = false;
-            AppendLog("已略過虛擬麥克風設定。之後可從右欄的「設定虛擬麥克風」再開啟。");
+            AppendLog(L.T("已略過虛擬麥克風設定。之後可從右欄的「設定虛擬麥克風」再開啟。"));
         }
 
         /// <summary>使用者自行裝好驅動後按這個 —— 重新掃描裝置。</summary>
         [RelayCommand]
         private async Task RecheckDevicesAsync()
         {
-            SetupMessage = "重新掃描裝置…";
+            SetupMessage = L.T("重新掃描裝置…");
             SetupFailed = false;
             await RefreshDevicesAsync();
 
             if (HasVirtualInput && HasVirtualOutput)
             {
-                SetupMessage = $"找到了:{VirtualFamilies}";
+                SetupMessage = L.F("找到了:{0}", VirtualFamilies);
                 _uiSettings.SetupCompleted = true;
                 _uiSettings.Save();
                 await Task.Delay(900);
@@ -1840,7 +2103,7 @@ namespace KTISV.ViewModels
             else
             {
                 SetupFailed = true;
-                SetupMessage = "還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。";
+                SetupMessage = L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
             }
         }
 
@@ -1856,8 +2119,8 @@ namespace KTISV.ViewModels
             SetupFailed = false;
             OfferTestSigning = false;
             SetupMessage = testSigning
-                ? "正在以測試簽章模式安裝驅動…請在 UAC 對話框按「是」。"
-                : "正在安裝驅動…請在 UAC 對話框按「是」。";
+                ? L.T("正在以測試簽章模式安裝驅動…請在 UAC 對話框按「是」。")
+                : L.T("正在安裝驅動…請在 UAC 對話框按「是」。");
 
             try
             {
@@ -1877,25 +2140,25 @@ namespace KTISV.ViewModels
                     {
                         _uiSettings.SetupCompleted = true;
                         _uiSettings.Save();
-                        SetupMessage = $"完成!已選好虛擬裝置:{VirtualFamilies}";
+                        SetupMessage = L.F("完成!已選好虛擬裝置:{0}", VirtualFamilies);
                         await Task.Delay(1200);
                         ShowSetupWizard = false;
                     }
                     else
                     {
-                        SetupMessage = "驅動已安裝,但裝置還沒出現 —— 通常重新開機後就會好。";
+                        SetupMessage = L.T("驅動已安裝,但裝置還沒出現 —— 通常重新開機後就會好。");
                     }
                 }
                 else if (testSigning && result.Success == false && result.ExitCode == 0)
                 {
-                    SetupMessage = "測試簽章已啟用,請重新開機後再安裝一次驅動。";
+                    SetupMessage = L.T("測試簽章已啟用,請重新開機後再安裝一次驅動。");
                 }
             }
             catch (Exception ex)
             {
                 SetupFailed = true;
-                SetupMessage = $"安裝失敗:{ex.Message}";
-                AppendLog($"驅動安裝例外:{ex}");
+                SetupMessage = L.F("安裝失敗:{0}", ex.Message);
+                AppendLog(L.F("驅動安裝例外:{0}", ex));
             }
             finally
             {
@@ -1915,7 +2178,7 @@ namespace KTISV.ViewModels
             }
             catch (Exception ex)
             {
-                AppendLog($"無法開啟連結:{ex.Message}");
+                AppendLog(L.F("無法開啟連結:{0}", ex.Message));
             }
         }
 
@@ -1926,19 +2189,19 @@ namespace KTISV.ViewModels
             {
                 await SafeCallAsync("engine_stop");
                 IsAudioRunning = false;
-                StatusText = "音訊已停止";
+                StatusText = L.T("音訊已停止");
                 foreach (var meter in AllMeters()) meter.Reset();
             }
             else
             {
                 if ((HeadphoneDevice?.Index ?? -1) < 0 && (VirtualDevice?.Index ?? -1) < 0)
                 {
-                    StatusText = "請至少選一個輸出裝置";
+                    StatusText = L.T("請至少選一個輸出裝置");
                     return;
                 }
                 var ok = await SafeCallAsync("engine_start");
                 IsAudioRunning = ok;
-                StatusText = ok ? "音訊執行中" : "無法啟動音訊";
+                StatusText = ok ? L.T("音訊執行中") : L.T("無法啟動音訊");
             }
         }
 
@@ -1952,7 +2215,7 @@ namespace KTISV.ViewModels
             var input = (SourceInput ?? "").Trim();
             if (string.IsNullOrEmpty(input))
             {
-                StatusText = "請輸入歌名關鍵字、YouTube 網址,或選擇本機檔案";
+                StatusText = L.T("請輸入歌名關鍵字、YouTube 網址,或選擇本機檔案");
                 return;
             }
 
@@ -1969,7 +2232,7 @@ namespace KTISV.ViewModels
         {
             IsBusy = true;
             Progress = 0;
-            StatusText = "處理中…";
+            StatusText = L.T("處理中…");
             if (!await SafeCallAsync("load", new { source, autoplay = true }))
                 IsBusy = false;
         }
@@ -1980,14 +2243,14 @@ namespace KTISV.ViewModels
             query = (query ?? SourceInput ?? "").Trim();
             if (string.IsNullOrEmpty(query))
             {
-                StatusText = "請輸入要搜尋的關鍵字";
+                StatusText = L.T("請輸入要搜尋的關鍵字");
                 return;
             }
 
             ClearSearch();
             IsSearching = true;
-            SearchHint = $"搜尋「{query}」…";
-            StatusText = "搜尋中…";
+            SearchHint = L.F("搜尋「{0}」…", query);
+            StatusText = L.T("搜尋中…");
             if (!await SafeCallAsync("search", new { query, limit = 12 }))
             {
                 IsSearching = false;
@@ -2023,7 +2286,7 @@ namespace KTISV.ViewModels
         [RelayCommand]
         private async Task ProbeDemucsAsync()
         {
-            DemucsStatus = "偵測中…";
+            DemucsStatus = L.T("偵測中…");
             try
             {
                 var result = await _client.CallAsync("demucs_probe");
@@ -2031,24 +2294,26 @@ namespace KTISV.ViewModels
                 {
                     var torch = result.GetProperty("torch").GetString();
                     var cuda = result.TryGetProperty("cuda", out var c) && c.GetBoolean();
-                    DemucsStatus = $"可用 · torch {torch} · {(cuda ? "GPU 加速" : "CPU")}";
+                    DemucsStatus = L.F("可用 · torch {0} · {1}", torch, (cuda ? L.T("GPU 加速") : "CPU"));
                 }
                 else
                 {
                     var reason = result.TryGetProperty("reason", out var r) ? r.GetString() : "";
-                    DemucsStatus = $"未安裝 —— {reason}";
+                    DemucsStatus = L.F("未安裝 —— {0}", reason);
                 }
             }
             catch (Exception ex)
             {
-                DemucsStatus = $"偵測失敗: {ex.Message}";
+                DemucsStatus = L.F("偵測失敗: {0}", ex.Message);
             }
         }
 
         [RelayCommand]
         private async Task SaveSettingsAsync()
         {
-            if (await SafeCallAsync("save_settings")) StatusText = "設定已儲存";
+            // 推桿是 40 ms 收斂一批,剛拖完就按儲存的話最後一格可能還在排隊
+            _sender?.Flush();
+            if (await SafeCallAsync("save_settings")) StatusText = L.T("設定已儲存");
         }
 
         [RelayCommand]

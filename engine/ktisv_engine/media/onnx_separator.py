@@ -1,7 +1,7 @@
 """自訓模型的離線分離(ONNX Runtime)。
 
-跟 Demucs 那條路平行,差別在模型是你自己訓的。研究端的
-``research/ktisv_research/export.py`` 負責把檢查點匯出成這裡吃得下的 ONNX。
+跟 Demucs 那條路平行,差別在模型是你自己訓的。ONNX 的契約:輸入 ``mixture``,
+輸出 ``vocals``、``accompaniment``,形狀 (batch, 聲道, 取樣),長度固定。
 
 為什麼要切塊
 ------------

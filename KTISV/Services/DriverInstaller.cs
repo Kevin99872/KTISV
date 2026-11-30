@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.Services
 {
@@ -71,13 +72,13 @@ namespace KTISV.Services
             if (!IsAvailable)
             {
                 return new DriverInstallResult(false, -1,
-                    "找不到驅動安裝腳本。請確認 driver 資料夾存在,並依其 README 放入驅動檔。",
+                    L.T("找不到驅動安裝腳本。請確認 driver 資料夾存在,並依其 README 放入驅動檔。"),
                     "");
             }
             if (!HasDriverFiles)
             {
                 return new DriverInstallResult(false, 4,
-                    "driver 資料夾裡沒有 .inf 驅動檔。請先依 driver\\README.md 下載並放入檔案。",
+                    L.T("driver 資料夾裡沒有 .inf 驅動檔。請先依 driver\\README.md 下載並放入檔案。"),
                     "");
             }
 
@@ -91,12 +92,12 @@ namespace KTISV.Services
             }
             catch (OperationCanceledException)
             {
-                return new DriverInstallResult(false, -2, "已取消(使用者未同意提權)。", "",
+                return new DriverInstallResult(false, -2, L.T("已取消(使用者未同意提權)。"), "",
                                                Cancelled: true);
             }
             catch (Exception ex)
             {
-                return new DriverInstallResult(false, -3, $"執行安裝腳本失敗:{ex.Message}", "");
+                return new DriverInstallResult(false, -3, L.F("執行安裝腳本失敗:{0}", ex.Message), "");
             }
             finally
             {
@@ -147,7 +148,7 @@ namespace KTISV.Services
                 // 使用者在 UAC 對話框按了「否」。ShellExecute 在這種情況是丟
                 // ERROR_CANCELLED,不是回傳 null —— 只看 null 的話,取消會被當成
                 // 「執行安裝腳本失敗」顯示成錯誤。
-                throw new OperationCanceledException("使用者未同意提權", ex);
+                throw new OperationCanceledException(L.T("使用者未同意提權"), ex);
             }
             if (started is null) throw new OperationCanceledException();
 
@@ -168,34 +169,33 @@ namespace KTISV.Services
         private static DriverInstallResult Interpret(int exitCode, string log) => exitCode switch
         {
             0 => new DriverInstallResult(true, 0,
-                "驅動安裝完成。KTISV 會重新掃描裝置;Discord 的輸入請選「Virtual Mic」。", log),
+                L.T("驅動安裝完成。KTISV 會重新掃描裝置;Discord 的輸入請選「Virtual Mic」。"), log),
 
             2 => new DriverInstallResult(false, 2,
-                "需要系統管理員權限才能安裝驅動。", log),
+                L.T("需要系統管理員權限才能安裝驅動。"), log),
 
             3 or 4 => new DriverInstallResult(false, exitCode,
-                "driver 資料夾裡沒有驅動檔。請依 driver\\README.md 下載並放入。", log),
+                L.T("driver 資料夾裡沒有驅動檔。請依 driver\\README.md 下載並放入。"), log),
 
             5 => new DriverInstallResult(false, 5,
-                "無法從 INF 解析硬體 ID。這個驅動的格式可能不受支援。", log),
+                L.T("無法從 INF 解析硬體 ID。這個驅動的格式可能不受支援。"), log),
 
             6 => new DriverInstallResult(false, 6,
-                "缺少 nefconw.exe。虛擬裝置沒有實體硬體可觸發安裝,需要它建立裝置節點。", log),
+                L.T("缺少 nefconw.exe。虛擬裝置沒有實體硬體可觸發安裝,需要它建立裝置節點。"), log),
 
             7 => new DriverInstallResult(false, 7,
-                "驅動安裝被拒絕,通常是簽章問題。這個開源驅動的憑證不是 Microsoft 核心驅動"
-                + "認證,在開啟 Secure Boot 的系統上可能無法載入。建議改用 VB-CABLE。",
+                L.T("驅動安裝被拒絕,通常是簽章問題。這個開源驅動的憑證不是 Microsoft 核心驅動認證,在開啟 Secure Boot 的系統上可能無法載入。建議改用 VB-CABLE。"),
                 log, SignatureRejected: true),
 
             8 => new DriverInstallResult(false, 8,
-                "建立裝置節點失敗。", log),
+                L.T("建立裝置節點失敗。"), log),
 
             9 => new DriverInstallResult(false, 9,
-                "裝置已建立但無法正常啟動,通常是簽章未被系統接受。建議改用 VB-CABLE。",
+                L.T("裝置已建立但無法正常啟動,通常是簽章未被系統接受。建議改用 VB-CABLE。"),
                 log, SignatureRejected: true),
 
             _ => new DriverInstallResult(false, exitCode,
-                $"驅動安裝失敗(結束碼 {exitCode})。詳見記錄。", log),
+                L.F("驅動安裝失敗(結束碼 {0})。詳見記錄。", exitCode), log),
         };
 
         /// <summary>往上找 driver 資料夾:發佈版在 exe 旁邊,開發樹在方案根目錄。</summary>

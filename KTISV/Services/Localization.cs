@@ -1,23 +1,24 @@
 using System;
-using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace KTISV.Services
 {
     /// <summary>
     /// 介面字串的本地化。
     ///
-    /// 刻意做得很簡單:一個以 key 查表的字典,查不到就回傳 key 本身。
-    /// 這讓字串可以逐步搬進來 —— 還沒搬的地方仍然顯示原本的中文,
-    /// 不會因為缺翻譯就變成空白或崩潰。
+    /// 用**中文原文當鍵**:程式碼與 XAML 裡讀到的就是畫面上的字,不必另外對照代號;
+    /// 英文表查不到時回傳原文,缺翻譯只會顯示中文,不會變成空白或代號。
+    /// 英文表在 <c>LocalizationEnglish.cs</c>。
     /// </summary>
-    public static class Localization
+    public static partial class Localization
     {
         public const string TraditionalChinese = "zh-Hant";
         public const string English = "en";
 
         private static string _current = TraditionalChinese;
 
-        /// <summary>語言變更時觸發,讓 ViewModel 重新通知綁定。</summary>
+        /// <summary>語言變更時觸發,讓介面重新取字串。</summary>
         public static event Action? LanguageChanged;
 
         public static string Current
@@ -41,41 +42,55 @@ namespace KTISV.Services
 
         public static int IndexOf(string? code) => Normalize(code) == English ? 1 : 0;
 
-        /// <summary>查表。找不到就回傳 key,避免缺翻譯造成空白。</summary>
-        public static string T(string key)
+        /// <summary>取目前語言的字串。</summary>
+        public static string T(string chinese) =>
+            IsEnglish && EnglishTable.TryGetValue(chinese, out var value) ? value : chinese;
+
+        /// <summary>帶參數的版本;格式字串用 <c>{0}</c>、<c>{1:0.#}</c> 這種寫法。</summary>
+        public static string F(string chineseFormat, params object?[] args) =>
+            string.Format(CultureInfo.CurrentCulture, T(chineseFormat), args);
+
+        /// <summary>
+        /// 翻譯引擎送來的訊息(進度階段、失敗原因)。
+        ///
+        /// 固定的句子直接查表;只有少數常見句型帶數字,用樣式對回格式字串。
+        /// 其餘(例外訊息、yt-dlp 的錯誤)照原文顯示。
+        /// </summary>
+        public static string FromEngine(string? message)
         {
-            var table = IsEnglish ? EnglishTable : ChineseTable;
-            return table.TryGetValue(key, out var value) ? value : key;
+            if (string.IsNullOrEmpty(message) || !IsEnglish) return message ?? "";
+
+            var trial = TuneTrial().Match(message);
+            if (trial.Success)
+                return F("測試 {0} / {1} 取樣", T(trial.Groups[1].Value), trial.Groups[2].Value);
+
+            var beats = FewBeats().Match(message);
+            if (beats.Success)
+                return F("只抓到 {0} 拍 —— 請大聲一點,每一拍都要念出來", beats.Groups[1].Value);
+
+            return T(message);
         }
 
-        /// <summary>依目前語言選一個字串。字串少的地方直接用這個比查表方便。</summary>
-        public static string Pick(string chinese, string english)
-            => IsEnglish ? english : chinese;
-
-        private static readonly Dictionary<string, string> ChineseTable = new()
+        /// <summary>
+        /// 把已經存起來的固定字串換成目前語言(例如停在畫面上的狀態列文字)。
+        /// 帶參數的句子認不回來,等下一次更新時自然換掉。
+        /// </summary>
+        public static string Retranslate(string text)
         {
-            ["tab.youtube"] = "YouTube 搜尋",
-            ["tab.karaoke"] = "卡拉 OK",
-            ["tab.eq"] = "EQ 調整",
-            ["tab.settings"] = "其他設定",
-            ["transport.play"] = "播放",
-            ["transport.pause"] = "暫停",
-            ["transport.stop"] = "停止",
-            ["audio.start"] = "▶  啟動音訊",
-            ["audio.stop"] = "■  停止音訊",
-        };
+            if (EnglishTable.TryGetValue(text, out var english))
+                return IsEnglish ? english : text;
+            if (!IsEnglish)
+            {
+                foreach (var (chinese, value) in EnglishTable)
+                    if (value == text) return chinese;
+            }
+            return text;
+        }
 
-        private static readonly Dictionary<string, string> EnglishTable = new()
-        {
-            ["tab.youtube"] = "YouTube",
-            ["tab.karaoke"] = "Karaoke",
-            ["tab.eq"] = "Equalizer",
-            ["tab.settings"] = "Settings",
-            ["transport.play"] = "Play",
-            ["transport.pause"] = "Pause",
-            ["transport.stop"] = "Stop",
-            ["audio.start"] = "▶  Start audio",
-            ["audio.stop"] = "■  Stop audio",
-        };
+        [GeneratedRegex(@"^測試 (獨佔|共享) / (\d+) 取樣$")]
+        private static partial Regex TuneTrial();
+
+        [GeneratedRegex(@"^只抓到 (\d+) 拍")]
+        private static partial Regex FewBeats();
     }
 }

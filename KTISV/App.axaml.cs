@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using KTISV.Services;
 using KTISV.ViewModels;
 using KTISV.Views;
 
@@ -20,6 +21,8 @@ namespace KTISV
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
+                // 要在建立 ViewModel **之前**:它的欄位初始值就會取字串
+                Localization.Current = UiSettings.Load().Language;
                 _viewModel = new MainWindowViewModel();
                 desktop.MainWindow = new MainWindow { DataContext = _viewModel };
 

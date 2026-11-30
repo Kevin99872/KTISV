@@ -14,7 +14,8 @@ namespace KTISV.Models
         [JsonPropertyName("default")] public bool IsDefault { get; set; }
 
         /// <summary>下拉選單顯示用。虛擬音效卡加上記號,方便一眼找到。</summary>
-        public string Display => IsVirtual ? $"🔌 {Name}  ·  {HostApi}" : $"{Name}  ·  {HostApi}";
+        public string Display => Index < 0 ? Services.Localization.T("(不使用)")
+            : IsVirtual ? $"🔌 {Name}  ·  {HostApi}" : $"{Name}  ·  {HostApi}";
 
         public override string ToString() => Display;
 

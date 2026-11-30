@@ -15,11 +15,16 @@ namespace KTISV.Models
 
         /// <summary>「頻道 · 觀看次數」的副標。</summary>
         public string Subtitle => Views > 0
-            ? $"{Uploader}  ·  {FormatViews(Views)} 次觀看"
+            ? Services.Localization.F("{0}  ·  {1} 次觀看", Uploader, FormatViews(Views))
             : Uploader;
 
         private static string FormatViews(long views) => views switch
         {
+            // 英文用 K / M / B,不是萬 / 億
+            >= 1_000_000_000 when Services.Localization.IsEnglish => $"{views / 1e9:0.#}B",
+            >= 1_000_000 when Services.Localization.IsEnglish => $"{views / 1e6:0.#}M",
+            >= 1_000 when Services.Localization.IsEnglish => $"{views / 1e3:0.#}K",
+            _ when Services.Localization.IsEnglish => views.ToString(),
             >= 100_000_000 => $"{views / 100_000_000.0:0.#} 億",
             >= 10_000 => $"{views / 10_000.0:0.#} 萬",
             _ => views.ToString(),

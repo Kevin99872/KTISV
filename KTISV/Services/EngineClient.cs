@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.Services
 {
@@ -64,7 +65,7 @@ namespace KTISV.Services
         public async Task<JsonElement> CallAsync(string command, object? args = null,
                                                  CancellationToken cancellation = default)
         {
-            if (_writer is null) throw new InvalidOperationException("尚未連線到引擎。");
+            if (_writer is null) throw new InvalidOperationException(L.T("尚未連線到引擎。"));
 
             var id = Interlocked.Increment(ref _nextId);
             var tcs = new TaskCompletionSource<JsonElement>(
@@ -146,7 +147,7 @@ namespace KTISV.Services
             finally
             {
                 foreach (var (_, tcs) in _pending)
-                    tcs.TrySetException(failure ?? new IOException("引擎連線已中斷。"));
+                    tcs.TrySetException(failure ?? new IOException(L.T("引擎連線已中斷。")));
                 _pending.Clear();
                 if (!cancellation.IsCancellationRequested)
                     Disconnected?.Invoke(failure);
@@ -195,8 +196,8 @@ namespace KTISV.Services
                 else
                 {
                     var message = root.TryGetProperty("error", out var e)
-                        ? e.GetString() ?? "未知的錯誤" : "未知的錯誤";
-                    tcs.TrySetException(new EngineCommandException("引擎", message));
+                        ? e.GetString() ?? L.T("未知的錯誤") : L.T("未知的錯誤");
+                    tcs.TrySetException(new EngineCommandException(L.T("引擎"), message));
                 }
             }
         }

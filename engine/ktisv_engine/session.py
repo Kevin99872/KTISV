@@ -157,6 +157,10 @@ class Session:
             "demucs_model": self.demucs_model,
             "demucs_shifts": self.demucs_shifts,
             "demucs_overlap": self.demucs_overlap,
+            # 銳利度只有頻譜分離器有;目前用的是 fast 時 separator_info 拿不到,
+            # 但介面仍然要顯示得出使用者存過的值
+            "separator_sharpness": self.engine._separators["quality"].sharpness,
+            "custom_suppression": self.custom_suppression,
         })
         return status
 
@@ -788,13 +792,147 @@ class Session:
         with open(path, "r", encoding="utf-8") as fh:
             return json.load(fh)
 
+    def cmd_restore_settings(self, args: dict) -> dict:
+        """讀回 settings.json 並**套用到引擎上**。前端啟動時呼叫一次。
+
+        跟 load_settings 的差別:那個只把檔案內容交出去,這個真的套用。放在引擎端
+        是因為只有這裡知道每個值該交給誰,前端套完只要照 get_status 更新畫面。
+
+        逐段套用、各自容錯:檔案可能是舊版存的(缺欄位)、被手改過、或裡面的
+        裝置與模型已經不在了。一段壞掉不該讓其他設定跟著回不來。
+        """
+        try:
+            data = self.cmd_load_settings({})
+        except (OSError, ValueError) as exc:
+            return {"restored": False, "errors": [f"讀不到設定檔: {exc}"]}
+        if not isinstance(data, dict) or not data:
+            return {"restored": False, "errors": []}
+
+        errors: list[str] = []
+        for name, apply in (
+            ("裝置", self._restore_devices),
+            ("推桿與開關", self._restore_params),
+            ("EQ", self._restore_eq),
+            ("效果", self._restore_effects),
+            ("分離", self._restore_separation),
+        ):
+            try:
+                apply(data)
+            except Exception as exc:
+                self._log(traceback.format_exc())
+                errors.append(f"{name}: {exc}")
+        return {"restored": True, "errors": errors}
+
+    def _restore_devices(self, data: dict) -> None:
+        """依**名稱**找回裝置。
+
+        裝置編號是 PortAudio 當下列舉的順序,插拔耳機或重開機就可能整排位移,
+        照舊編號套回去會安靜地接到別的裝置上。名稱找不到時維持目前的選擇。
+        """
+        saved = data.get("devices") or {}
+        names = saved.get("names")
+        if not isinstance(names, dict):
+            return                      # 舊版存檔只有編號,不冒險套用
+        listing = devices_mod.list_devices()
+        for role, attr, kind in (("headphone", "headphone_device", "outputs"),
+                                 ("virtual", "virtual_device", "outputs"),
+                                 ("mic", "mic_device", "inputs")):
+            if role not in names:
+                continue
+            wanted = names[role]
+            if not wanted:              # 存的就是「不使用」
+                setattr(self.engine, attr, None)
+                continue
+            matches = [d["index"] for d in listing[kind] if d["name"] == wanted]
+            if matches:
+                # 同名裝置有好幾個時,原本的編號還在其中就沿用它
+                previous = saved.get(role)
+                setattr(self.engine, attr,
+                        previous if previous in matches else matches[0])
+
+    def _restore_params(self, data: dict) -> None:
+        for key, value in (data.get("params") or {}).items():
+            current = getattr(self.engine.params, key, None)
+            # monitor_send 是校對時用的暫時開關,校完就該關掉,不跟著存檔回來
+            if current is None or key == "monitor_send":
+                continue
+            if isinstance(current, bool):
+                self.engine.set_flag(key, bool(value))
+            else:
+                self.engine.set_gain_linear(key, float(value))
+
+    def _restore_eq(self, data: dict) -> None:
+        for target in ("music", "mic"):
+            eq = self._eq(target)
+            bands = data.get(f"{target}_eq")
+            if bands:
+                eq.set_bands(bands)
+            options = data.get(f"{target}_eq_options") or {}
+            if "enabled" in options:
+                eq.enabled = bool(options["enabled"])
+            if "auto_headroom" in options:
+                eq.auto_headroom = bool(options["auto_headroom"])
+
+    def _restore_effects(self, data: dict) -> None:
+        if "vc_sync_ms" in data:
+            self.engine.set_vc_sync_ms(data["vc_sync_ms"])
+        if "music_pitch" in data:
+            self.engine.set_music_pitch(data["music_pitch"])
+        echo = data.get("mic_echo")
+        if echo:
+            self.cmd_set_mic_echo(echo)
+        denoise = data.get("mic_denoise")
+        if denoise:
+            keys = ("enabled", "gate_enabled", "highpass_hz", "hum_hz",
+                    "auto_hum", "margin_db", "reduction_db")
+            self.engine.set_mic_denoise(**{k: denoise[k] for k in keys if k in denoise})
+
+    def _restore_separation(self, data: dict) -> None:
+        separator = data.get("separator") or {}
+        if separator.get("quality"):
+            self.engine.set_separator_quality(separator["quality"])
+        self.cmd_set_separator_params(
+            {k: separator[k] for k in ("strength", "low_cut", "high_cut")
+             if k in separator})
+        if separator.get("sharpness") is not None:
+            self.engine._separators["quality"].sharpness = max(
+                0.5, min(6.0, float(separator["sharpness"])))
+
+        self.cmd_set_demucs_params(data.get("demucs") or {})
+        custom = data.get("custom") or {}
+        model = custom.get("model") or ""
+        if not model or os.path.isfile(model):    # 模型檔被移走就維持「用最新的」
+            self.custom_model = model
+        self.cmd_set_custom_params(custom)
+
+        if "remove_vocals" in data:
+            self.remove_vocals = bool(data["remove_vocals"])
+        if "remove_instrumental" in data:
+            self.remove_instrumental = bool(data["remove_instrumental"])
+        mode = data.get("separation_engine")
+        if mode in (MODE_REALTIME, MODE_DEMUCS, MODE_CUSTOM):
+            self.separation_mode = mode
+        self._apply_separation()
+
     def _snapshot_settings(self) -> dict:
         engine = self.engine
+        chosen = {"headphone": engine.headphone_device,
+                  "virtual": engine.virtual_device,
+                  "mic": engine.mic_device}
+        try:
+            listing = devices_mod.list_devices()
+            known = {d["index"]: d["name"]
+                     for d in listing["inputs"] + listing["outputs"]}
+        except Exception:
+            known = {}
+        names = {role: "" if index is None else known.get(index)
+                 for role, index in chosen.items()}
+        info = engine.separator_info()
         return {
             "devices": {
-                "headphone": engine.headphone_device,
-                "virtual": engine.virtual_device,
-                "mic": engine.mic_device,
+                **chosen,
+                # 查不到名稱的裝置就不寫,還原時維持當下的選擇
+                "names": {r: n for r, n in names.items() if n is not None},
             },
             "params": engine.params.as_dict(),
             "vc_sync_ms": engine.vc_sync_ms,
@@ -804,6 +942,17 @@ class Session:
             # 只存增益的話,下次讀回來會套到完全不同的頻率上。
             "music_eq": engine.music_eq.band_info(),
             "mic_eq": engine.mic_eq.band_info(),
+            "music_eq_options": {"enabled": engine.music_eq.enabled,
+                                 "auto_headroom": engine.music_eq.auto_headroom},
+            "mic_eq_options": {"enabled": engine.mic_eq.enabled,
+                               "auto_headroom": engine.mic_eq.auto_headroom},
+            "mic_denoise": engine.mic_denoise.as_dict(),
+            "separator": {"quality": info["quality"], "strength": info["strength"],
+                          "low_cut": info["low_cut"], "high_cut": info["high_cut"],
+                          "sharpness": engine._separators["quality"].sharpness},
+            "demucs": {"shifts": self.demucs_shifts, "overlap": self.demucs_overlap},
+            "custom": {"model": self.custom_model,
+                       "suppression": self.custom_suppression},
             "separation_engine": self.separation_mode,
             "remove_vocals": self.remove_vocals,
             "remove_instrumental": self.remove_instrumental,

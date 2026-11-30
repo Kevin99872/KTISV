@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
+using L = KTISV.Services.Localization;
 
 namespace KTISV.ViewModels
 {
@@ -102,6 +103,28 @@ namespace KTISV.ViewModels
             OnPropertyChanged(nameof(HasLanguages));
         }
 
+        /// <summary>切換介面語言:狀態文字換掉,語言下拉選單重建(項目文字不會自己更新)。</summary>
+        public void RefreshLanguage()
+        {
+            Status = L.Retranslate(Status);
+            SourceLabel = L.Retranslate(SourceLabel);
+
+            var selected = SelectedLanguage;
+            var items = Languages.ToList();
+            _suppressLanguagePush = true;
+            try
+            {
+                Languages.Clear();
+                foreach (var item in items) Languages.Add(item);
+                SelectedLanguage = selected;
+            }
+            finally
+            {
+                _suppressLanguagePush = false;
+            }
+            OnPropertyChanged(nameof(SelectedLanguage));
+        }
+
         public bool HasLines => Lines.Count > 0;
 
         /// <summary>目前這一行,給 View 做自動捲動。</summary>
@@ -153,7 +176,7 @@ namespace KTISV.ViewModels
                     ? active.GetString() ?? "" : "");
 
             IsWorking = false;
-            Status = Lines.Count > 0 ? "" : "這首歌找不到歌詞";
+            Status = Lines.Count > 0 ? "" : L.T("這首歌找不到歌詞");
             OnPropertyChanged(nameof(HasLines));
             OnPropertyChanged(nameof(CurrentLine));
         }
@@ -162,11 +185,11 @@ namespace KTISV.ViewModels
         {
             var name = source switch
             {
-                "lrc" => "本機歌詞檔",
-                "vtt" or "srt" => "本機字幕檔",
-                "youtube-manual" => "YouTube 字幕",
-                "youtube-auto" => "YouTube 自動字幕",
-                "plain" => "純文字",
+                "lrc" => L.T("本機歌詞檔"),
+                "vtt" or "srt" => L.T("本機字幕檔"),
+                "youtube-manual" => L.T("YouTube 字幕"),
+                "youtube-auto" => L.T("YouTube 自動字幕"),
+                "plain" => L.T("純文字"),
                 _ => "",
             };
             return string.IsNullOrEmpty(language) ? name : $"{name} · {language}";
@@ -203,6 +226,7 @@ namespace KTISV.ViewModels
         public static readonly LyricLanguage Auto = new("", "自動選擇", false);
 
         /// <summary>自動生成的字幕要標出來 —— 品質差很多,使用者有權知道。</summary>
-        public string Display => IsAuto ? $"{Label}(自動生成)" : Label;
+        public string Display => Code.Length == 0 ? L.T("自動選擇")
+            : IsAuto ? L.F("{0}(自動生成)", L.FromEngine(Label)) : L.FromEngine(Label);
     }
 }
