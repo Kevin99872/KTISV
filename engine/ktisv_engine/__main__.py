@@ -14,6 +14,7 @@ import signal
 import sys
 
 from . import __version__
+from .audio import virtual_device
 from .session import Session
 
 
@@ -23,12 +24,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--selftest", action="store_true",
                         help="不啟動伺服器,只檢查環境")
+    parser.add_argument("--virtual-device", choices=("status", "create", "remove"),
+                        help="不啟動伺服器,只管理虛擬麥克風(Linux 會真的建立/移除)")
     args = parser.parse_args(argv)
 
     if args.selftest:
         return _selftest()
+    if args.virtual_device:
+        return _virtual_device_cli(args.virtual_device)
 
     _prepare_realtime()
+
+    # Linux:先把虛擬喇叭與虛擬麥克風建好,之後列舉裝置才看得到。
+    # 失敗只記錄,不影響引擎(耳機那一路不需要它)。
+    created = virtual_device.ensure_on_startup()
+    if created is not None and not created.get("ok"):
+        print(f"[virtual-device] {created.get('message')}", file=sys.stderr, flush=True)
 
     session = Session(args.host, args.port)
     port = session.start()
@@ -80,6 +91,16 @@ def _prepare_realtime() -> None:
         pass
 
 
+def _virtual_device_cli(action: str) -> int:
+    import json
+
+    result = {"status": virtual_device.info,
+              "create": virtual_device.create,
+              "remove": virtual_device.remove}[action]()
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result.get("ok", True) else 1
+
+
 def _selftest() -> int:
     ok = True
     print(f"KTISV 引擎 {__version__}  ·  Python {sys.version.split()[0]}")
@@ -112,8 +133,11 @@ def _selftest() -> int:
         print(f"  [ok]   音訊裝置: 輸入 {len(info['inputs'])} / 輸出 {len(info['outputs'])}")
         virtual = devices.suggest_virtual_output(info)
         if virtual is None:
-            print("  [注意] 找不到虛擬音效卡。要送音訊給 Discord 需要安裝 "
-                  "VB-CABLE 或 VoiceMeeter。")
+            print("  [注意] 找不到虛擬音效卡。" + {
+                "linux": "KTISV 啟動時會用 pactl 自動建立(需要 PipeWire 或 PulseAudio)。",
+                "macos": "要送音訊給 Discord 請安裝 BlackHole(brew install blackhole-2ch)。",
+            }.get(virtual_device.platform_kind(),
+                  "要送音訊給 Discord 需要安裝 VB-CABLE 或 VoiceMeeter。"))
         else:
             print(f"  [ok]   建議的虛擬輸出: {devices.describe(virtual)}")
     except Exception as exc:

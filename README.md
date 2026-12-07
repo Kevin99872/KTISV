@@ -53,6 +53,22 @@
 首次啟動有設定精靈。介面支援正體中文與英文,切換後立即生效(引擎回報的例外訊息仍是中文)。
 按「儲存設定」存下的推桿、EQ、效果、分離與裝置選擇,下次開啟時自動載回。
 
+## 支援平台
+
+| 平台 | 狀態 | 虛擬麥克風怎麼來 |
+|---|---|---|
+| **Windows 10 / 11**(x64) | ✅ 主要開發與實測平台 | 安裝 VB-CABLE,或用內建的 Virtual Audio Driver(核心驅動,需要管理員) |
+| **Linux**(PipeWire / PulseAudio) | 🧪 已實作,尚未在實機驗證 | **不需要驅動**。引擎啟動時用 `pactl` 自動建立「KTISV Virtual Speaker / Mic」 |
+| **macOS**(Apple Silicon / Intel) | 🧪 已實作,尚未在實機驗證 | 安裝 [BlackHole](https://existential.audio/blackhole/)(`brew install blackhole-2ch`) |
+
+為什麼 Linux 和 macOS 沒有自己的驅動:Linux 的音訊伺服器本來就能在執行時建立虛擬裝置,
+寫核心模組只會更脆弱;macOS 的虛擬音效卡必須是經過 Apple 簽章與公證的
+AudioServerPlugIn,需要付費的開發者帳號,而 BlackHole 已經是成熟的開源解法。
+
+各平台的差異:WASAPI 獨佔模式只有 Windows 有;YouTube 搜尋、分離、EQ、變調、回音、歌詞
+全部相同。打包方式見下方「建置與發佈」。**Linux / macOS 版目前只在 Windows 上驗證過
+程式能編譯、離線測試通過,實際出聲請在你的機器上確認。**
+
 ## 專案結構
 
 ```
@@ -86,6 +102,7 @@ KTISV/                  ← 版本庫根目錄
    後重開機。**裝完務必把 Windows 預設播放裝置改回耳機**(設定 → 系統 → 音效 → 輸出),
    否則所有系統聲音都會灌進那條線路。
 2. **裝 KTISV** —— 執行安裝檔,或解壓縮整包後雙擊 `KTISV.exe`。
+   (Linux / macOS 見上方「支援平台」與 [KTISV/README.md](KTISV/README.md) 的「Linux 與 macOS」。)
    `KTISV.exe` 和旁邊的 `engine-bin\` **必須放在一起**,少了它程式開得起來但沒有聲音。
 3. **接線** —— KTISV 的「虛擬麥克風」選 `CABLE Input`,Discord 的輸入裝置選 `CABLE Output`;
    耳機和麥克風選你真正的裝置。記得在 Discord 語音設定裡**關掉回音消除與噪音抑制**,
@@ -121,12 +138,27 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1   # 安�
 引擎帶進 `engine-bin\`。預設是**資料夾部署**而非單一檔案 —— 自解壓縮的單檔正是加殼器的
 行為特徵,防毒誤判率高,而既然用安裝檔散布也沒好處(真的需要時加 `-SingleFile`)。
 
+**各版本的產物**
+
+| 產物 | 平台 | 怎麼產生 |
+|---|---|---|
+| `KTISV-Setup.exe` | Windows 安裝檔(免管理員) | `installer\build-installer.ps1` |
+| `KTISV-win-x64-portable.zip` | Windows 免安裝版 | 把 `publish` 資料夾壓成 zip |
+| `KTISV-linux-x64.tar.gz` | Linux x64 | 在 Linux 上跑 `bash publish.sh` |
+| `KTISV-osx-arm64.tar.gz` / `KTISV-osx-x64.tar.gz` | macOS Apple Silicon / Intel | 在 macOS 上跑 `bash publish.sh` |
+
+Python 引擎用 PyInstaller 打包,**不能跨平台**,所以 Linux 與 macOS 的版本只能在各自的
+系統上產出。[`.github/workflows/release.yml`](.github/workflows/release.yml) 會在 GitHub
+Actions 上同時打出全部版本:到 Actions 分頁手動執行,或推送 `v*` 標籤(例如 `v0.1.0`)
+就會打包並建立 Release。這個流程還沒實際跑過。
+
 ### 測試
 
 ```bash
 cd engine
 python -m tests.test_dsp        # 離線 DSP —— 不開任何裝置,隨時可跑
 python -m tests.test_settings   # 設定存檔與還原的往返 —— 不開任何裝置
+python -m tests.test_platform   # 多平台:Linux 虛擬裝置(假 pactl)、macOS、資料夾位置
 python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
 python -m tests.test_ipc        # 端對端:啟動真的引擎行程,走一輪所有指令
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)

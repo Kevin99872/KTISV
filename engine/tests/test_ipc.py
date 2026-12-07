@@ -150,6 +150,16 @@ def main() -> int:
         devices = client.call("get_devices")
         check("列出輸入裝置", len(devices["inputs"]) > 0, f"{len(devices['inputs'])} 個")
         check("列出輸出裝置", len(devices["outputs"]) > 0, f"{len(devices['outputs'])} 個")
+
+        virtual = client.call("virtual_device", {"action": "status"})
+        expected = {"win32": "windows", "darwin": "macos"}.get(
+            sys.platform, "linux" if sys.platform.startswith("linux") else "other")
+        check("虛擬麥克風指令回報目前平台", virtual["platform"] == expected,
+              virtual["platform"])
+        if expected != "linux":
+            # 非 Linux 不能假裝建得起來,也不能動到任何東西
+            created = client.call("virtual_device", {"action": "create"})
+            check("非 Linux 不會建立虛擬裝置", created["ok"] is False)
         print()
 
         # --- 混音參數 ---

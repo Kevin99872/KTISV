@@ -37,11 +37,7 @@ namespace KTISV.Services
         {
             get
             {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "KTISV");
-                Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "ui-settings.json");
+                return Path.Combine(AppPaths.DataDirectory, "ui-settings.json");
             }
         }
 

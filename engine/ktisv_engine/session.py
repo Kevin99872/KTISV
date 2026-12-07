@@ -17,6 +17,7 @@ import numpy as np
 
 from . import BLOCK_SIZE, SAMPLE_RATE, __version__
 from .audio import devices as devices_mod
+from .audio import virtual_device
 from .audio.engine import AudioEngine, EngineError
 from .dsp.eq import DEFAULT_BANDS
 from .ipc import IpcServer
@@ -177,6 +178,19 @@ class Session:
 
     def cmd_get_status(self, args: dict) -> dict:
         return self.status()
+
+    def cmd_virtual_device(self, args: dict) -> dict:
+        """虛擬麥克風:查詢 / 建立 / 移除。Linux 會真的動手,其他平台只回報說明。"""
+        action = args.get("action", "status")
+        if action == "create":
+            result = virtual_device.create()
+            devices_mod.refresh()
+            return result
+        if action == "remove":
+            result = virtual_device.remove()
+            devices_mod.refresh()
+            return result
+        return virtual_device.info()
 
     def cmd_shutdown(self, args: dict) -> dict:
         threading.Timer(0.2, self.shutdown).start()

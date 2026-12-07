@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -56,10 +57,35 @@ def _trim_silence(clip: np.ndarray, floor: float = 0.02) -> np.ndarray:
     return clip[first:last]
 
 
-def _speak_to_wav(words: list[str], paths: list[str]) -> bool:
-    """用 Windows 內建的語音合成把數字念成 wav。做不到就回 False。"""
-    if os.name != "nt":
+def _speak_external(words: list[str], paths: list[str]) -> bool:
+    """macOS 的 say、Linux 的 espeak-ng:把數字念成 wav。做不到就回 False。"""
+    if sys.platform == "darwin" and shutil.which("say"):
+        def command(word, path):
+            # say 預設輸出 AIFF;指定資料格式才會寫出 WAV
+            return ["say", "-o", path, "--data-format=LEI16@22050", word]
+    elif shutil.which("espeak-ng"):
+        def command(word, path):
+            return ["espeak-ng", "-w", path, word]
+    else:
         return False
+
+    try:
+        for word, path in zip(words, paths):
+            done = subprocess.run(command(word, path), capture_output=True, timeout=30)
+            if done.returncode != 0:
+                return False
+    except Exception:
+        return False
+    return all(os.path.isfile(p) and os.path.getsize(p) > 44 for p in paths)
+
+
+def _speak_to_wav(words: list[str], paths: list[str]) -> bool:
+    """把數字念成 wav:Windows 用內建語音合成,其他平台用 say / espeak-ng。
+
+    做不到就回 False,校準會退回嗶聲。
+    """
+    if os.name != "nt":
+        return _speak_external(words, paths)
 
     script = [
         "$ErrorActionPreference='Stop'",

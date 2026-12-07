@@ -4,7 +4,7 @@
     cd engine
     uv run pyinstaller ktisv_engine.spec --noconfirm
 
-產物在 engine/dist/ktisv-engine/,裡面的 ktisv-engine.exe 就是 C# 前端要呼叫的引擎。
+產物在 engine/dist/ktisv-engine/,裡面的 ktisv-engine(Windows 為 ktisv-engine.exe)就是 C# 前端要呼叫的引擎。
 採 onedir(資料夾)而非 onefile:onefile 每次啟動都要把整包解壓到暫存目錄,對這種
 會被前端反覆冷啟動的常駐程式來說又慢又容易被防毒攔;onedir 啟動快得多。
 """
@@ -27,7 +27,11 @@ hiddenimports += ["imageio_ffmpeg.binaries"]
 
 # 打包當下就確認 exe 真的在清單裡。少了它的產物是壞的,但要等到使用者
 # 載入第一首歌才會發現 —— 這種錯誤值得讓建置直接失敗。
-if not any(str(src).lower().endswith(".exe") and "ffmpeg" in str(src).lower()
+#
+# 判斷不能只認 .exe:Linux / macOS 的 ffmpeg 沒有副檔名(ffmpeg-linux-x86_64-v7.1)。
+# 所以改成「檔名含 ffmpeg 的非 .py 檔」。
+if not any("ffmpeg" in str(src).lower().rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+           and not str(src).lower().endswith((".py", ".pyc", ".txt", ".md"))
            for src, _dst in datas):
     raise SystemExit(
         "打包中止:找不到 imageio-ffmpeg 的 ffmpeg 執行檔。\n"

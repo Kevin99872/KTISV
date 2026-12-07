@@ -136,6 +136,56 @@ Windows 沒有內建「把程式輸出變成麥克風」的功能,需要一張�
 > 兩端取樣率要一致。在「音效 → 進階 → 裝置內容」把 `CABLE Input` 與 `CABLE Output`
 > 的預設格式都設成 48000 Hz,和引擎一致,否則會破音或音調跑掉。
 
+### Linux 與 macOS
+
+> ⚠️ 這兩個平台的程式已完成,並在 Windows 上驗證過**能編譯、離線測試通過**;
+> 但沒有在實機上聽過音訊。第一次使用請照下面的檢查清單走一遍,有問題請回報。
+
+**共通**:在該平台的機器上打包,不能跨平台(PyInstaller 的限制):
+
+```bash
+bash publish.sh        # 產出 installer/Output/KTISV-<rid>.tar.gz
+```
+
+**Linux**
+
+```bash
+# Debian / Ubuntu;其他發行版套件名稱見 engine/build.sh 開頭
+sudo apt install libportaudio2 pulseaudio-utils
+```
+
+* 需要 PipeWire(含 `pipewire-pulse`、`pipewire-alsa`)或 PulseAudio(含 `alsa-plugins` 的 pulse 外掛)。
+  現代發行版預設都有。
+* **不需要驅動、不需要 root。** 引擎啟動時用 `pactl` 建立 `KTISV Virtual Speaker`
+  與 `KTISV Virtual Mic`(PipeWire 與 PulseAudio 都能用,登出後消失,下次啟動自動重建)。
+* 接線:KTISV 的「虛擬麥克風」選 `KTISV Virtual Speaker`(會自動選好),
+  Discord 的輸入選 `KTISV Virtual Mic`。
+* 設定精靈有「建立虛擬麥克風」按鈕可手動重試;命令列:
+  `ktisv-engine --virtual-device status|create|remove`。
+  已經自己建好虛擬裝置的人可以設環境變數 `KTISV_NO_VIRTUAL=1` 關閉自動建立。
+* 原理:PortAudio 在 Linux 走 ALSA,只看得到 `pulse` / `pipewire` 這種橋接裝置,看不到
+  個別的喇叭與麥克風。所以裝置清單改由 `pactl` 列出,開串流時用 `PULSE_SINK` /
+  `PULSE_SOURCE` 把橋接裝置導到指定的那一個(見 `engine/ktisv_engine/audio/pulse.py`)。
+
+**macOS**
+
+```bash
+brew install blackhole-2ch
+```
+
+* 接線:KTISV 的「虛擬麥克風」選 `BlackHole 2ch`,Discord 的輸入也選 `BlackHole 2ch`。
+  BlackHole 同一個裝置既是輸出也是輸入。
+* 第一次啟動要允許麥克風權限。未簽章的 App 要到「系統設定 → 隱私權與安全性」按「仍要打開」。
+* 不提供自己的驅動:macOS 的虛擬音效卡必須經過 Apple 簽章與公證。BlackHole 是 GPL-3.0,
+  KTISV 不隨附、只偵測與引導安裝(見 `NOTICE.md`)。
+
+**實機檢查清單(請在你的機器上跑)**
+
+1. `engine/ktisv-engine --selftest` 全部 `[ok]`(Linux 缺 PortAudio 會在這裡報)。
+2. 開 App → 設定精靈偵測到虛擬麥克風(Linux 會是「KTISV Virtual Devices」,macOS 是「BlackHole」)。
+3. 載一首歌,耳機聽得到;Discord(或 `pavucontrol` / 「音訊 MIDI 設定」)看得到虛擬麥克風有訊號。
+4. 切換耳機、重開 App,裝置與設定有回來。
+
 ### 3. Demucs 高品質分離
 
 即時模式不需要任何模型。想要更乾淨的分離就在「分離引擎」選 Demucs —— `uv sync` 與
@@ -298,6 +348,7 @@ cd engine
 python -m tests.test_dsp        # 離線 DSP:環形緩衝、EQ、變調、回音、分離、混音路由
 python -m tests.test_ipc        # 端對端:啟動真的引擎行程,走一輪所有指令
 python -m tests.test_settings   # 設定存檔與還原的往返(不開任何裝置)
+python -m tests.test_platform   # 多平台:Linux 虛擬裝置(假 pactl)、macOS、資料夾位置
 python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)
 python -m tests.test_loopback   # VB-CABLE 回送:從 CABLE Output 錄回來驗證對端收到什麼
@@ -372,10 +423,13 @@ KTISV 走的是自己選的裝置,不受這個設定影響,所以改回來不會
 
 | 內容 | 位置 | 重開後會回來嗎 |
 |---|---|---|
-| 介面設定(語言、緩衝大小、獨佔模式、精靈狀態) | `%LOCALAPPDATA%\KTISV\ui-settings.json` | ✅ 會 |
+| 介面設定(語言、緩衝大小、獨佔模式、精靈狀態) | `%LOCALAPPDATA%\KTISV\ui-settings.json` ¹ | ✅ 會 |
 | 引擎設定(推桿、EQ、效果、分離、裝置) | `%LOCALAPPDATA%\KTISV\settings.json` | ✅ 回到上次按「儲存設定」時的值 |
 | 下載的音訊 | `%LOCALAPPDATA%\KTISV\cache\downloads\` | — |
 | Demucs 分離結果 | `%LOCALAPPDATA%\KTISV\cache\stems\` | — |
+
+¹ 這是 Windows 的位置。macOS 是 `~/Library/Application Support/KTISV/`,
+Linux 是 `$XDG_DATA_HOME/KTISV/`(沒設就是 `~/.local/share/KTISV/`);環境變數 `KTISV_DATA_DIR` 可以改引擎的位置。
 
 同一個網址第二次載入會直接用快取,不會重新下載或重跑 Demucs。快取可以隨時整個刪掉。
 

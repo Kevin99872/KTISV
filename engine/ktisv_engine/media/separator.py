@@ -108,10 +108,12 @@ def resolve_python() -> str:
     if _is_frozen():
         # 打包版把 exe 放在 dist/ktisv-engine/,往上找使用者放的 demucs 環境
         base = os.path.dirname(sys.executable)
-        candidates = [
-            os.path.join(base, ".venv-demucs", "Scripts", "python.exe"),
-            os.path.join(base, "..", ".venv-demucs", "Scripts", "python.exe"),
-        ]
+        candidates = []
+        for root_dir in (base, os.path.join(base, "..")):
+            candidates += [
+                os.path.join(root_dir, ".venv-demucs", "Scripts", "python.exe"),
+                os.path.join(root_dir, ".venv-demucs", "bin", "python"),
+            ]
     else:
         here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         root = os.path.dirname(here)          # engine/ 的上一層

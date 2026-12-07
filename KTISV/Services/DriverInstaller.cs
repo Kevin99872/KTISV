@@ -54,7 +54,8 @@ namespace KTISV.Services
         /// 驅動檔、安裝腳本、nefconw.exe 三樣都齊了,按「安裝」才有機會成功。
         /// 少了 nefconw.exe 時腳本一定在提權之後以結束碼 6 失敗 —— 使用者白按一次 UAC。
         /// </summary>
-        public bool CanInstall => IsAvailable && HasDriverFiles && HasNefcon;
+        public bool CanInstall => OperatingSystem.IsWindows()
+            && IsAvailable && HasDriverFiles && HasNefcon;
 
         /// <summary>安裝驅動。<paramref name="testSigning"/> 是簽章被拒時的最後手段。</summary>
         public Task<DriverInstallResult> InstallAsync(bool testSigning = false) =>
@@ -69,6 +70,13 @@ namespace KTISV.Services
         private async Task<DriverInstallResult> RunScriptAsync(string[] extraArgs,
                                                                bool elevate = true)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // Linux 的虛擬裝置由引擎在執行時建立,macOS 請安裝 BlackHole ——
+                // 都沒有「驅動安裝腳本」這回事。
+                return new DriverInstallResult(false, -4,
+                    L.T("這個平台不使用驅動安裝腳本。"), "");
+            }
             if (!IsAvailable)
             {
                 return new DriverInstallResult(false, -1,

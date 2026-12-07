@@ -22,7 +22,7 @@
                     <TextBlock Classes="hint" FontSize="12.5"
                                Text="{l:Tr 'KTISV 現在就能用 —— 耳機那一路完全正常。但要把混音送進 Discord,需要一個「虛擬麥克風」。'}"/>
 
-                    <Border Classes="panel" Padding="12">
+                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Foreground="#c8d2de"
                                        Text="{l:Tr '為什麼需要安裝東西?'}"/>
@@ -32,7 +32,7 @@
                     </Border>
 
                     <Border Background="#1a2430" BorderBrush="#2f7de1" BorderThickness="1"
-                            CornerRadius="6" Padding="12">
+                            CornerRadius="6" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{l:Tr '建議做法:安裝 VB-CABLE'}" FontSize="13"
                                        FontWeight="SemiBold" Foreground="#7db4f0"/>
@@ -48,7 +48,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Classes="panel" Padding="12">
+                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{l:Tr '進階:內建的開源驅動(Virtual Audio Driver)'}"
                                        FontSize="13" FontWeight="SemiBold" Foreground="#c8d2de"/>
@@ -68,6 +68,43 @@
                                     IsVisible="{Binding !CanInstallBundledDriver}"
                                     Command="{Binding OpenUrlCommand}"
                                     CommandParameter="https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#1a2430" BorderBrush="#2f7de1" BorderThickness="1"
+                            CornerRadius="6" Padding="12" IsVisible="{Binding IsLinuxPlatform}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{l:Tr 'Linux:不需要安裝驅動'}" FontSize="13"
+                                       FontWeight="SemiBold" Foreground="#7db4f0"/>
+                            <TextBlock Classes="hint"
+                                       Text="{l:Tr 'PipeWire 與 PulseAudio 可以在執行時建立虛擬喇叭與虛擬麥克風。KTISV 啟動時會自動建立;如果沒有出現,按下面的按鈕再試一次。完成後,Discord 的輸入請選「KTISV Virtual Mic」。'}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="{l:Tr '建立虛擬麥克風'}"
+                                        Command="{Binding CreateVirtualDevicesCommand}"
+                                        IsEnabled="{Binding !IsInstallingDriver}"/>
+                                <Button Content="{l:Tr '我裝好了,重新偵測'}"
+                                        Command="{Binding RecheckDevicesCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#1a2430" BorderBrush="#2f7de1" BorderThickness="1"
+                            CornerRadius="6" Padding="12" IsVisible="{Binding IsMacPlatform}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{l:Tr 'macOS:安裝 BlackHole'}" FontSize="13"
+                                       FontWeight="SemiBold" Foreground="#7db4f0"/>
+                            <TextBlock Classes="hint"
+                                       Text="{l:Tr 'BlackHole 是免費、開源的虛擬音效卡。在終端機執行下面的指令,或到網站下載安裝程式;裝好後按「重新偵測」。之後這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}"/>
+                            <SelectableTextBlock Text="{Binding MacInstallCommand}"
+                                                 FontFamily="Menlo,Consolas,monospace"
+                                                 Foreground="#e8eef5"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="{l:Tr '開啟下載頁'}"
+                                        Command="{Binding OpenUrlCommand}"
+                                        CommandParameter="https://existential.audio/blackhole/"/>
+                                <Button Content="{l:Tr '我裝好了,重新偵測'}"
+                                        Command="{Binding RecheckDevicesCommand}"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 

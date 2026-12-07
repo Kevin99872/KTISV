@@ -126,6 +126,20 @@ KTISV 採「偵測 + 引導」設計:不內附任何驅動,由使用者自行安
 `driver/` 資料夾預設是空的;若你放入 Virtual-Audio-Driver 的檔案並一起散布,
 記得附上其 MIT 授權與著作權聲明。
 
+### Linux / macOS 的虛擬麥克風
+
+| 平台 | 方案 | 授權 | 隨專案散布? |
+|---|---|---|---|
+| Linux | PipeWire / PulseAudio(系統內建) | MIT / LGPL-2.1+ | ❌ 不散布。KTISV 只是呼叫系統的 `pactl` 在執行時建立虛擬裝置,沒有自己的驅動 |
+| macOS | [BlackHole](https://existential.audio/blackhole/) | GPL-3.0 | ❌ 不散布。只偵測並引導使用者自行安裝(`brew install blackhole-2ch`) |
+
+BlackHole 是 GPL-3.0:KTISV 不連結它、不內附它、也不修改它,只是把它當成使用者機器上
+另一個獨立的音訊裝置來使用,所以不會讓 KTISV 受到 GPL 傳染。**請維持這個做法** ——
+一旦把 BlackHole 的原始碼或安裝檔放進這個專案一起散布,就要遵守 GPL-3.0 的條件。
+
+校準功能在 macOS 會呼叫系統的 `say`、在 Linux 會呼叫使用者自行安裝的 `espeak-ng`
+(GPL-3.0)把數字念成節拍;兩者都是在使用者機器上執行的獨立程式,沒有的話退回嗶聲。
+
 ---
 
 ## 🔴 模型權重與訓練資料

@@ -423,6 +423,25 @@ namespace KTISV.Services
             ["載入模型"] = "Loading model",
             ["抑制殘留人聲"] = "Suppressing leftover vocals",
             ["重取樣"] = "Resampling",
+
+            // ── 多平台的虛擬麥克風 ────────────────────────────────
+            ["Linux:不需要安裝驅動"] = "Linux: no driver needed",
+            ["PipeWire 與 PulseAudio 可以在執行時建立虛擬喇叭與虛擬麥克風。KTISV 啟動時會自動建立;如果沒有出現,按下面的按鈕再試一次。完成後,Discord 的輸入請選「KTISV Virtual Mic」。"] =
+                "PipeWire and PulseAudio can create a virtual speaker and a virtual microphone at runtime. KTISV creates them when it starts; if they are missing, press the button below to try again. Then choose \"KTISV Virtual Mic\" as Discord's input.",
+            ["建立虛擬麥克風"] = "Create virtual mic",
+            ["macOS:安裝 BlackHole"] = "macOS: install BlackHole",
+            ["BlackHole 是免費、開源的虛擬音效卡。在終端機執行下面的指令,或到網站下載安裝程式;裝好後按「重新偵測」。之後這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。"] =
+                "BlackHole is a free, open-source virtual sound card. Run the command below in Terminal, or download the installer from the website, then press \"Installed, detect again\". Afterwards choose BlackHole 2ch for the virtual microphone here and for Discord's input.",
+            ["KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。"] =
+                "KTISV creates \"KTISV Virtual Mic\" when it starts. If it is missing, press \"Create virtual mic\" in the setup wizard.",
+            ["建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。"] =
+                "BlackHole (free) is recommended: after installing, choose BlackHole 2ch for the virtual microphone here and for Discord's input.",
+            ["正在建立虛擬喇叭與虛擬麥克風…"] = "Creating the virtual speaker and microphone…",
+            ["建立失敗:{0}"] = "Creation failed: {0}",
+            ["這個平台不使用驅動安裝腳本。"] = "This platform does not use a driver install script.",
+            ["找不到 pactl,或音訊伺服器沒有回應。請確認已安裝 PipeWire(含 pipewire-pulse)或 PulseAudio。"] =
+                "pactl was not found, or the audio server is not responding. Make sure PipeWire (with pipewire-pulse) or PulseAudio is installed.",
+            ["虛擬喇叭與虛擬麥克風已就緒。"] = "The virtual speaker and microphone are ready.",
         };
     }
 }

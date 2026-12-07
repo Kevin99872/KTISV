@@ -1,0 +1,105 @@
+# 在各平台各自的機器上打包 KTISV。
+#
+# 為什麼要用 CI:Python 引擎是用 PyInstaller 打包的,它不能跨平台 ——
+# Linux 與 macOS 的版本只能在 Linux 與 macOS 上產出。
+#
+# 觸發:
+#   * 手動:Actions 分頁 → Release packages → Run workflow
+#   * 推送 v* 標籤(例如 v0.1.0):打包完會建立一個 GitHub Release 並附上全部產物
+#
+# 產物(都會出現在該次執行的 Artifacts):
+#   KTISV-Setup.exe               Windows 安裝檔(不需管理員權限)
+#   KTISV-win-x64-portable.zip    Windows 免安裝版(解壓縮後執行 KTISV.exe)
+#   KTISV-linux-x64.tar.gz        Linux x64
+#   KTISV-osx-arm64.tar.gz        macOS Apple Silicon
+#   KTISV-osx-x64.tar.gz          macOS Intel
+#
+# 注意:Linux 與 macOS 的產物尚未在實機上驗證過(見 README「支援平台」)。
+
+name: Release packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: astral-sh/setup-uv@v5
+
+      # 虛擬音訊驅動是選用的:抓不到就照樣出安裝檔,只是不含驅動
+      - name: Fetch virtual audio driver (optional)
+        shell: pwsh
+        continue-on-error: true
+        run: ./driver/fetch-driver.ps1
+
+      - name: Build installer
+        shell: pwsh
+        run: ./installer/build-installer.ps1
+
+      - name: Make portable zip
+        shell: pwsh
+        run: |
+          $pub = "KTISV/bin/Release/net10.0/win-x64/publish"
+          Compress-Archive -Path "$pub/*" -DestinationPath installer/Output/KTISV-win-x64-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            installer/Output/KTISV-Setup.exe
+            installer/Output/KTISV-win-x64-portable.zip
+
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 用較舊的 Ubuntu 打包:PyInstaller 的產物需要不低於打包機的 glibc
+          - { name: linux-x64, os: ubuntu-22.04, rid: linux-x64 }
+          - { name: osx-arm64, os: macos-14, rid: osx-arm64 }
+          - { name: osx-x64, os: macos-13, rid: osx-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 pulseaudio-utils
+
+      - name: Build package
+        run: bash publish.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: installer/Output/KTISV-${{ matrix.rid }}.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, unix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

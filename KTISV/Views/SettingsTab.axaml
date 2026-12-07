@@ -31,6 +31,7 @@
                     <StackPanel Spacing="10">
                         <TextBlock Classes="heading" Text="{l:Tr '低延遲'}"/>
                         <CheckBox Content="{l:Tr 'WASAPI 獨佔模式'}"
+                                  IsVisible="{Binding IsWindowsPlatform}"
                                   IsChecked="{Binding ExclusiveMode}"/>
                         <Grid ColumnDefinitions="90,*">
                             <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '緩衝大小'}"/>
@@ -82,8 +83,12 @@
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="hint" Foreground="#f0a0a0"
                                            Text="{l:Tr '沒有偵測到虛擬麥克風。要讓 Discord 聽到混音,需要安裝一張虛擬音效卡。'}"/>
-                                <TextBlock Classes="hint"
+                                <TextBlock Classes="hint" IsVisible="{Binding IsWindowsPlatform}"
                                            Text="{l:Tr '建議 VB-CABLE(免費):安裝後把這裡的「虛擬麥克風」選 CABLE Input,Discord 的輸入選 CABLE Output。'}"/>
+                                <TextBlock Classes="hint" IsVisible="{Binding IsLinuxPlatform}"
+                                           Text="{l:Tr 'KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。'}"/>
+                                <TextBlock Classes="hint" IsVisible="{Binding IsMacPlatform}"
+                                           Text="{l:Tr '建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}"/>
                             </StackPanel>
                         </Border>
 

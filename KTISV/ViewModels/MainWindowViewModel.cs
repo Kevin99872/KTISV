@@ -2107,6 +2107,48 @@ namespace KTISV.ViewModels
             }
         }
 
+        // ── 平台 ────────────────────────────────────────────────────────
+        // 虛擬麥克風在三個平台的取得方式完全不同(見 engine 的 virtual_device.py):
+        // Windows 裝驅動、Linux 由引擎在執行時建立、macOS 安裝 BlackHole。
+
+        public bool IsWindowsPlatform => OperatingSystem.IsWindows();
+        public bool IsLinuxPlatform => OperatingSystem.IsLinux();
+        public bool IsMacPlatform => OperatingSystem.IsMacOS();
+        public string MacInstallCommand => "brew install blackhole-2ch";
+
+        /// <summary>Linux:請引擎用 pactl 建立虛擬喇叭與虛擬麥克風。</summary>
+        [RelayCommand]
+        private async Task CreateVirtualDevicesAsync()
+        {
+            IsInstallingDriver = true;
+            SetupFailed = false;
+            SetupMessage = L.T("正在建立虛擬喇叭與虛擬麥克風…");
+            try
+            {
+                var result = await _client.CallAsync("virtual_device", new { action = "create" });
+                var ok = result.TryGetProperty("ok", out var flag) && flag.GetBoolean();
+                if (!ok)
+                {
+                    var reason = result.TryGetProperty("message", out var text)
+                        ? text.GetString() : null;
+                    SetupFailed = true;
+                    SetupMessage = L.FromEngine(reason);
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                SetupFailed = true;
+                SetupMessage = L.F("建立失敗:{0}", ex.Message);
+                return;
+            }
+            finally
+            {
+                IsInstallingDriver = false;
+            }
+            await RecheckDevicesAsync();
+        }
+
         [RelayCommand]
         private Task InstallDriverAsync() => RunDriverInstallAsync(testSigning: false);
 

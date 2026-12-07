@@ -45,6 +45,7 @@ from ..dsp.pitch import MAX_SEMITONES, PitchShifter
 from ..dsp.separation import CenterSeparator, mode_from_flags
 from ..dsp.spectral_separation import SpectralCenterSeparator
 from ..dsp.ring import RingBuffer
+from . import devices as devices_mod
 from .calibrate import BeatCalibrator, count_clips
 from .player import StemPlayer
 
@@ -287,11 +288,7 @@ class AudioEngine:
         return self.status()
 
     def _is_wasapi(self, device: int) -> bool:
-        try:
-            host = sd.query_hostapis(sd.query_devices(device)["hostapi"])["name"]
-        except Exception:
-            return False
-        return host == "Windows WASAPI"
+        return devices_mod.hostapi_name(device) == "Windows WASAPI"
 
     def _shared_settings(self, device: int):
         """共享模式的 extra_settings;非 WASAPI 裝置回傳 None。
@@ -319,7 +316,7 @@ class AudioEngine:
         if not self._is_wasapi(device):
             return
         try:
-            rate = int(sd.query_devices(device)["default_samplerate"])
+            rate = devices_mod.default_samplerate(device)
         except Exception:
             return
         if rate != self.samplerate:
@@ -363,8 +360,9 @@ class AudioEngine:
         settings = self._exclusive_settings(device)
         if settings is not None:
             try:
-                stream = cls(device=device, channels=channels, callback=callback,
-                             extra_settings=settings, **common)
+                with devices_mod.stream_target(device) as target:
+                    stream = cls(device=target, channels=channels, callback=callback,
+                                 extra_settings=settings, **common)
                 self.exclusive_active.append(label)
                 return stream
             except Exception as exc:
@@ -375,8 +373,10 @@ class AudioEngine:
         # 共享模式。取樣率的協商交給 WASAPI(見 _shared_settings)——
         # 不再假設端點是 48 kHz,也不再要求使用者手動對齊。
         self._note_format(device, label)
-        return cls(device=device, channels=channels, callback=callback,
-                   extra_settings=self._shared_settings(device), **common)
+        # Linux 的 Pulse / PipeWire 裝置在這裡才換成橋接 PCM 並指定喇叭或麥克風
+        with devices_mod.stream_target(device) as target:
+            return cls(device=target, channels=channels, callback=callback,
+                       extra_settings=self._shared_settings(device), **common)
 
     def _open_streams(self) -> None:
         self.exclusive_active = []
@@ -848,15 +848,11 @@ class AudioEngine:
     # PortAudio 回報 90 ms、WASAPI 只有 3 ms。選錯 host API 的話,底下
     # 再怎麼調 block 都是白費工,所以要能在介面上明講。
     LOW_LATENCY_HOSTAPIS = ("Windows WASAPI", "Windows WDM-KS", "ASIO",
-                            "Core Audio", "ALSA", "JACK Audio Connection Kit")
+                            "Core Audio", "ALSA", "PulseAudio",
+                            "JACK Audio Connection Kit")
 
     def _hostapi_of(self, device: int | None) -> str:
-        if device is None:
-            return ""
-        try:
-            return sd.query_hostapis(sd.query_devices(device)["hostapi"])["name"]
-        except Exception:
-            return ""
+        return devices_mod.hostapi_name(device)
 
     def hostapi_report(self) -> dict:
         """三個裝置各自走哪個 host API,以及哪些是高延遲的路徑。
