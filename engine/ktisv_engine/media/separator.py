@@ -226,6 +226,12 @@ def separate(path: str,
         分塊推論時相鄰塊的重疊比例。太低會在塊邊界產生接縫,太高則變慢。
         Demucs 預設 0.25,UVR 常用 0.5 換取更平滑的接縫。
     """
+    if model == "melband_roformer":
+        # Mel-Band RoFormer:行程內 torch 推論,不經 demucs CLI。shifts 不適用。
+        from . import melband
+        return melband.separate(path, samplerate=samplerate, device=device,
+                                overlap=max(overlap, 0.5), progress=progress, cancel=cancel)
+
     exe = python_exe or resolve_python()
     # 參數會影響輸出,所以要進快取鍵 —— 否則改了參數還會拿到舊結果
     key = _file_key(path, f"{model}|s{shifts}|o{overlap:.2f}")

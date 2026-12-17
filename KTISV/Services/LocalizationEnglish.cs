@@ -424,6 +424,18 @@ namespace KTISV.Services
             ["抑制殘留人聲"] = "Suppressing leftover vocals",
             ["重取樣"] = "Resampling",
 
+            // ── 自訓模型的精修 ────────────────────────────────────
+            ["精修"] = "Refine",
+            ["進階調整"] = "Advanced",
+            ["分別調整耳機與虛擬麥音量"] = "Adjust headphone and virtual-mic levels separately",
+            ["歌聲與音樂對不上時(對時)"] = "When vocals and music drift apart (sync)",
+            ["分別調整送到虛擬麥的音量"] = "Adjust the level sent to the virtual mic",
+            ["自動(有 GPU 才開)"] = "Auto (on with a GPU)",
+            ["開(推論時間 ×2)"] = "On (2× processing time)",
+            ["關"] = "Off",
+            ["精修會把分離結果再處理一輪,伴奏裡殘留的人聲更少;代價是分離時間變兩倍。「自動」只在有 GPU 時開啟。調整後要重新載入歌曲才會套用。"] =
+                "Refine runs the separation a second time, leaving less vocal bleed in the instrumental, at twice the processing time. \"Auto\" turns it on only when a GPU is available. Reload the song to apply changes.",
+
             // ── 多平台的虛擬麥克風 ────────────────────────────────
             ["Linux:不需要安裝驅動"] = "Linux: no driver needed",
             ["PipeWire 與 PulseAudio 可以在執行時建立虛擬喇叭與虛擬麥克風。KTISV 啟動時會自動建立;如果沒有出現,按下面的按鈕再試一次。完成後,Discord 的輸入請選「KTISV Virtual Mic」。"] =

@@ -58,7 +58,7 @@ def change_everything(session) -> None:
                                       "high_cut": 7000.0, "sharpness": 3.5})
     engine.set_separator_quality("fast")
     session.cmd_set_demucs_params({"shifts": 2, "overlap": 0.5})
-    session.cmd_set_custom_params({"suppression": 0.6})
+    session.cmd_set_custom_params({"suppression": 0.6, "refine": "off"})
     session.cmd_set_separation({"remove_vocals": True})
     session.cmd_set_separation_engine({"mode": "custom"})
 

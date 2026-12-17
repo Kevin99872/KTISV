@@ -32,6 +32,8 @@
                                       SelectedIndex="{Binding SeparationEngineIndex}"
                                       HorizontalAlignment="Stretch"/>
 
+                            <Expander Header="{l:Tr '進階調整'}" IsExpanded="False" HorizontalAlignment="Stretch" Padding="0,6,0,0">
+                            <StackPanel Spacing="10">
                             <!-- 即時模式的設定 -->
                             <StackPanel Spacing="6" IsVisible="{Binding IsRealtimeSeparation}">
                                 <TextBlock Classes="label" Text="{l:Tr '演算法'}"/>
@@ -118,9 +120,19 @@
                                     <TextBlock Grid.Column="2" Classes="value"
                                                Text="{Binding CustomSuppression, StringFormat='{}{0:0}%'}"/>
                                 </Grid>
+                                <Grid ColumnDefinitions="72,*">
+                                    <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '精修'}"/>
+                                    <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                              ItemsSource="{Binding CustomRefineModes}"
+                                              SelectedIndex="{Binding CustomRefineIndex}"/>
+                                </Grid>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="{l:Tr '精修會把分離結果再處理一輪,伴奏裡殘留的人聲更少;代價是分離時間變兩倍。「自動」只在有 GPU 時開啟。調整後要重新載入歌曲才會套用。'}"/>
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="{l:Tr '配合「剝離人聲」使用。預設 0% 就很乾淨;還聽得到一點歌聲時再往上拉(建議 50% 以上才有明顯差別),代價是和人聲同頻段的樂器會變薄。調整後要重新載入歌曲才會套用。'}"/>
                             </StackPanel>
+                            </StackPanel>
+                            </Expander>
                         </StackPanel>
                     </Border>
 
@@ -178,28 +190,31 @@
                                              IsClipping="{Binding MusicOutMeter.IsClipping}"/>
                     </StackPanel>
 
-                    <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                    <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto" RowSpacing="6">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr '音樂音量'}"/>
                         <Slider Grid.Row="0" Grid.Column="1" Minimum="-60" Maximum="12"
                                 Value="{Binding MusicFaderDb}"/>
                         <TextBlock Grid.Row="0" Grid.Column="2" Classes="value"
                                    Text="{Binding MusicFaderDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr '→ 耳機'}"/>
-                        <Slider Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="12"
+                    </Grid>
+                    <Expander Header="{l:Tr '分別調整耳機與虛擬麥音量'}" IsExpanded="False" HorizontalAlignment="Stretch" Padding="0,6,0,0">
+                        <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto,Auto" RowSpacing="6">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr '→ 耳機'}"/>
+                        <Slider Grid.Row="0" Grid.Column="1" Minimum="-60" Maximum="12"
                                 Value="{Binding MusicToHeadphoneDb}"/>
-                        <TextBlock Grid.Row="1" Grid.Column="2" Classes="value"
+                        <TextBlock Grid.Row="0" Grid.Column="2" Classes="value"
                                    Text="{Binding MusicToHeadphoneDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
 
-                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{l:Tr '→ 虛擬麥'}"/>
-                        <Slider Grid.Row="2" Grid.Column="1" Minimum="-60" Maximum="12"
+                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr '→ 虛擬麥'}"/>
+                        <Slider Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="12"
                                 Value="{Binding MusicToVirtualDb}"/>
-                        <TextBlock Grid.Row="2" Grid.Column="2" Classes="value"
+                        <TextBlock Grid.Row="1" Grid.Column="2" Classes="value"
                                    Text="{Binding MusicToVirtualDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
-                    </Grid>
+                        </Grid>
+                    </Expander>
 
-                    <Separator Background="#2a2e36"/>
-
+                    <Expander Header="{l:Tr '歌聲與音樂對不上時(對時)'}" IsExpanded="False" HorizontalAlignment="Stretch" Padding="0,6,0,0">
                     <StackPanel Spacing="6">
                         <Grid ColumnDefinitions="86,*,66,24" ColumnSpacing="4"
                               RowDefinitions="Auto,Auto">
@@ -307,6 +322,7 @@
                         <TextBlock Classes="hint"
                                    Text="{l:Tr '只影響送給 Discord 的那一路,自己的耳返不受影響。哪一邊被挪由號誌決定,任何時候只有一邊在延遲,所以多出來的延遲就等於你設的數字。'}"/>
                     </StackPanel>
+                    </Expander>
                 </StackPanel>
             </Border>
 
@@ -446,19 +462,23 @@
                                              IsClipping="{Binding MicOutMeter.IsClipping}"/>
                     </StackPanel>
 
-                    <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto,Auto" RowSpacing="6">
+                    <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto" RowSpacing="6">
                         <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr '麥克風音量'}"/>
                         <Slider Grid.Row="0" Grid.Column="1" Minimum="-60" Maximum="12"
                                 Value="{Binding MicFaderDb}"/>
                         <TextBlock Grid.Row="0" Grid.Column="2" Classes="value"
                                    Text="{Binding MicFaderDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr '→ 虛擬麥'}"/>
-                        <Slider Grid.Row="1" Grid.Column="1" Minimum="-60" Maximum="12"
-                                Value="{Binding MicToVirtualDb}"/>
-                        <TextBlock Grid.Row="1" Grid.Column="2" Classes="value"
-                                   Text="{Binding MicToVirtualDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
                     </Grid>
+                    <Expander Header="{l:Tr '分別調整送到虛擬麥的音量'}" IsExpanded="False" HorizontalAlignment="Stretch" Padding="0,6,0,0">
+                        <Grid ColumnDefinitions="86,*,62" RowDefinitions="Auto" RowSpacing="6">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr '→ 虛擬麥'}"/>
+                        <Slider Grid.Row="0" Grid.Column="1" Minimum="-60" Maximum="12"
+                                Value="{Binding MicToVirtualDb}"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Classes="value"
+                                   Text="{Binding MicToVirtualDb, StringFormat='{}{0:+0.0;-0.0;0.0}dB'}"/>
+                        </Grid>
+                    </Expander>
 
                     <TextBlock Classes="hint"
                                Text="{l:Tr '這一路會和影片音源在「虛擬麥克風」上合併,對方聽到的就是你的聲音加上歌。'}"/>

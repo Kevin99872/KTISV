@@ -5,7 +5,7 @@
 
 為什麼要切塊
 ------------
-``export.py`` 刻意把片段長度**固定**(不設動態軸),理由寫在它的 docstring:
+匯出時刻意把片段長度**固定**(不設動態軸),理由寫在它的 docstring:
 這個 U-Net 的尺寸對齊邏輯沒辦法安全地匯成動態圖。所以整首歌得由這一端
 切塊、重疊相加。片段長度不寫死在這裡 —— 直接從 ONNX 的輸入形狀讀出來,
 換了模型也不用改程式。
@@ -43,7 +43,9 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+from math import gcd
 from typing import Callable
 
 import numpy as np
@@ -84,6 +86,10 @@ def list_models() -> list[dict]:
             if not name.lower().endswith(".onnx"):
                 continue
             full = os.path.join(folder, name)
+            # 同資料夾的 Mel-Band 主體(melband_core.onnx + .npz)不是「混音 → 人聲 / 伴奏」模型,
+            # 輸入輸出完全不同;列進來的話,它一旦是最新的檔案就會變成預設、分離直接失敗
+            if os.path.isfile(os.path.splitext(full)[0] + ".npz"):
+                continue
             try:
                 size = os.path.getsize(full)
                 mtime = os.path.getmtime(full)
@@ -91,8 +97,13 @@ def list_models() -> list[dict]:
                 continue
             stem = os.path.splitext(name)[0]
             found[stem.lower()] = {"name": stem, "path": full, "bytes": size,
-                                   "mtime": mtime, "bundled": bundled}
-    return sorted(found.values(), key=lambda m: m["mtime"], reverse=True)
+                                   "mtime": mtime, "bundled": bundled,
+                                   # RoFormer 學生在 GPU 上最好,但 CPU 只有約 1× 即時(U-Net large 約 3×)
+                                   "gpu_preferred": "roformer" in stem.lower()}
+    models = sorted(found.values(), key=lambda m: m["mtime"], reverse=True)
+    # 預設是清單第一個:有 GPU 時「GPU 優先」的模型排前面,只有 CPU 時排到最後(其餘仍是新的在前)
+    has_gpu = device_info()["device"] == "gpu"
+    return sorted(models, key=lambda m: 0 if m["gpu_preferred"] == has_gpu else 1)
 
 
 def available() -> tuple[bool, str]:
@@ -109,7 +120,127 @@ def available() -> tuple[bool, str]:
     return True, ""
 
 
-def _make_session(model_path: str):
+def _gpu_providers(ort) -> list:
+    """可用的 GPU 執行裝置,依偏好排序。DirectML 不挑顯卡廠牌(DX12 即可),套件也小;
+    裝的是 onnxruntime-gpu 時才會有 CUDA。"""
+    available = set(ort.get_available_providers())
+    return [p for p in ("DmlExecutionProvider", "CUDAExecutionProvider") if p in available]
+
+
+_GPU_FAILED: set[str] = set()          # 這次執行中 GPU 自檢沒過的模型,不再重試(每次失敗都會讓驅動重置一次)
+
+
+def _make_session(model_path: str, allow_gpu: bool = True):
+    """建立推論 session:有可用 GPU 就用 GPU,沒有(或自檢沒過)就用 CPU。
+
+    ``KTISV_ONNX_DEVICE``:``auto``(預設)/ ``gpu`` / ``cpu``。``allow_gpu=False`` 給已知在
+    DirectML 上會出錯的模型用。GPU 建立失敗(驅動太舊、顯存不足…)也退回 CPU,不讓分離整個失敗。
+    """
+    import onnxruntime as ort
+
+    want = os.environ.get("KTISV_ONNX_DEVICE", "auto").lower()
+    key = os.path.abspath(model_path)
+    if want != "cpu" and allow_gpu and key not in _GPU_FAILED:
+        for provider in _gpu_providers(ort):
+            try:
+                # 先在子行程試一次:驅動壞掉時 DirectML 會直接 access violation,
+                # 那不是 Python 例外,在這個行程裡發生的話整個引擎就沒了
+                if not _gpu_probe(model_path, provider):
+                    continue
+                session = _gpu_session(ort, model_path, provider)
+                if session.get_providers()[0] == provider:
+                    if _gpu_self_test(session):
+                        return session
+                    del session
+            except Exception:                       # noqa: BLE001 —— 任何 GPU 問題都退回 CPU
+                continue
+        _GPU_FAILED.add(key)
+    return _cpu_session(model_path)
+
+
+def _gpu_session(ort, model_path: str, provider: str):
+    opts = ort.SessionOptions()
+    if provider == "DmlExecutionProvider":
+        # DirectML 不支援記憶體樣式最佳化與平行執行
+        opts.enable_mem_pattern = False
+        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    return ort.InferenceSession(model_path, opts,
+                                providers=[provider, "CPUExecutionProvider"])
+
+
+_GPU_PROBED: set[tuple[str, float, str]] = set()   # 子行程自檢通過過的 (模型, mtime, 裝置)
+_PROBE_TIMEOUT = 120.0
+GPU_PROBE_FLAG = "--gpu-selftest"
+
+
+def _probe_command(model_path: str, provider: str) -> tuple[list[str], dict]:
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        return [sys.executable, GPU_PROBE_FLAG, model_path, provider], env
+    # 原始碼樹:讓子行程看得到和我們一樣的套件路徑
+    env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
+    return [sys.executable, "-m", "ktisv_engine", GPU_PROBE_FLAG, model_path, provider], env
+
+
+def _gpu_probe(model_path: str, provider: str) -> bool:
+    """在子行程裡建 GPU session 並自檢。子行程崩潰、逾時、失敗都回 False。
+
+    通過的結果記著,同一個模型這次執行只付一次(多載入一遍模型)。
+    """
+    key = (os.path.abspath(model_path), os.path.getmtime(model_path), provider)
+    if key in _GPU_PROBED:
+        return True
+    cmd, env = _probe_command(model_path, provider)
+    try:
+        code = subprocess.run(
+            cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=_PROBE_TIMEOUT, check=False,
+            creationflags=0x08000000 if os.name == "nt" else 0,     # 不跳主控台視窗
+        ).returncode
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if code != 0:
+        return False
+    _GPU_PROBED.add(key)
+    return True
+
+
+def run_gpu_probe(model_path: str, provider: str) -> int:
+    """子行程端(``--gpu-selftest``)。回傳結束碼:0 = 這個模型在這個裝置上能用。"""
+    if os.name == "nt":
+        import ctypes
+        # 崩潰時不要跳「程式已停止運作」的對話框,讓父行程直接拿到結束碼
+        ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
+    import onnxruntime as ort
+
+    session = _gpu_session(ort, model_path, provider)
+    ok = session.get_providers()[0] == provider and _gpu_self_test(session)
+    return 0 if ok else 3
+
+
+def _gpu_self_test(session) -> bool:
+    """GPU session 先試跑兩次。
+
+    DirectML 遇到不擅長的運算(例如舊版匯出的長核 ConvTranspose)會超過 Windows 的 GPU 逾時,
+    第一次推論「靜默」回傳全 0,第二次才拋 887A0006 DEVICE_HUNG。所以要跑兩次,而且檢查輸出
+    不是全 0;任一不對就判定這個模型不適合在這張卡上跑。新版匯出(ktisv_tf.onnx_dml)不會有這問題。
+    """
+    try:
+        inp = session.get_inputs()[0]
+        shape = [d if isinstance(d, int) and d > 0 else 1 for d in inp.shape]
+        x = (np.random.default_rng(0).standard_normal(shape) * 0.1).astype(np.float32)
+        for _ in range(2):
+            out = session.run(None, {inp.name: x})[0]
+        return bool(np.isfinite(out).all() and np.abs(out).max() > 0)
+    except Exception:                               # noqa: BLE001
+        return False
+
+
+def _is_gpu(session) -> bool:
+    return session.get_providers()[0] != "CPUExecutionProvider"
+
+
+def _cpu_session(model_path: str):
     import onnxruntime as ort
 
     opts = ort.SessionOptions()
@@ -122,6 +253,16 @@ def _make_session(model_path: str):
                                 providers=["CPUExecutionProvider"])
 
 
+def device_info() -> dict:
+    """給前端顯示:這次分離會用哪個裝置。"""
+    try:
+        import onnxruntime as ort
+    except ImportError:
+        return {"device": "none", "providers": []}
+    gpu = _gpu_providers(ort) if os.environ.get("KTISV_ONNX_DEVICE", "auto").lower() != "cpu" else []
+    return {"device": "gpu" if gpu else "cpu", "providers": gpu or ["CPUExecutionProvider"]}
+
+
 def _segment_length(session) -> int:
     """從 ONNX 的輸入形狀讀出片段取樣數。"""
     shape = session.get_inputs()[0].shape
@@ -132,38 +273,29 @@ def _segment_length(session) -> int:
     return length
 
 
-def separate(path: str,
-             model_path: str,
-             samplerate: int = 48000,
-             suppression: float = 0.0,
-             progress: Callable[[str, float], None] | None = None,
-             cancel: Callable[[], bool] | None = None) -> Stems:
-    """用自訓的 ONNX 模型分離。回傳跟 Demucs 那條路相同的 Stems。"""
-    if not os.path.isfile(model_path):
-        raise OnnxSeparatorError(f"找不到模型:{model_path}")
+class _CpuFallback(Exception):
+    """GPU 中途出事、而且有 CPU 專用模型可換:整首改用那個模型重來。"""
 
-    if progress:
-        progress("載入模型", 0.02)
+
+def _vocal_gain(session) -> float:
+    """匯出時乘進 vocals 輸出的增益(metadata ``vocal_gain``);舊檔沒寫就是 1。"""
     try:
-        session = _make_session(model_path)
-    except Exception as exc:
-        raise OnnxSeparatorError(f"無法載入模型:{exc}") from exc
+        return float(session.get_modelmeta().custom_metadata_map.get("vocal_gain", 1.0))
+    except Exception:
+        return 1.0
 
-    seg = _segment_length(session)
+
+def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
+                cancel: Callable[[], bool] | None,
+                progress: Callable[[float], None] | None,
+                cpu_fallback_model: str | None) -> tuple[np.ndarray, np.ndarray]:
+    """整首切塊(重疊一半、斜坡加權)送進模型,回傳 (vocals, instrumental),各 (n, ch)。
+
+    ``holder`` = ``[session, model_path]``:GPU 中途掛掉改用 CPU 時,從那一塊接著做。
+    """
+    session, model_path = holder
     in_name = session.get_inputs()[0].name
-    channels = session.get_inputs()[0].shape[1]
-    channels = channels if isinstance(channels, int) else 2
-
-    if progress:
-        progress("解碼音訊", 0.05)
-    # 模型是用某個取樣率訓練的,而 export.py 預設 44100。先照模型的取樣率
-    # 推論,最後再轉成引擎要的取樣率 —— 不能拿 48k 的資料餵給 44.1k 訓的模型。
-    model_sr = _model_samplerate(session)
-    audio = ffmpeg.decode_to_array(path, model_sr, channels)   # (n, ch)
     total = len(audio)
-    if total == 0:
-        raise OnnxSeparatorError("解碼後沒有音訊。")
-
     hop = seg // 2                      # 重疊一半
     # 升降斜坡。相鄰兩塊的斜坡相加恆為 1,所以重疊區不會有音量起伏。
     ramp = np.linspace(0.0, 1.0, hop, endpoint=False, dtype=np.float32)
@@ -174,7 +306,10 @@ def separate(path: str,
     acc_i = np.zeros((padded, channels), dtype=np.float32)
     weight = np.zeros((padded, 1), dtype=np.float32)
 
-    starts = list(range(0, total, hop))
+    # 最後一塊對齊歌曲結尾,讓模型看到的是完整一段真實音訊。照固定間隔切到底的話,
+    # 最後一塊大半是補零,結尾的分離明顯較差(實測最後 4 秒伴奏 SDR 少 0.2 dB),
+    # 還多跑一次推論。比一個片段短的歌就是單一塊。
+    starts = list(range(0, total - seg, hop)) + [total - seg] if total > seg else [0]
     last = len(starts) - 1
     for n, start in enumerate(starts):
         if cancel and cancel():
@@ -204,7 +339,19 @@ def separate(path: str,
         try:
             voc, acc = session.run(None, {in_name: x})[:2]
         except Exception as exc:
-            raise OnnxSeparatorError(f"推論失敗:{exc}") from exc
+            if not _is_gpu(session):
+                raise OnnxSeparatorError(f"推論失敗:{exc}") from exc
+            # GPU 中途出事(驅動重置、顯存被搶光…)
+            _GPU_FAILED.add(os.path.abspath(model_path))
+            if cpu_fallback_model and os.path.isfile(cpu_fallback_model):
+                # GPU 專用模型不在 CPU 上硬跑:整首改用 CPU 模型重來(不把兩個模型的輸出拼在一起)
+                raise _CpuFallback() from exc
+            # 否則改用 CPU 從這一塊接著做
+            session = holder[0] = _cpu_session(model_path)
+            try:
+                voc, acc = session.run(None, {in_name: x})[:2]
+            except Exception as exc2:
+                raise OnnxSeparatorError(f"推論失敗:{exc2}") from exc2
 
         v = np.ascontiguousarray(voc[0].T)      # (seg, ch)
         a = np.ascontiguousarray(acc[0].T)
@@ -213,12 +360,83 @@ def separate(path: str,
         weight[start:start + seg] += w
 
         if progress:
-            progress("分離中", 0.05 + (n + 1) / len(starts) * 0.85)
+            progress((n + 1) / len(starts))
 
     # 頭尾各只有一塊覆蓋,權重不是 1,要除回來
     np.maximum(weight, 1e-6, out=weight)
-    vocals = (acc_v[:total] / weight[:total]).astype(np.float32)
-    instrumental = (acc_i[:total] / weight[:total]).astype(np.float32)
+    return ((acc_v[:total] / weight[:total]).astype(np.float32),
+            (acc_i[:total] / weight[:total]).astype(np.float32))
+
+
+def separate(path: str,
+             model_path: str,
+             samplerate: int = 48000,
+             suppression: float = 0.0,
+             progress: Callable[[str, float], None] | None = None,
+             cancel: Callable[[], bool] | None = None,
+             cpu_fallback_model: str | None = None,
+             refine: bool | None = None) -> Stems:
+    """用自訓的 ONNX 模型分離。回傳跟 Demucs 那條路相同的 Stems。
+
+    ``cpu_fallback_model``:``model_path`` 是只適合 GPU 的模型時,萬一這次只能在 CPU 上跑
+    (沒有 GPU、GPU 自檢沒過),改用這個 CPU 也跑得動的模型。
+
+    ``refine``:精修(「人聲放大再推論」+ 區段去相關,見 ``refine_vocals``)。推論時間 ×2,
+    所以 ``None`` = 只有真的跑在 GPU 上才開。
+    """
+    if not os.path.isfile(model_path):
+        raise OnnxSeparatorError(f"找不到模型:{model_path}")
+
+    if progress:
+        progress("載入模型", 0.02)
+    try:
+        session = _make_session(model_path)
+        if cpu_fallback_model and not _is_gpu(session) and os.path.isfile(cpu_fallback_model):
+            model_path = cpu_fallback_model
+            session = _make_session(model_path)
+    except Exception as exc:
+        raise OnnxSeparatorError(f"無法載入模型:{exc}") from exc
+
+    seg = _segment_length(session)
+    channels = session.get_inputs()[0].shape[1]
+    channels = channels if isinstance(channels, int) else 2
+    if refine is None:
+        refine = _is_gpu(session)
+    holder = [session, model_path]
+    started_on_gpu = _is_gpu(session)
+
+    if progress:
+        progress("解碼音訊", 0.05)
+    # 模型是用某個取樣率訓練的,而 export.py 預設 44100。先照模型的取樣率
+    # 推論,最後再轉成引擎要的取樣率 —— 不能拿 48k 的資料餵給 44.1k 訓的模型。
+    model_sr = _model_samplerate(session)
+    audio = ffmpeg.decode_to_array(path, model_sr, channels)   # (n, ch)
+    total = len(audio)
+    if total == 0:
+        raise OnnxSeparatorError("解碼後沒有音訊。")
+
+    share = 0.85 / (2 if refine else 1)
+
+    def stage(index: int, label: str):
+        if not progress:
+            return None
+        return lambda f: progress(label, 0.05 + (index + f) * share)
+
+    try:
+        vocals, instrumental = _run_chunks(holder, audio, seg, channels, cancel,
+                                           stage(0, "分離中"), cpu_fallback_model)
+        if refine and started_on_gpu and not _is_gpu(holder[0]):
+            refine = False                  # 第一輪做到一半 GPU 掉了:不在 CPU 上補做第二輪
+        if refine:
+            gain = _vocal_gain(holder[0])
+            instrumental, vocals = refine_vocals(
+                audio, vocals / gain,
+                lambda x: _run_chunks(holder, x, seg, channels, cancel,
+                                      stage(1, "精修"), cpu_fallback_model)[0] / gain,
+                final_gain=REFINE_GAIN, cancel=cancel, samplerate=model_sr)
+    except _CpuFallback:
+        return separate(path, cpu_fallback_model, samplerate, suppression, progress, cancel,
+                        refine=False)
 
     if suppression > 0:
         if progress:
@@ -262,52 +480,24 @@ def suppression_beta(strength: float) -> float:
     return 10.0 ** (1.8 * strength)
 
 
-def suppress_vocal_leak(mixture: np.ndarray, vocals: np.ndarray,
-                        strength: float,
-                        cancel: Callable[[], bool] | None = None,
-                        samplerate: int = 44100) -> np.ndarray:
-    """回傳清掉殘留人聲的伴奏,(n, ch) float32。
+def _blockwise(total: int, channels: int, samplerate: int, fade: int,
+               cancel: Callable[[], bool] | None,
+               process: Callable[[int, int], np.ndarray]) -> np.ndarray:
+    """30 秒一塊呼叫 ``process(start, stop)`` → (stop-start, ch),交叉淡接後拼成整首。
 
-    分成 30 秒一塊處理再交叉淡接:一首五分鐘的歌一次做 STFT 要好幾百 MB 的
-    複數陣列,而遮罩是逐格的局部運算,分塊不會改變結果(只有淡接區是兩塊
-    的平均,兩者本來就幾乎相同)。
+    一首五分鐘的歌一次做 STFT 要好幾百 MB 的複數陣列,而這幾種後處理都是局部運算,
+    分塊不會改變結果(只有淡接區是兩塊的平均,兩者本來就幾乎相同)。
     """
-    from scipy.signal import stft, istft
-
-    if strength <= 0:
-        return (mixture - vocals).astype(np.float32)
-    beta = suppression_beta(strength)
-    total, channels = mixture.shape
     block = int(_POST_BLOCK_SECONDS * samplerate)
-    fade = _POST_NFFT * 4
     out = np.zeros((total, channels), dtype=np.float32)
     weight = np.zeros((total, 1), dtype=np.float32)
-    window = "hann"
-
     start = 0
     while start < total:
         if cancel and cancel():
             raise OnnxSeparatorError("已取消分離。")
         stop = min(total, start + block + fade)
-        mix_block = mixture[start:stop]
-        voc_block = vocals[start:stop]
         n = stop - start
-        cleaned = np.empty((n, channels), dtype=np.float32)
-        for ch in range(channels):
-            _, _, mix_spec = stft(mix_block[:, ch], nperseg=_POST_NFFT,
-                                  noverlap=_POST_NFFT - _POST_HOP, window=window)
-            _, _, voc_spec = stft(voc_block[:, ch], nperseg=_POST_NFFT,
-                                  noverlap=_POST_NFFT - _POST_HOP, window=window)
-            acc_power = np.abs(mix_spec - voc_spec) ** 2
-            voc_power = np.abs(voc_spec) ** 2
-            mask = acc_power / (acc_power + beta * voc_power + 1e-10)
-            np.maximum(mask, _POST_FLOOR, out=mask)
-            _, rebuilt = istft(mix_spec * mask, nperseg=_POST_NFFT,
-                               noverlap=_POST_NFFT - _POST_HOP, window=window)
-            take = min(n, len(rebuilt))
-            cleaned[:take, ch] = rebuilt[:take]
-            if take < n:
-                cleaned[take:, ch] = 0.0
+        cleaned = process(start, stop)
 
         # 兩端淡接權重:相鄰兩塊在重疊區的權重相加恆為 1
         w = np.ones((n, 1), dtype=np.float32)
@@ -327,18 +517,125 @@ def suppress_vocal_leak(mixture: np.ndarray, vocals: np.ndarray,
     return (out / weight).astype(np.float32)
 
 
-def _resample(x: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
-    """線性內插重取樣。
+def suppress_vocal_leak(mixture: np.ndarray, vocals: np.ndarray,
+                        strength: float,
+                        cancel: Callable[[], bool] | None = None,
+                        samplerate: int = 44100) -> np.ndarray:
+    """回傳清掉殘留人聲的伴奏,(n, ch) float32。"""
+    from scipy.signal import stft, istft
 
-    這裡用線性內插是可以接受的:44.1k -> 48k 的比例接近 1,而且結果馬上
-    要進播放器與後續的 DSP,不是最終母帶。要更好就得引入 polyphase,
-    那對這一步的收益不成比例。
+    if strength <= 0:
+        return (mixture - vocals).astype(np.float32)
+    beta = suppression_beta(strength)
+    total, channels = mixture.shape
+    window = "hann"
+
+    def process(start: int, stop: int) -> np.ndarray:
+        mix_block, voc_block = mixture[start:stop], vocals[start:stop]
+        n = stop - start
+        cleaned = np.empty((n, channels), dtype=np.float32)
+        for ch in range(channels):
+            _, _, mix_spec = stft(mix_block[:, ch], nperseg=_POST_NFFT,
+                                  noverlap=_POST_NFFT - _POST_HOP, window=window)
+            _, _, voc_spec = stft(voc_block[:, ch], nperseg=_POST_NFFT,
+                                  noverlap=_POST_NFFT - _POST_HOP, window=window)
+            acc_power = np.abs(mix_spec - voc_spec) ** 2
+            voc_power = np.abs(voc_spec) ** 2
+            mask = acc_power / (acc_power + beta * voc_power + 1e-10)
+            np.maximum(mask, _POST_FLOOR, out=mask)
+            _, rebuilt = istft(mix_spec * mask, nperseg=_POST_NFFT,
+                               noverlap=_POST_NFFT - _POST_HOP, window=window)
+            take = min(n, len(rebuilt))
+            cleaned[:take, ch] = rebuilt[:take]
+            if take < n:
+                cleaned[take:, ch] = 0.0
+        return cleaned
+
+    return _blockwise(total, channels, samplerate, _POST_NFFT * 4, cancel, process)
+
+
+# 精修(推論階段的提分,見 research/TENSORFLOW.md「推論階段提分實驗」)
+REFINE_BOOST = 1.0          # 第二輪輸入 = 混音 + REFINE_BOOST × 第一輪人聲
+REFINE_GAIN = 1.0           # 最後伴奏 = 混音 − REFINE_GAIN × 人聲(嚴格殘留指標在選擇集與確認集都是 1.0 最好;
+#                             出貨的不精修路線烤進模型的是 1.04)
+_DEC_NFFT, _DEC_HOP = 4096, 1024
+_DEC_FRAMES = 33            # 約 0.77 秒
+_DEC_BETA = 0.5
+_DEC_MAX_ALPHA = 0.5        # 每個格子最多扣掉人聲估計的一半,免得挖掉伴奏
+
+
+def decorrelate_vocal_leak(accompaniment: np.ndarray, vocals: np.ndarray,
+                           frames: int = _DEC_FRAMES, beta: float = _DEC_BETA,
+                           cancel: Callable[[], bool] | None = None,
+                           samplerate: int = 44100) -> np.ndarray:
+    """自適應去相關:每個頻率、每 ``frames`` 格時間,找出伴奏估計裡跟人聲估計同相的部分,扣掉 ``beta`` 倍。
+
+    真正的伴奏跟人聲不相關,所以伴奏估計裡剩下的相關成分多半是漏掉的人聲。
+    ``vocals`` 是模型原始的人聲估計(沒乘增益)。回傳 (n, ch) float32。
+    """
+    from scipy.ndimage import uniform_filter1d
+    from scipy.signal import istft, stft
+
+    total, channels = accompaniment.shape
+    kw = dict(nperseg=_DEC_NFFT, noverlap=_DEC_NFFT - _DEC_HOP, window="hann")
+
+    def smooth(p: np.ndarray) -> np.ndarray:
+        # 邊緣補零、除以完整視窗(跟 avg_pool1d(count_include_pad=True) 一樣)
+        return uniform_filter1d(p, size=frames, axis=-1, mode="constant", cval=0.0)
+
+    def process(start: int, stop: int) -> np.ndarray:
+        n = stop - start
+        if n < 2 * _DEC_NFFT:               # 不到幾個視窗長:沒什麼可估的(scipy 也會縮短視窗而出錯)
+            return accompaniment[start:stop].astype(np.float32)
+        _, _, A = stft(accompaniment[start:stop], axis=0, **kw)        # (f, ch, t)
+        _, _, V = stft(vocals[start:stop], axis=0, **kw)
+        cross = A * V.conj()
+        power = smooth(np.abs(V) ** 2)
+        num = smooth(cross.real) + 1j * smooth(cross.imag)
+        alpha = num / (power + 1e-4 * power.mean() + 1e-12)
+        alpha *= np.minimum(1.0, _DEC_MAX_ALPHA / (np.abs(alpha) + 1e-9))
+        _, rebuilt = istft(A - beta * alpha * V, time_axis=-1, freq_axis=0, **kw)   # (ch, n)
+        rebuilt = rebuilt.T
+        out = np.zeros((n, channels), dtype=np.float32)
+        take = min(n, len(rebuilt))
+        out[:take] = rebuilt[:take]
+        return out
+
+    fade = _DEC_HOP * frames * 2
+    return _blockwise(total, channels, samplerate, fade, cancel, process)
+
+
+def refine_vocals(audio: np.ndarray, vocals_raw: np.ndarray,
+                  second_pass: Callable[[np.ndarray], np.ndarray],
+                  final_gain: float = REFINE_GAIN,
+                  cancel: Callable[[], bool] | None = None,
+                  samplerate: int = 44100) -> tuple[np.ndarray, np.ndarray]:
+    """人聲放大再推論 + 區段去相關。回傳 (伴奏, 人聲)。
+
+    ``vocals_raw``:第一輪的人聲估計(不含增益)。``second_pass(x)``:對 x 再分離一次、回傳人聲估計(不含增益)。
+
+    1. 把第一輪人聲加回混音(人聲 +6 dB),模型更容易認出前一輪漏掉的尾巴;輸出除以 1+boost。
+    2. 伴奏 = 混音 − 增益 × 人聲;再把伴奏裡跟人聲同相的部分扣掉一半。
+    確認集(65 首沒看過):自訓 d192 嚴格殘留指標 +1.13 dB、伴奏 SI-SDR +0.08;成本是推論時間 ×2。
+    """
+    boosted = audio + REFINE_BOOST * vocals_raw
+    vocals_new = second_pass(boosted) / (1.0 + REFINE_BOOST)
+    instrumental = (audio - final_gain * vocals_new).astype(np.float32)
+    instrumental = decorrelate_vocal_leak(instrumental, vocals_new, cancel=cancel, samplerate=samplerate)
+    return instrumental, (audio - instrumental).astype(np.float32)
+
+
+def _resample(x: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
+    """多相濾波重取樣。
+
+    之前用線性內插,等於對 44.1k → 48k 的結果套了一個很差的低通:10 kHz 以上
+    明顯變悶,而且鏡像頻率會折回來。人聲與伴奏是直接拿去播放的,聽得出來。
     """
     n_out = int(round(len(x) * dst_sr / src_sr))
     if n_out <= 0:
         return x[:0]
-    pos = np.linspace(0, len(x) - 1, n_out, dtype=np.float64)
-    lo = np.floor(pos).astype(np.int64)
-    hi = np.minimum(lo + 1, len(x) - 1)
-    frac = (pos - lo).astype(np.float32)[:, None]
-    return (x[lo] * (1.0 - frac) + x[hi] * frac).astype(np.float32)
+    from scipy.signal import resample_poly
+
+    g = gcd(src_sr, dst_sr)
+    out = resample_poly(x, dst_sr // g, src_sr // g, axis=0)
+    return np.ascontiguousarray(out[:n_out], dtype=np.float32)

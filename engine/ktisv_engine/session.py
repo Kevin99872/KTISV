@@ -55,6 +55,9 @@ class Session:
         # 要拉到 50% 以上才換得到明顯更乾淨(SIR 39.9 dB,伴奏 −2.2 dB)。
         # 所以留給「還聽得到人聲」的人自己往上調。
         self.custom_suppression = 0.0
+        # 精修(人聲放大再推論 + 區段去相關):推論時間 ×2、伴奏殘留更少。
+        # "auto" = 只有真的跑在 GPU 上才開(CPU 上 RoFormer 本來就不到即時,再 ×2 不實用)。
+        self.custom_refine = "auto"      # "auto" | "on" | "off"
         self.download_options = youtube.DownloadOptions()
 
         self.media: youtube.MediaInfo | None = None
@@ -162,6 +165,7 @@ class Session:
             # 但介面仍然要顯示得出使用者存過的值
             "separator_sharpness": self.engine._separators["quality"].sharpness,
             "custom_suppression": self.custom_suppression,
+            "custom_refine": self.custom_refine,
         })
         return status
 
@@ -622,13 +626,16 @@ class Session:
             # 沒有理由讓使用者盯著進度條等。
             if self.lyrics_enabled:
                 self._start_lyrics_job(info)
-        except _Cancelled:
-            self._emit("load_cancelled", {"source": source})
-            self._progress("已取消", 0.0)
         except Exception as exc:
-            self._log(traceback.format_exc())
-            self._emit("load_failed", {"source": source, "error": str(exc)})
-            self._progress("失敗", 0.0)
+            # 分離器(Demucs / Mel-Band / ONNX)中途被取消時丟的是它們自己的例外,
+            # 不是 _Cancelled —— 看旗標才分得出「使用者取消」和「真的失敗」
+            if isinstance(exc, _Cancelled) or self._cancel.is_set():
+                self._emit("load_cancelled", {"source": source})
+                self._progress("已取消", 0.0)
+            else:
+                self._log(traceback.format_exc())
+                self._emit("load_failed", {"source": source, "error": str(exc)})
+                self._progress("失敗", 0.0)
         finally:
             self._busy = False
             self._emit("progress", {"stage": self._busy_stage,
@@ -711,7 +718,10 @@ class Session:
                 "language": self.lyrics_language}
 
     def _run_demucs(self, info: youtube.MediaInfo) -> dict:
-        self._progress("Demucs 分離中(第一次會下載模型)", 0.5)
+        if self.demucs_model == "melband_roformer":
+            self._progress("Mel-Band RoFormer 分離中", 0.5)
+        else:
+            self._progress("Demucs 分離中(第一次會下載模型)", 0.5)
         stems = separator_mod.separate(
             info.path,
             samplerate=SAMPLE_RATE,
@@ -727,13 +737,18 @@ class Session:
     def _run_custom(self, info: youtube.MediaInfo) -> dict:
         """用自訓的 ONNX 模型分離。"""
         model = self.custom_model
+        cpu_fallback = None
         if not model:
             found = onnx_mod.list_models()
             if not found:
                 raise RuntimeError(
                     "沒有可用的自訓模型。把訓練匯出的 .onnx 放進 "
                     f"{onnx_mod.models_dir()} 就會出現在選單裡。")
-            model = found[0]["path"]      # list_models 已依修改時間排好,最新的在前
+            model = found[0]["path"]      # list_models 已排好:有 GPU 時 GPU 優先模型在前,其餘最新的在前
+            # 預設挑到的是 GPU 優先模型(RoFormer,CPU 上不到即時)時,備一個 CPU 也跑得動的,
+            # 萬一 GPU 自檢沒過、掉到 CPU,就改用它,而不是用 CPU 硬跑 GPU 模型
+            if found[0].get("gpu_preferred"):
+                cpu_fallback = next((m["path"] for m in found if not m.get("gpu_preferred")), None)
 
         self._progress("自訓模型分離中", 0.5)
         stems = onnx_mod.separate(
@@ -743,6 +758,8 @@ class Session:
             suppression=self.custom_suppression,
             progress=lambda stage, v: self._progress(stage, 0.5 + v * 0.45),
             cancel=self._cancel.is_set,
+            cpu_fallback_model=cpu_fallback,
+            refine={"on": True, "off": False}.get(self.custom_refine),    # auto → None
         )
         return {"vocals": stems.vocals, "instrumental": stems.instrumental}
 
@@ -753,13 +770,19 @@ class Session:
                 "dir": onnx_mod.models_dir(),
                 "models": onnx_mod.list_models(),
                 "selected": self.custom_model,
-                "suppression": self.custom_suppression}
+                "suppression": self.custom_suppression,
+                "refine": self.custom_refine}
 
     def cmd_set_custom_params(self, args: dict) -> dict:
         """自訓模型的後處理參數。改了之後已載入的歌要重新載入才會反映。"""
         if args.get("suppression") is not None:
             self.custom_suppression = max(0.0, min(1.0, float(args["suppression"])))
-        return {"suppression": self.custom_suppression}
+        if args.get("refine") is not None:
+            mode = str(args["refine"]).lower()
+            if mode not in ("auto", "on", "off"):
+                raise ValueError(f"refine 只能是 auto / on / off,收到 {args['refine']!r}")
+            self.custom_refine = mode
+        return {"suppression": self.custom_suppression, "refine": self.custom_refine}
 
     def cmd_set_custom_model(self, args: dict) -> dict:
         path = (args.get("path") or "").strip()
@@ -775,6 +798,14 @@ class Session:
     # -- Demucs 設定 --
     def cmd_demucs_probe(self, args: dict) -> dict:
         return separator_mod.probe(args.get("python") or None)
+
+    def cmd_melband_status(self, args: dict) -> dict:
+        """Mel-Band RoFormer 能不能用(套件與權重),以及權重該放哪裡。"""
+        from .media import melband
+        ok, why = melband.available()
+        backend, device = melband._backend() if ok else ("", "")
+        return {"available": ok, "reason": why, "checkpoint": melband.checkpoint_path() or "",
+                "models_dir": melband.models_dir(), "backend": backend, "device": device}
 
     def cmd_set_demucs_python(self, args: dict) -> dict:
         separator_mod.set_python(args.get("path") or "")
@@ -966,7 +997,8 @@ class Session:
                           "sharpness": engine._separators["quality"].sharpness},
             "demucs": {"shifts": self.demucs_shifts, "overlap": self.demucs_overlap},
             "custom": {"model": self.custom_model,
-                       "suppression": self.custom_suppression},
+                       "suppression": self.custom_suppression,
+                       "refine": self.custom_refine},
             "separation_engine": self.separation_mode,
             "remove_vocals": self.remove_vocals,
             "remove_instrumental": self.remove_instrumental,

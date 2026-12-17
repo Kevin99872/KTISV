@@ -111,8 +111,16 @@ def encode_wav(path: str, audio: np.ndarray, samplerate: int) -> None:
 
     clipped = np.clip(audio, -1.0, 1.0)
     pcm = (clipped * 32767.0).astype("<i2")
-    with wave.open(path, "wb") as wf:
-        wf.setnchannels(audio.shape[1])
-        wf.setsampwidth(2)
-        wf.setframerate(samplerate)
-        wf.writeframes(pcm.tobytes())
+    # 先寫到暫存檔再改名:分離結果會當快取用,寫到一半被關掉的話,
+    # 留下的半截檔案之後每次都會被當成「已經分離好了」
+    partial = path + ".part"
+    try:
+        with wave.open(partial, "wb") as wf:
+            wf.setnchannels(audio.shape[1])
+            wf.setsampwidth(2)
+            wf.setframerate(samplerate)
+            wf.writeframes(pcm.tobytes())
+        os.replace(partial, path)
+    finally:
+        if os.path.exists(partial):
+            os.remove(partial)

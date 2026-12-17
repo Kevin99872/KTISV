@@ -101,6 +101,9 @@ MPL 是檔案層級的弱 copyleft:只有**修改過的 MPL 檔案**需要開源
 | yt-dlp | 2026.7.4 | Unlicense |
 | imageio-ffmpeg(封裝本身) | 0.6.0 | BSD-2-Clause |
 | cffi | 2.1.0 | MIT-0 |
+| onnxruntime-directml(Windows)/ onnxruntime(其他平台) | 1.24 | MIT |
+| beartype | 0.23 | MIT |
+| rotary-embedding-torch | 0.9 | MIT |
 
 > `imageio-ffmpeg` 這個 **Python 封裝**是 BSD,但它**內附的 ffmpeg binary**
 > 是 GPL v3 —— 兩者要分開看。
@@ -151,8 +154,24 @@ BlackHole 是 GPL-3.0:KTISV 不連結它、不內附它、也不修改它,只是
 | 模型 | 程式碼授權 | 權重授權 |
 |---|---|---|
 | Demucs htdemucs | MIT | **需自行向專案確認** |
+| KTISV RoFormer 學生(`engine/models/ktisv-roformer.onnx`) | 本專案(MIT) | 🔴 **僅限學術 / 非商業**(見下) |
+| Mel-Band RoFormer 老師(離線選項,**權重不隨附**) | MIT(`engine/ktisv_engine/media/melband_roformer/`,取自 ZFTurbo,`LICENSE-ZFTurbo`) | 依你自行放入的權重而定 |
 
 程式碼是 MIT **不代表**權重也是 MIT。商業使用前務必確認權重的授權條款。
+
+### KTISV 自訓模型的權重 —— 僅限學術 / 非商業
+
+隨專案(`engine/models/`,不進版本庫)出貨的 `ktisv-roformer.onnx` 是用下列資料訓練 / 微調的:
+
+| 資料集 | 授權 | 用在哪 |
+|---|---|---|
+| GTSinger(中文乾聲) | **CC BY-NC-SA 4.0**(禁止商用、相同方式分享) | 合成人聲來源;微調用 |
+| JamendoMaxCaps(Jamendo 真實歌曲) | **CC BY-SA 3.0**(相同方式分享) | 純樂器來源;真實歌曲標註 |
+
+結論:**權重只能在學術與非商業情境散布與使用**,而且衍生物要以相同授權分享。
+**不要**把它放進商業版安裝檔。要商業使用,請先移除這個模型(離線分離改用 Demucs,或只用
+即時模式),或用自己有權利的資料重新訓練。完整的資料與流程見
+[docs/research/EXPERIMENT_REPORT.md](docs/research/EXPERIMENT_REPORT.md)。
 
 ### 訓練資料的傳染性
 

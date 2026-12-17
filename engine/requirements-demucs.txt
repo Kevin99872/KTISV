@@ -9,3 +9,6 @@
 torch>=2.1
 torchaudio>=2.1
 demucs>=4.0.1
+# Mel-Band RoFormer(模型選單的「Mel-Band RoFormer」;在引擎行程內執行,不走外部直譯器)
+beartype>=0.18
+rotary-embedding-torch>=0.6

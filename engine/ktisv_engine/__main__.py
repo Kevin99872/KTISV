@@ -14,11 +14,18 @@ import signal
 import sys
 
 from . import __version__
-from .audio import virtual_device
-from .session import Session
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    # 分離器開的 GPU 自檢子行程:只載分離器,不要把整個音訊引擎拉起來
+    from .media.onnx_separator import GPU_PROBE_FLAG, run_gpu_probe
+    if argv[:1] == [GPU_PROBE_FLAG] and len(argv) == 3:
+        return run_gpu_probe(argv[1], argv[2])
+
+    from .audio import virtual_device
+    from .session import Session
+
     parser = argparse.ArgumentParser(prog="ktisv_engine", description="KTISV 音訊引擎")
     parser.add_argument("--port", type=int, default=0, help="TCP 埠(0 = 自動)")
     parser.add_argument("--host", default="127.0.0.1")
@@ -31,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.selftest:
         return _selftest()
     if args.virtual_device:
-        return _virtual_device_cli(args.virtual_device)
+        return _virtual_device_cli(args.virtual_device, virtual_device)
 
     _prepare_realtime()
 
@@ -91,7 +98,7 @@ def _prepare_realtime() -> None:
         pass
 
 
-def _virtual_device_cli(action: str) -> int:
+def _virtual_device_cli(action: str, virtual_device) -> int:
     import json
 
     result = {"status": virtual_device.info,
@@ -102,6 +109,7 @@ def _virtual_device_cli(action: str) -> int:
 
 
 def _selftest() -> int:
+    from .audio import virtual_device
     ok = True
     print(f"KTISV 引擎 {__version__}  ·  Python {sys.version.split()[0]}")
 

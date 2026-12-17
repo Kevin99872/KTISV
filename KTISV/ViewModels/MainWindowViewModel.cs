@@ -79,6 +79,8 @@ namespace KTISV.ViewModels
                         BlockSizeIndex, v => BlockSizeIndex = v, nameof(BlockSizeIndex));
                 Relabel(HumOptions, HumOptionNames(),
                         MicHumIndex, v => MicHumIndex = v, nameof(MicHumIndex));
+                Relabel(CustomRefineModes, CustomRefineNames(),
+                        CustomRefineIndex, v => CustomRefineIndex = v, nameof(CustomRefineIndex));
                 RelabelDevices();
 
                 StatusText = L.Retranslate(StatusText);
@@ -497,6 +499,26 @@ namespace KTISV.ViewModels
         /// <summary>殘留人聲抑制(0–100%)。越高伴奏裡越聽不到人聲,但和人聲同頻的樂器會變薄。</summary>
         [ObservableProperty] private double _customSuppression;
 
+        /// <summary>
+        /// 精修:把第一輪人聲放大再推論一次,並做區段去相關。伴奏殘留更少,代價是推論時間 ×2。
+        /// 預設「自動」只在真的跑在 GPU 上時才開 —— CPU 上這個模型本來就不到即時,再 ×2 不實用。
+        /// </summary>
+        public ObservableCollection<string> CustomRefineModes { get; } = [.. CustomRefineNames()];
+
+        private static string[] CustomRefineNames() =>
+            [L.T("自動(有 GPU 才開)"), L.T("開(推論時間 ×2)"), L.T("關")];
+
+        private static readonly string[] RefineKeys = ["auto", "on", "off"];
+
+        [ObservableProperty] private int _customRefineIndex;
+
+        partial void OnCustomRefineIndexChanged(int value)
+        {
+            if (_suppressPush || value < 0 || value >= RefineKeys.Length) return;
+            _client.Post("set_custom_params", new { refine = RefineKeys[value] });
+            if (DurationSeconds > 0 && IsCustomSeparation) NeedsReload = true;
+        }
+
         partial void OnCustomModelIndexChanged(int value)
         {
             if (_suppressPush || value < 0 || value >= _customModelPaths.Count) return;
@@ -538,6 +560,8 @@ namespace KTISV.ViewModels
                     CustomModelIndex = CustomModels.Count == 0 ? -1 : Math.Max(0, index);
                     if (result.TryGetProperty("suppression", out var sup))
                         CustomSuppression = Math.Round(sup.GetDouble() * 100);
+                    if (result.TryGetProperty("refine", out var refine))
+                        CustomRefineIndex = Math.Max(0, Array.IndexOf(RefineKeys, refine.GetString()));
                 }
                 finally
                 {
@@ -1494,6 +1518,8 @@ namespace KTISV.ViewModels
             if (TryGetNumber(status, "demucs_overlap", out var overlap)) DemucsOverlap = overlap;
             if (TryGetNumber(status, "custom_suppression", out var suppression))
                 CustomSuppression = Math.Round(suppression * 100);
+            if (status.TryGetProperty("custom_refine", out var refineMode))
+                CustomRefineIndex = Math.Max(0, Array.IndexOf(RefineKeys, refineMode.GetString()));
 
             if (status.TryGetProperty("separation_engine", out var engine))
             {

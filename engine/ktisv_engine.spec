@@ -56,6 +56,13 @@ hiddenimports += collect_submodules("demucs")
 # 打包版會在載入模型時說找不到 remote 檔案。
 datas += collect_data_files("demucs")
 
+# Mel-Band RoFormer:separator 在選到它時才延遲匯入,靜態分析看不到。
+# 它的兩個純 Python 相依(beartype、rotary-embedding-torch)也一樣。
+hiddenimports += ["ktisv_engine.media.melband"]
+hiddenimports += collect_submodules("ktisv_engine.media.melband_roformer")
+hiddenimports += collect_submodules("beartype")
+hiddenimports += collect_submodules("rotary_embedding_torch")
+
 block_cipher = None
 
 a = Analysis(
