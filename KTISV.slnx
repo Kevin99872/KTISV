@@ -1,3 +1,7 @@
 <Solution>
   <Project Path="KTISV/KTISV.csproj" />
+  <Project Path="KTISV.Native/KTISV.Native.csproj" />
+  <Project Path="KTISV.Native.Tests/KTISV.Native.Tests.csproj" />
+  <Project Path="KTISV.Android/KTISV.Android.csproj" />
+  <!-- KTISV.iOS 只能在 macOS 上建置,不放進方案,免得 Windows / Linux 的 dotnet build 整個失敗。 -->
 </Solution>

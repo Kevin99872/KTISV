@@ -13,6 +13,8 @@
 #   KTISV-linux-x64.tar.gz        Linux x64
 #   KTISV-osx-arm64.tar.gz        macOS Apple Silicon
 #   KTISV-osx-x64.tar.gz          macOS Intel
+#   KTISV-android.apk             Android(內建 C# 引擎,不含 Python)
+#   KTISV-ios-simulator.zip       iOS 模擬器版(只驗證能編譯;上架需要 Apple 開發者帳號簽章)
 #
 # 注意:Linux 與 macOS 的產物尚未在實機上驗證過(見 README「支援平台」)。
 
@@ -88,9 +90,59 @@ jobs:
           name: ${{ matrix.name }}
           path: installer/Output/KTISV-${{ matrix.rid }}.tar.gz
 
+  # 手機版的引擎是純 C#(KTISV.Native),測試在哪個平台都能跑
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project KTISV.Native.Tests -c Release
+
+  android:
+    needs: native-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: dotnet workload install android
+      # 沒有簽章金鑰時產出的是 debug 簽章的 APK,可側載安裝,但不能上架
+      - run: dotnet publish KTISV.Android/KTISV.Android.csproj -c Release -o out
+      - run: cp out/*-Signed.apk KTISV-android.apk || cp "$(ls out/*.apk | head -1)" KTISV-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: KTISV-android.apk
+
+  ios:
+    needs: native-tests
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet workload install ios
+      # 模擬器版不需要簽章;實機版要在本機用你的 Apple 開發者憑證另外建置
+      - run: dotnet build KTISV.iOS/KTISV.iOS.csproj -c Release -r iossimulator-arm64
+      - run: |
+          app=$(find KTISV.iOS/bin -name "*.app" -maxdepth 6 | head -1)
+          ditto -c -k --keepParent "$app" KTISV-ios-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator
+          path: KTISV-ios-simulator.zip
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, unix]
+    needs: [windows, unix, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write

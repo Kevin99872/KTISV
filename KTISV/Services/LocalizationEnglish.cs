@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace KTISV.Services
 {
@@ -7,6 +7,32 @@ namespace KTISV.Services
     {
         private static readonly Dictionary<string, string> EnglishTable = new()
         {
+            // ── 手機版 ────────────────────────────────────────────
+            ["播放"] = "Play",
+            ["混音"] = "Mix",
+            ["設定"] = "Settings",
+            ["音源"] = "Source",
+            ["音量"] = "Volume",
+            ["音樂"] = "Music",
+            ["麥克風"] = "Microphone",
+            ["總音量"] = "Master",
+            ["耳返"] = "Monitor",
+            ["耳返(聽見自己)"] = "Monitor (hear yourself)",
+            ["麥克風靜音"] = "Mute microphone",
+            ["音樂靜音"] = "Mute music",
+            ["啟用回音"] = "Enable echo",
+            ["回音時間 (ms)"] = "Echo time (ms)",
+            ["重複次數"] = "Repeats",
+            ["回音量"] = "Echo level",
+            ["麥克風回音"] = "Microphone echo",
+            ["人聲分離"] = "Vocal separation",
+            ["選擇本機音訊檔…"] = "Choose a local audio file…",
+            ["取消載入"] = "Cancel loading",
+            ["儲存設定"] = "Save settings",
+            ["手機版目前只能播放本機音訊檔;YouTube 與歌詞需要桌面版。"] = "The mobile app only plays local audio files; YouTube and lyrics need the desktop app.",
+            ["手機系統不允許建立虛擬麥克風,所以聲音只會送到耳機,不能送進 Discord。要把混音送給別人聽,請使用桌面版。"] = "Phones do not allow virtual microphones, so audio only goes to your headphones, not Discord. Use the desktop app to send the mix to others.",
+            ["請戴上耳機:喇叭加麥克風會產生回授嘯叫。"] = "Wear headphones: speakers plus a microphone cause feedback howl.",
+
             // ── 主視窗 ────────────────────────────────────────────
             ["KTISV — YouTube 人聲分離混音台"] = "KTISV — YouTube Vocal Separation Mixer",
             ["引擎 {0}"] = "Engine {0}",

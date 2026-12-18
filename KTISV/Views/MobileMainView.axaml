@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:KTISV.Localizing"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KTISV.ViewModels"
+             xmlns:controls="using:KTISV.Controls"
+             xmlns:views="using:KTISV.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="390" d:DesignHeight="800"
+             x:Class="KTISV.Views.MobileMainView"
+             x:DataType="vm:MainWindowViewModel"
+             Background="#14161a">
+
+    <!--
+        手機版外殼:單欄、拇指可及的大按鈕、分頁在下方。
+        與桌面共用同一個 MainWindowViewModel,只是版面不同;桌面版那四個分頁
+        是寫死的多欄寬版面,塞不進手機螢幕,所以這裡另外排。
+    -->
+    <DockPanel LastChildFill="True">
+
+        <!-- 狀態列 -->
+        <Border DockPanel.Dock="Top" Background="#0f1114" Padding="14,8"
+                BorderBrush="#2a2e36" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*">
+                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="#4caf50"
+                         IsVisible="{Binding IsAudioRunning}"/>
+                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="#5a626d"
+                         IsVisible="{Binding !IsAudioRunning}"/>
+                <TextBlock Grid.Column="1" Classes="label" Text="{Binding StatusText}"
+                           TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </Border>
+
+        <!-- 傳輸列(永遠可見) -->
+        <Border DockPanel.Dock="Top" Background="#181b21" Padding="14,10"
+                BorderBrush="#2a2e36" BorderThickness="0,0,0,1">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="heading" Text="{Binding TrackTitle}"
+                           TextTrimming="CharacterEllipsis"/>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="value" Text="{Binding PositionText}" VerticalAlignment="Center"/>
+                    <controls:WaveformSeekBar Grid.Column="1" Name="SeekBar" Height="44"
+                            Maximum="{Binding DurationSeconds}"
+                            Value="{Binding PositionSeconds}"
+                            Peaks="{Binding WaveformPeaks}"
+                            VocalPeaks="{Binding WaveformVocalPeaks}"/>
+                    <TextBlock Grid.Column="2" Classes="value" Text="{Binding DurationText}"
+                               VerticalAlignment="Center"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" Classes="transport" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" MinHeight="48"
+                            Content="{Binding PlayPauseGlyph}" Command="{Binding PlayPauseCommand}"/>
+                    <Button Grid.Column="1" Classes="transport" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" MinHeight="48"
+                            Content="⏹" Command="{Binding StopCommand}"/>
+                    <CheckBox Grid.Column="2" Content="{l:Tr '循環'}" IsChecked="{Binding Loop}"
+                              HorizontalAlignment="Center"/>
+                </Grid>
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4"
+                             IsVisible="{Binding IsBusy}"/>
+            </StackPanel>
+        </Border>
+
+        <TabControl TabStripPlacement="Bottom" SelectedIndex="{Binding SelectedTabIndex}">
+
+            <!-- ① 播放 -->
+            <TabItem Header="{l:Tr '播放'}" MinHeight="48">
+                <ScrollViewer>
+                    <StackPanel Margin="14" Spacing="12">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="{l:Tr '音源'}"/>
+                                <Button Content="{l:Tr '選擇本機音訊檔…'}" MinHeight="48"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Command="{Binding BrowseCommand}"/>
+                                <Button Content="{l:Tr '取消載入'}" MinHeight="44"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Command="{Binding CancelLoadCommand}" IsVisible="{Binding IsBusy}"/>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="{l:Tr '手機版目前只能播放本機音訊檔;YouTube 與歌詞需要桌面版。'}"/>
+                            </StackPanel>
+                        </Border>
+                        <Button Content="{Binding AudioButtonText}" MinHeight="52"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                Command="{Binding ToggleAudioCommand}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ② 混音 -->
+            <TabItem Header="{l:Tr '混音'}" MinHeight="48">
+                <ScrollViewer>
+                    <StackPanel Margin="14" Spacing="12">
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="heading" Text="{l:Tr '人聲分離'}"/>
+                                <CheckBox Content="{l:Tr '剝離人聲(留伴奏 · 卡拉 OK)'}"
+                                          IsChecked="{Binding RemoveVocals}"/>
+                                <CheckBox Content="{l:Tr '剝離伴奏(只留人聲)'}"
+                                          IsChecked="{Binding RemoveInstrumental}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="heading" Text="{l:Tr '音量'}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '音樂'}"/>
+                                <Slider Minimum="-60" Maximum="12" Value="{Binding MusicFaderDb}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '麥克風'}"/>
+                                <Slider Minimum="-60" Maximum="12" Value="{Binding MicFaderDb}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '耳返(聽見自己)'}"/>
+                                <Slider Minimum="-60" Maximum="12" Value="{Binding MicMonitorDb}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '總音量'}"/>
+                                <Slider Minimum="-60" Maximum="12" Value="{Binding MasterHeadphoneDb}"/>
+                                <CheckBox Content="{l:Tr '耳返'}" IsChecked="{Binding MonitorSelf}"/>
+                                <CheckBox Content="{l:Tr '麥克風靜音'}" IsChecked="{Binding MicMuted}"/>
+                                <CheckBox Content="{l:Tr '音樂靜音'}" IsChecked="{Binding MusicMuted}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="heading" Text="{l:Tr '麥克風回音'}"/>
+                                <CheckBox Content="{l:Tr '啟用回音'}" IsChecked="{Binding MicEchoEnabled}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '回音時間 (ms)'}"/>
+                                <Slider Minimum="20" Maximum="1000" Value="{Binding MicEchoDelayMs}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '重複次數'}"/>
+                                <Slider Minimum="0" Maximum="90" Value="{Binding MicEchoFeedback}"/>
+                                <TextBlock Classes="label" Text="{l:Tr '回音量'}"/>
+                                <Slider Minimum="0" Maximum="100" Value="{Binding MicEchoMix}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ③ EQ(沿用桌面的分頁,外面包一層可橫向捲動) -->
+            <TabItem Header="{l:Tr 'EQ'}" MinHeight="48">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                    <views:EqTab MinWidth="640"/>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ④ 設定 -->
+            <TabItem Header="{l:Tr '設定'}" MinHeight="48">
+                <ScrollViewer>
+                    <StackPanel Margin="14" Spacing="12">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="{l:Tr '設定'}"/>
+                                <Button Content="{l:Tr '儲存設定'}" MinHeight="48"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Command="{Binding SaveSettingsCommand}"/>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="{l:Tr '手機系統不允許建立虛擬麥克風,所以聲音只會送到耳機,不能送進 Discord。要把混音送給別人聽,請使用桌面版。'}"/>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="{l:Tr '請戴上耳機:喇叭加麥克風會產生回授嘯叫。'}"/>
+                            </StackPanel>
+                        </Border>
+                        <ItemsControl ItemsSource="{Binding LogLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Classes="hint" Text="{Binding}" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

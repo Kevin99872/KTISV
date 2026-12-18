@@ -17,8 +17,8 @@ namespace KTISV.ViewModels
 {
     public sealed partial class MainWindowViewModel : ViewModelBase, IAsyncDisposable, IEqBridge
     {
-        private readonly EngineProcess _process = new();
-        private readonly EngineClient _client = new();
+        private readonly IEngineHost _host = Platform.CreateHost();
+        private IEngineChannel _client = new DisconnectedChannel();
         private ParameterSender? _sender;
 
         /// <summary>從引擎回填狀態時抑制「屬性變更 → 送指令」的回授。</summary>
@@ -38,7 +38,7 @@ namespace KTISV.ViewModels
 
             MusicEq = new EqViewModel("music", "影片 / 音樂 EQ", DefaultEqBands(), this);
             MicEq = new EqViewModel("mic", "麥克風 EQ", DefaultEqBands(), this);
-            _process.DiagnosticReceived += line => Dispatcher.UIThread.Post(() => AppendLog(line));
+            _host.DiagnosticReceived += line => Dispatcher.UIThread.Post(() => AppendLog(line));
 
             // 上次選的介面語言。切換時有存進 ui-settings.json,但啟動時從來沒讀回來,
             // 所以每次重開都退回繁體中文。抑制回授:這只是還原,不是使用者剛改的。
@@ -1214,8 +1214,7 @@ namespace KTISV.ViewModels
             try
             {
                 StatusText = L.T("正在啟動音訊引擎…");
-                await _process.StartAsync();
-                await _client.ConnectAsync(_process.Port, _process.Token);
+                _client = await _host.StartAsync();
 
                 _client.EventReceived += OnEngineEvent;
                 _client.Disconnected += OnDisconnected;
@@ -1224,7 +1223,7 @@ namespace KTISV.ViewModels
                 _sender = new ParameterSender(_client);
 
                 IsConnected = true;
-                EngineVersion = _process.EngineVersion;
+                EngineVersion = _host.EngineVersion;
 
                 await RefreshDevicesAsync();
                 // 排在裝置清單之後:存檔裡的裝置要能覆蓋掉清單挑出的預設值
@@ -1235,7 +1234,7 @@ namespace KTISV.ViewModels
                 PushAllGains();
 
                 StatusText = L.T("引擎已就緒 —— 選好裝置後按「啟動音訊」");
-                AppendLog(L.F("引擎 {0} 已連線(埠 {1},Python: {2})", EngineVersion, _process.Port, _process.PythonPath));
+                AppendLog(L.F("引擎 {0} 已連線({1})", EngineVersion, _host.Description));
 
                 if (!HasFfmpeg)
                     AppendLog(L.T("警告:找不到 ffmpeg,無法解碼音源。請執行 pip install imageio-ffmpeg"));
@@ -2442,7 +2441,7 @@ namespace KTISV.ViewModels
                 // 引擎可能已經先走了
             }
             await _client.DisposeAsync();
-            _process.Dispose();
+            _host.Dispose();
         }
     }
 }

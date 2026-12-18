@@ -1,0 +1,10 @@
+<api type="debug" assembly-name="KTISV" mvid="5b2939d45b374258a926767f1965a065">
+  <java-to-managed>
+    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554614" />
+    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554616" />
+  </java-to-managed>
+  <managed-to-java>
+    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554614" />
+    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554616" />
+  </managed-to-java>
+</api>

@@ -1,0 +1,18 @@
+<api>
+  <jcw-types>
+    <type name="KtisvApplication" package="crc64fbce269ff191e491" application_java_class="android.app.Application" mono_runtime_initialization="mono.MonoPackageManager.LoadApplication (context);" extends_type="crc6431345fe65afe8d98.AvaloniaAndroidApplication_1" is_application="True" partial_assembly_qualified_name="KTISV.Android.KtisvApplication, KTISV" application_constructor="KtisvApplication" />
+    <type name="MainActivity" package="crc64fbce269ff191e491" application_java_class="android.app.Application" mono_runtime_initialization="mono.MonoPackageManager.LoadApplication (context);" extends_type="crc6431345fe65afe8d98.AvaloniaMainActivity" partial_assembly_qualified_name="KTISV.Android.MainActivity, KTISV">
+      <constructors>
+        <constructor name="MainActivity" method="n_.ctor:()V:" jni_signature="()V" managed_parameters="" retval="void" is_dynamically_registered="True" />
+        <constructor name="MainActivity" method="n_.ctor:(I)V:" jni_signature="(I)V" managed_parameters="System.Int32, System.Private.CoreLib" params="int p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
+      </constructors>
+      <methods>
+        <method name="onCreate" method="n_onCreate:(Landroid/os/Bundle;)V:GetOnCreate_Landroid_os_Bundle_Handler" jni_signature="(Landroid/os/Bundle;)V" params="android.os.Bundle p0" retval="void" is_dynamically_registered="True" super_call="p0" activate_call="p0" />
+      </methods>
+    </type>
+  </jcw-types>
+  <acw-types partial-assembly-name="KTISV" module-name="KTISV.dll">
+    <type assembly-qualified-name="KTISV.Android.KtisvApplication, KTISV, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null" compat-jni-name="ktisv.android.KtisvApplication" java-key="crc64fbce269ff191e491.KtisvApplication" managed-key="KTISV.Android.KtisvApplication" partial-assembly-qualified-name="KTISV.Android.KtisvApplication, KTISV" />
+    <type assembly-qualified-name="KTISV.Android.MainActivity, KTISV, Version=0.1.0.0, Culture=neutral, PublicKeyToken=null" compat-jni-name="ktisv.android.MainActivity" java-key="crc64fbce269ff191e491.MainActivity" managed-key="KTISV.Android.MainActivity" partial-assembly-qualified-name="KTISV.Android.MainActivity, KTISV" />
+  </acw-types>
+</api>

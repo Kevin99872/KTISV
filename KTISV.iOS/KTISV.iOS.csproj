@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    iOS 專案只能在 macOS(Xcode + .NET iOS workload)上建置,Windows 上無法編譯。
+    CI 的 ios 工作會在 macos 機器上驗證它能編譯。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.ktisv.app</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <MtouchLink>SdkOnly</MtouchLink>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <Import Project="..\KTISV.Mobile.Shared.props" />
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.iOS" Version="12.0.2" />
+  </ItemGroup>
+</Project>

@@ -41,6 +41,17 @@ namespace KTISV
                 };
             }
 
+            else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
+            {
+                // 手機(Android / iOS):沒有視窗,只有一個全螢幕的 View
+                Localization.Current = UiSettings.Load().Language;
+                _viewModel = new MainWindowViewModel();
+                singleView.MainView = new MobileMainView { DataContext = _viewModel };
+
+                Dispatcher.UIThread.Post(async () => await _viewModel.InitializeAsync(),
+                                         DispatcherPriority.Background);
+            }
+
             base.OnFrameworkInitializationCompleted();
         }
     }

@@ -61,9 +61,18 @@
 | **Linux**(PipeWire / PulseAudio) | 🧪 已實作,尚未在實機驗證 | **不需要驅動**。引擎啟動時用 `pactl` 自動建立「KTISV Virtual Speaker / Mic」 |
 | **macOS**(Apple Silicon / Intel) | 🧪 已實作,尚未在實機驗證 | 安裝 [BlackHole](https://existential.audio/blackhole/)(`brew install blackhole-2ch`) |
 
+| **Android**(7.0+) | 🧪 已實作,尚未在實機驗證 | **沒有虛擬麥克風**(系統不允許)。獨立運作:本機音訊檔 + 麥克風 → 耳機,引擎是行程內的 C#(`KTISV.Native`) |
+| **iOS / iPadOS**(15+) | 🧪 程式已寫,**尚未編譯過**(只能在 macOS 建置) | 同 Android:不能送進其他 App,只送耳機 |
+
 為什麼 Linux 和 macOS 沒有自己的驅動:Linux 的音訊伺服器本來就能在執行時建立虛擬裝置,
 寫核心模組只會更脆弱;macOS 的虛擬音效卡必須是經過 Apple 簽章與公證的
 AudioServerPlugIn,需要付費的開發者帳號,而 BlackHole 已經是成熟的開源解法。
+
+**手機版是另一個形狀的產品,不是桌面版縮小**:手機沒有 Python、也不允許任何 App 建立虛擬音效卡,
+所以它是獨立的卡拉 OK 播放器 —— 選一個本機音訊檔、剝掉人聲、戴耳機對著麥克風唱,
+有 EQ、回音、耳返與電平表。**沒有**:YouTube 搜尋與下載、歌詞、神經網路分離(Demucs / RoFormer)、
+升降 key、降噪、送進 Discord。這些指令在手機引擎裡一律明確回報「不支援」,不會默默失效。
+即時分離是 mid/side 的零延遲演算法,與桌面版「即時」模式同一套。
 
 各平台的差異:WASAPI 獨佔模式只有 Windows 有;YouTube 搜尋、分離、EQ、變調、回音、歌詞
 全部相同。打包方式見下方「建置與發佈」。**Linux / macOS 版目前只在 Windows 上驗證過
@@ -80,6 +89,11 @@ KTISV/                  ← 版本庫根目錄
 │  ├─ Localizing/       XAML 的翻譯標記 {l:Tr '…'}
 │  ├─ Controls/         自訂控制項(電平表、數值輸入框)
 │  └─ Assets/ktisv.ico  應用程式圖示
+├─ KTISV.Native/       手機版的行程內 C# 引擎:EQ、中央聲道分離、回音、混音、指令分派(純 C#,桌面也能測)
+├─ KTISV.Native.Tests/  上面那個引擎的測試(主控台程式,`dotnet run`)
+├─ KTISV.Android/       Android 專案:AudioRecord/AudioTrack 後端、MediaCodec 解碼器
+├─ KTISV.iOS/           iOS 專案:AVAudioEngine 後端、AVAudioFile 解碼器(只能在 macOS 建置)
+├─ KTISV.Mobile.Shared.props  手機專案共用:把 KTISV/ 的原始碼與 XAML 連結進來,不複製
 ├─ engine/              Python 即時音訊引擎 —— 執行期的本體
 │  └─ ktisv_engine/
 │     ├─ audio/         裝置列舉、串流開關、混音核心(engine.py 是心臟)、延遲校正
@@ -151,6 +165,24 @@ Python 引擎用 PyInstaller 打包,**不能跨平台**,所以 Linux 與 macOS �
 系統上產出。[`.github/workflows/release.yml`](.github/workflows/release.yml) 會在 GitHub
 Actions 上同時打出全部版本:到 Actions 分頁手動執行,或推送 `v*` 標籤(例如 `v0.1.0`)
 就會打包並建立 Release。這個流程還沒實際跑過。
+
+### 手機版
+
+```bash
+dotnet run --project KTISV.Native.Tests -c Release           # 引擎測試,任何平台都能跑
+dotnet workload install android
+dotnet build KTISV.Android/KTISV.Android.csproj -c Release   # 產出 APK
+# iOS 要在 macOS 上:
+dotnet workload install ios
+dotnet build KTISV.iOS/KTISV.iOS.csproj -r iossimulator-arm64
+```
+
+架構:前端的 `MainWindowViewModel` 只認 `IEngineChannel`。桌面版的通道是「Python 子行程 + TCP」
+(`DesktopEngineHost`),手機版是「行程內的 `NativeSession`」(`NativeEngineHost`),
+指令名稱與回傳欄位對齊 `engine/ktisv_engine/session.py`,所以兩邊共用同一個 ViewModel。
+手機專案把 `KTISV/` 的原始碼連結進來編譯,版面另外用 `Views/MobileMainView.axaml`(單欄、分頁在下方)。
+各平台在啟動時用 `Platform.HostFactory` 註冊自己的音訊後端與解碼器,新增平台只要實作
+`IAudioBackend` 與 `IMediaDecoder`。
 
 ### 測試
 

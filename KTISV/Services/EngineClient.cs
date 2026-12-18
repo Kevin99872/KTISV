@@ -21,7 +21,7 @@ namespace KTISV.Services
     /// 與 Python 引擎對話的 JSON-lines 客戶端。
     /// 指令採請求/回應配對,引擎主動推送的則以 <see cref="EventReceived"/> 發出。
     /// </summary>
-    public sealed class EngineClient : IAsyncDisposable
+    public sealed class EngineClient : IEngineChannel
     {
         private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _pending = new();
         private static readonly JsonSerializerOptions JsonOptions = new()

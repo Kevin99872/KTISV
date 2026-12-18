@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    手機版(Android / iOS)的行程內引擎:純 C#、不依賴任何 UI 或平台 API,
+    所以桌面也能直接跑單元測試。平台相關的音訊裝置與解碼由各平台專案以
+    IAudioBackend / IMediaDecoder 注入。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>KTISV.Native</RootNamespace>
+  </PropertyGroup>
+</Project>

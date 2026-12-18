@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    手機版(Android / iOS)專案共用:把桌面前端 KTISV/ 的原始碼、XAML 與資源「連結」進來編譯,
+    不複製。ViewModel、各分頁、自訂控制項、在地化因此只有一份,桌面與手機永遠同步。
+    組件名稱與命名空間都維持 KTISV,x:Class 與 using:KTISV.* 才對得上。
+
+    不連結的:Program.cs(桌面進入點)、bin / obj。
+  -->
+  <PropertyGroup>
+    <AssemblyName>KTISV</AssemblyName>
+    <RootNamespace>KTISV</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <EnableDefaultAvaloniaItems>true</EnableDefaultAvaloniaItems>
+    <SharedRoot>$(MSBuildThisFileDirectory)KTISV\</SharedRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(SharedRoot)**\*.cs"
+             Exclude="$(SharedRoot)obj\**;$(SharedRoot)bin\**;$(SharedRoot)Program.cs"
+             Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="$(SharedRoot)**\*.axaml"
+                  Exclude="$(SharedRoot)obj\**;$(SharedRoot)bin\**"
+                  Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(SharedRoot)Assets\**"
+                      Link="Assets\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.0.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)KTISV.Native\KTISV.Native.csproj" />
+  </ItemGroup>
+</Project>

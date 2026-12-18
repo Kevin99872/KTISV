@@ -12,13 +12,13 @@ namespace KTISV.Services
     /// </summary>
     public sealed class ParameterSender : IDisposable
     {
-        private readonly EngineClient _client;
+        private readonly IEngineChannel _client;
         private readonly DispatcherTimer _timer;
         private readonly Dictionary<string, double> _pendingGainsDb = [];
         private readonly Dictionary<string, double[]> _pendingEq = [];
         private readonly Lock _lock = new();
 
-        public ParameterSender(EngineClient client)
+        public ParameterSender(IEngineChannel client)
         {
             _client = client;
             _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(40),
