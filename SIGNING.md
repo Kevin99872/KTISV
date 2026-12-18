@@ -42,6 +42,19 @@ KTISV-Setup.exe    NotSigned
 
 ### 拿到憑證後怎麼用
 
+建置安裝檔時直接帶憑證即可,會依序簽 `KTISV.exe`、`KTISV.dll`、`ktisv-engine.exe`,
+安裝檔與解除安裝程式則由 Inno Setup 在編譯時簽:
+
+```powershell
+.\installer\build-installer.ps1 -Thumbprint <指紋>
+.\installer\build-installer.ps1 -PfxPath <憑證.pfx>
+```
+
+CI 要簽章的話,在 GitHub repo 設 secrets `WINDOWS_PFX_BASE64`(.pfx 的 Base64)與
+`WINDOWS_PFX_PASSWORD`;沒設就照常產生未簽章版本。憑證需要硬體金鑰(EV)時 CI 這條用不了。
+
+要單獨簽或檢查某個檔案:
+
 ```bash
 cd installer
 

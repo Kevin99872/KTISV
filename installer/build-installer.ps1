@@ -5,7 +5,12 @@
 # 產物:installer\Output\KTISV-Setup.exe
 
 param(
-    [switch]$SkipPublish   # 已經跑過 publish.ps1 時可略過重新發佈
+    [switch]$SkipPublish,  # 已經跑過 publish.ps1 時可略過重新發佈
+
+    # 程式碼簽章(選用,擇一)。也可用環境變數 KTISV_SIGN_THUMBPRINT /
+    # KTISV_SIGN_PFX / KTISV_SIGN_PFX_PASSWORD。都沒給就產生未簽章的安裝檔。
+    [string]$Thumbprint = "",
+    [string]$PfxPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,6 +18,17 @@ $installerDir = $PSScriptRoot
 $root = Split-Path $installerDir -Parent
 
 Write-Host "== 產生 KTISV 安裝檔 ==" -ForegroundColor Cyan
+
+# 參數寫進環境變數,讓 sign.ps1(含 Inno Setup 呼叫的那次)讀得到
+if ($Thumbprint) { $env:KTISV_SIGN_THUMBPRINT = $Thumbprint }
+if ($PfxPath) { $env:KTISV_SIGN_PFX = (Resolve-Path $PfxPath).Path }
+$sign = [bool]($env:KTISV_SIGN_THUMBPRINT -or $env:KTISV_SIGN_PFX)
+$signScript = Join-Path $installerDir "sign.ps1"
+if ($sign -and $env:KTISV_SIGN_PFX -and -not $env:KTISV_SIGN_PFX_PASSWORD) {
+    # 只問一次;否則每簽一個檔案就問一次,而 Inno Setup 裡那次根本問不到
+    $secure = Read-Host "請輸入 .pfx 密碼" -AsSecureString
+    $env:KTISV_SIGN_PFX_PASSWORD = [System.Net.NetworkCredential]::new("", $secure).Password
+}
 
 # --- 找 Inno Setup ---
 #
@@ -72,8 +88,26 @@ if ($hasDriverFiles) {
 }
 
 # --- 2. 編譯安裝檔 ---
+$isccArgs = @()
+if ($sign) {
+    Write-Host "`n簽署本專案的程式…" -ForegroundColor Cyan
+    # 只簽自己建出來的檔案;第三方的 DLL 保留原廠簽章(或維持原狀)
+    $own = @("KTISV.exe", "KTISV.dll", "engine-bin\ktisv-engine.exe") |
+        ForEach-Object { Join-Path $publishDir $_ } | Where-Object { Test-Path $_ }
+    foreach ($file in $own) {
+        & $signScript -Path $file
+        if ($LASTEXITCODE -ne 0) { Write-Host "簽章失敗,中止。" -ForegroundColor Red; exit 1 }
+    }
+    # 安裝檔與解除安裝程式由 Inno Setup 在編譯時呼叫 sign.ps1($q = 引號,$f = 要簽的檔案)
+    $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File $q' + $signScript + '$q -Path $f'
+    $isccArgs += "/DSign"
+    $isccArgs += "/Sktisv=$command"
+} else {
+    Write-Host "`n  沒有提供憑證 —— 安裝檔不簽章(見 SIGNING.md)" -ForegroundColor Yellow
+}
+
 Write-Host "`n[2/2] 編譯安裝檔…" -ForegroundColor Cyan
-& $iscc (Join-Path $installerDir "KTISV.iss")
+& $iscc @isccArgs (Join-Path $installerDir "KTISV.iss")
 if ($LASTEXITCODE -ne 0) { Write-Host "Inno Setup 編譯失敗。" -ForegroundColor Red; exit 1 }
 
 $output = Join-Path $installerDir "Output\KTISV-Setup.exe"

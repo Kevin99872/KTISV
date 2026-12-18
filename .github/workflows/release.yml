@@ -44,8 +44,22 @@ jobs:
         continue-on-error: true
         run: ./driver/fetch-driver.ps1
 
+      # 選用:設了 repo secrets WINDOWS_PFX_BASE64 / WINDOWS_PFX_PASSWORD 才簽章
+      - name: Prepare signing certificate
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_BASE64) { Write-Host "no certificate, building unsigned"; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          "KTISV_SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+
       - name: Build installer
         shell: pwsh
+        env:
+          KTISV_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: ./installer/build-installer.ps1
 
       - name: Make portable zip

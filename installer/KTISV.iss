@@ -37,6 +37,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#AppExeName}
+; build-installer.ps1 有拿到憑證時才會定義 Sign(並用 /Sktisv= 給簽章指令)
+#ifdef Sign
+SignTool=ktisv
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "chinesetrad"; MessagesFile: "compiler:Default.isl"

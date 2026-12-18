@@ -59,6 +59,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# 沒給參數時從環境變數拿:build-installer.ps1、Inno Setup 與 CI 都走這條,
+# 密碼就不必一路當參數傳下去。
+if (-not $PfxPath -and -not $Thumbprint) {
+    $PfxPath = "$env:KTISV_SIGN_PFX"
+    $Thumbprint = "$env:KTISV_SIGN_THUMBPRINT"
+}
+if (-not $PfxPassword) { $PfxPassword = "$env:KTISV_SIGN_PFX_PASSWORD" }
+
 function Write-Ok($text)   { Write-Host "  [OK] $text" -ForegroundColor Green }
 function Write-Warn($text) { Write-Host "  [!]  $text" -ForegroundColor Yellow }
 function Write-Err($text)  { Write-Host "  [X]  $text" -ForegroundColor Red }
