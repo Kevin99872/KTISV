@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application android:label="KTISV" android:allowBackup="true"></application>
-  <uses-sdk android:minSdkVersion="24" />
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
   <!-- 麥克風是這個 App 的本體;沒有它就只是一台音樂播放器 -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

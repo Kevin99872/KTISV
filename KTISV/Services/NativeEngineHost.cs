@@ -56,7 +56,8 @@ namespace KTISV.Services
         public bool IsConnected { get; private set; }
 
         public event Action<string, JsonElement>? EventReceived;
-        public event Action<Exception?>? Disconnected;
+        /// <summary>引擎在同一個行程裡,沒有「斷線」這回事;介面要求有這個事件,訂閱了也不會觸發。</summary>
+        public event Action<Exception?>? Disconnected { add { } remove { } }
         public event Action<Exception>? DispatchError;
 
         public async Task<JsonElement> CallAsync(string command, object? args = null,

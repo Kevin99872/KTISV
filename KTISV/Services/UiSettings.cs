@@ -33,6 +33,26 @@ namespace KTISV.Services
         [JsonPropertyName("blocksize")]
         public int BlockSize { get; set; } = 128;
 
+        // ── 外觀(索引值,意義見 Services/AppTheme.cs 與設定頁)──────────
+        /// <summary>0 跟隨系統、1 深色、2 淺色。</summary>
+        [JsonPropertyName("theme")]
+        public int Theme { get; set; } = 1;
+
+        [JsonPropertyName("tone")]
+        public int Tone { get; set; }
+
+        [JsonPropertyName("accent")]
+        public int Accent { get; set; }
+
+        [JsonPropertyName("corners")]
+        public int Corners { get; set; } = 1;
+
+        [JsonPropertyName("density")]
+        public int Density { get; set; } = 1;
+
+        [JsonPropertyName("ui_scale")]
+        public int Scale { get; set; } = 1;
+
         private static string FilePath
         {
             get

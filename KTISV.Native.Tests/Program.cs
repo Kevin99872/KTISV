@@ -174,6 +174,32 @@ void Run(Action<Span<float>> process, float[] x, int block = 256)
     Check("設定存檔 → 還原", restored.GetProperty("restored").GetBoolean());
 }
 
+{
+    var backend = new FakeBackend();
+    var events = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    using var session = new NativeSession(backend, new ProgressDecoder(),
+        Directory.CreateTempSubdirectory("ktisv-test").FullName,
+        (name, _) => { if (name is "progress" or "loaded") events.Enqueue(name); });
+    JsonElement None(object o) => JsonSerializer.SerializeToElement(o);
+
+    await session.HandleAsync("engine_start", None(new { }));
+    await session.HandleAsync("set_audio_options", None(new { blocksize = 512 }));
+    Check("緩衝大小:執行中變更會重開串流並生效", backend.Block == 512, $"{backend.Block}");
+
+    await session.HandleAsync("load", None(new { source = "x.wav", autoplay = false }));
+    for (var i = 0; i < 200 && !events.Contains("loaded"); i++) await Task.Delay(10);
+    await Task.Delay(50);
+    Check("load:loaded 之後不會再冒出忙碌中的進度", events.LastOrDefault() == "loaded",
+          string.Join(",", events.TakeLast(3)));
+
+    var player = session.Mixer.Player;
+    player.Load(new DecodedMedia("empty", [], 48000));
+    player.Loop = true;
+    player.Play();
+    var read = Task.Run(() => player.Read(new float[64]));
+    Check("播放器:空音檔開循環不會卡死", await Task.WhenAny(read, Task.Delay(1000)) == read);
+}
+
 Console.WriteLine($"\n{total - failures}/{total} 通過");
 return failures == 0 ? 0 : 1;
 
@@ -184,9 +210,19 @@ sealed class FakeBackend : IAudioBackend
     public IReadOnlyList<AudioDeviceInfo> Inputs { get; } = [new(0, "Mic", "Fake", 1, 48000, IsDefault: true)];
     public IReadOnlyList<AudioDeviceInfo> Outputs { get; } = [new(0, "Speaker", "Fake", 2, 48000, IsDefault: true)];
     public double LatencyMs => 0;
-    public void Start(int i, int o, int block, IAudioProcessor p) => IsRunning = true;
+    public int Block { get; private set; }
+    public void Start(int i, int o, int block, IAudioProcessor p) { IsRunning = true; Block = block; }
     public void Stop() => IsRunning = false;
     public void Dispose() { }
+}
+
+sealed class ProgressDecoder : IMediaDecoder
+{
+    public Task<DecodedMedia> DecodeAsync(string source, int sr, IProgress<double>? progress, CancellationToken ct)
+    {
+        for (var i = 1; i <= 100; i++) progress?.Report(i / 100.0);
+        return Task.FromResult(new DecodedMedia("p", new float[sr * 2], sr));
+    }
 }
 
 sealed class FakeDecoder : IMediaDecoder

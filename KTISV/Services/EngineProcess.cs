@@ -107,6 +107,7 @@ namespace KTISV.Services
             info.Environment["PYTHONIOENCODING"] = "utf-8";
             info.Environment["PYTHONUNBUFFERED"] = "1";
 
+            if (OperatingSystem.IsIOS()) return false;   // iOS 不能開子行程(手機版用行程內引擎)
             _process = Process.Start(info);
             if (_process is null) return false;
 
@@ -215,7 +216,7 @@ namespace KTISV.Services
             if (_process is null) return;
             try
             {
-                if (!_process.HasExited)
+                if (!OperatingSystem.IsIOS() && !_process.HasExited)
                 {
                     _process.Kill(entireProcessTree: true);
                     _process.WaitForExit(3000);

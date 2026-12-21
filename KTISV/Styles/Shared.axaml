@@ -3,37 +3,39 @@
     <!--
         全應用程式共用的樣式。放在這裡而非 Window.Styles,是為了讓各分頁的
         UserControl 都能取用 —— 它們是獨立檔案,不該依賴某個特定視窗。
+        顏色、圓角、間距一律用 {DynamicResource Ktisv.*},由 Services/AppTheme.cs 依外觀設定填入。
     -->
 
     <Style Selector="Border.card">
-        <Setter Property="Background" Value="#1c1f25"/>
-        <Setter Property="BorderBrush" Value="#2a2e36"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.Card}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ktisv.Border}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Padding" Value="14"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Ktisv.CardRadius}"/>
+        <Setter Property="Padding" Value="{DynamicResource Ktisv.CardPadding}"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.CardShadow}"/>
     </Style>
 
     <Style Selector="Border.panel">
-        <Setter Property="Background" Value="#22262e"/>
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="Padding" Value="10"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.Panel}"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Ktisv.PanelRadius}"/>
+        <Setter Property="Padding" Value="{DynamicResource Ktisv.PanelPadding}"/>
     </Style>
 
     <Style Selector="TextBlock.heading">
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="#e8eef5"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextStrong}"/>
     </Style>
 
     <Style Selector="TextBlock.label">
         <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Foreground" Value="#8d97a5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextMuted}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <Style Selector="TextBlock.value">
         <Setter Property="FontSize" Value="12"/>
-        <Setter Property="Foreground" Value="#c8d2de"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.Text}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="HorizontalAlignment" Value="Right"/>
         <Setter Property="FontFamily" Value="Consolas,Menlo,monospace"/>
@@ -41,31 +43,55 @@
 
     <Style Selector="TextBlock.hint">
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="#6b7482"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextFaint}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="LineHeight" Value="16"/>
+    </Style>
+
+    <!-- 「?」說明按鈕(Controls/HelpButton.cs) -->
+    <Style Selector="Button.help">
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <Style Selector="CheckBox">
-        <Setter Property="Foreground" Value="#d5dde7"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.Text}"/>
     </Style>
 
     <Style Selector="Button.transport">
-        <Setter Property="Width" Value="44"/>
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Width" Value="42"/>
+        <Setter Property="Height" Value="36"/>
         <Setter Property="FontSize" Value="15"/>
+        <Setter Property="CornerRadius" Value="{DynamicResource Ktisv.PillRadius}"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
     <Style Selector="Button.accent">
-        <Setter Property="Background" Value="#2f7de1"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.Accent}"/>
         <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="#4a92ea"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentHover}"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.accent:pressed /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentPressed}"/>
+        <Setter Property="Foreground" Value="White"/>
     </Style>
 
     <Style Selector="Button.tiny">
-        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="Padding" Value="7,3"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="MinWidth" Value="0"/>
     </Style>
@@ -73,7 +99,15 @@
     <!-- 分頁列:大一點、好點 -->
     <Style Selector="TabControl.main > TabItem">
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="16,10"/>
+        <Setter Property="Padding" Value="{DynamicResource Ktisv.TabPadding}"/>
         <Setter Property="MinHeight" Value="0"/>
+    </Style>
+
+    <!-- 強調色色票 -->
+    <Style Selector="ListBox.swatches ListBoxItem">
+        <Setter Property="Padding" Value="4"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="CornerRadius" Value="18"/>
     </Style>
 </Styles>

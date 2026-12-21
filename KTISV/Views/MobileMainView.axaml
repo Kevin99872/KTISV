@@ -9,7 +9,7 @@
              mc:Ignorable="d" d:DesignWidth="390" d:DesignHeight="800"
              x:Class="KTISV.Views.MobileMainView"
              x:DataType="vm:MainWindowViewModel"
-             Background="#14161a">
+             Background="{DynamicResource Ktisv.Window}">
 
     <!--
         手機版外殼:單欄、拇指可及的大按鈕、分頁在下方。
@@ -19,12 +19,12 @@
     <DockPanel LastChildFill="True">
 
         <!-- 狀態列 -->
-        <Border DockPanel.Dock="Top" Background="#0f1114" Padding="14,8"
-                BorderBrush="#2a2e36" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Ktisv.StatusBar}" Padding="14,8"
+                BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*">
-                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="#4caf50"
+                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="{DynamicResource Ktisv.Good}"
                          IsVisible="{Binding IsAudioRunning}"/>
-                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="#5a626d"
+                <Ellipse Width="9" Height="9" Margin="0,0,8,0" Fill="{DynamicResource Ktisv.TextFaint}"
                          IsVisible="{Binding !IsAudioRunning}"/>
                 <TextBlock Grid.Column="1" Classes="label" Text="{Binding StatusText}"
                            TextTrimming="CharacterEllipsis"/>
@@ -32,8 +32,8 @@
         </Border>
 
         <!-- 傳輸列(永遠可見) -->
-        <Border DockPanel.Dock="Top" Background="#181b21" Padding="14,10"
-                BorderBrush="#2a2e36" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Ktisv.Bar}" Padding="14,10"
+                BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="0,0,0,1">
             <StackPanel Spacing="8">
                 <TextBlock Classes="heading" Text="{Binding TrackTitle}"
                            TextTrimming="CharacterEllipsis"/>

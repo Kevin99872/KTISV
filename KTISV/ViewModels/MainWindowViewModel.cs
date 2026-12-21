@@ -82,6 +82,7 @@ namespace KTISV.ViewModels
                 Relabel(CustomRefineModes, CustomRefineNames(),
                         CustomRefineIndex, v => CustomRefineIndex = v, nameof(CustomRefineIndex));
                 RelabelDevices();
+                RelabelAppearance();
 
                 StatusText = L.Retranslate(StatusText);
                 TrackTitle = L.Retranslate(TrackTitle);
@@ -2237,7 +2238,7 @@ namespace KTISV.ViewModels
         [RelayCommand]
         private void OpenUrl(string? url)
         {
-            if (string.IsNullOrWhiteSpace(url)) return;
+            if (string.IsNullOrWhiteSpace(url) || OperatingSystem.IsIOS()) return;
             try
             {
                 System.Diagnostics.Process.Start(

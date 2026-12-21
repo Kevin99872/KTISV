@@ -12,6 +12,10 @@
     <ApplicationVersion>1</ApplicationVersion>
     <MtouchLink>SdkOnly</MtouchLink>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- MtouchLink=SdkOnly 只裁剪系統組件,我們自己的反射(JSON、ReflectionBinding)不受影響;
+         Android 專案預設就不顯示這類分析警告,這裡比照。 -->
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <Import Project="..\KTISV.Mobile.Shared.props" />

@@ -55,6 +55,8 @@ public sealed class Player
             if (_media is null) { stereo.Clear(); return false; }
             var data = _media.Stereo;
             var total = data.Length / 2;
+            // 空的音檔:開著循環時下面的迴圈永遠填不滿,會卡死音訊執行緒
+            if (total == 0) { _playing = false; stereo.Clear(); return false; }
             var need = stereo.Length / 2;
             var written = 0;
             while (written < need)

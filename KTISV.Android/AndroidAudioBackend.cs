@@ -79,16 +79,28 @@ namespace KTISV.Android
                 throw new InvalidOperationException("無法開啟麥克風。請確認已授予錄音權限。");
             }
 
-            var track = new AudioTrack.Builder()!
+            var builder = new AudioTrack.Builder()!
                 .SetAudioAttributes(new AudioAttributes.Builder()!
                     .SetUsage(AudioUsageKind.Media)!.SetContentType(AudioContentType.Music)!.Build()!)!
                 .SetAudioFormat(new AudioFormat.Builder()!
                     .SetEncoding(Encoding.PcmFloat)!.SetSampleRate(SampleRate)!
                     .SetChannelMask(ChannelOut.Stereo)!.Build()!)!
                 .SetBufferSizeInBytes(Math.Max(outMin, blockFrames * 8 * 2))!
-                .SetPerformanceMode(AudioTrackPerformanceMode.LowLatency)!
-                .SetTransferMode(AudioTrackMode.Stream)!
-                .Build()!;
+                .SetTransferMode(AudioTrackMode.Stream)!;
+            // 低延遲模式是 Android 8.0 才有的 API;7.x 上呼叫會直接閃退
+            if (OperatingSystem.IsAndroidVersionAtLeast(26))
+                builder.SetPerformanceMode(AudioTrackPerformanceMode.LowLatency);
+
+            AudioTrack track;
+            try
+            {
+                track = builder.Build()!;
+            }
+            catch
+            {
+                record.Release();   // 輸出開不起來時不能讓麥克風一直被佔著
+                throw;
+            }
 
             if (inputIndex >= 0 && Find(inputIndex, GetDevicesTargets.Inputs) is { } inDev)
                 record.SetPreferredDevice(inDev);

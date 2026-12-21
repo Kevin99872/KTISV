@@ -224,6 +224,17 @@ dotnet run --project KTISV/KTISV.csproj
 
 各功能的細節與取捨在下面幾節;EQ 在獨立的「EQ 調整」分頁。
 
+### 外觀
+
+「其他設定」→「外觀」,改了立刻套用、下次開啟照舊:
+
+- 主題(跟隨系統 / 深色 / 淺色)、六種強調色、深色模式的底色(石墨灰 / 純黑 / 午夜藍)
+- 圓角、版面密度、介面縮放(90% ~ 125%)
+- 長段說明收在各控制項旁的「?」按鈕裡,按下才顯示
+- 「還原預設外觀」一鍵復原
+
+顏色與尺寸集中在 `Services/AppTheme.cs`;畫面一律用 `{DynamicResource Ktisv.*}`,不要在 XAML 寫死色碼。
+
 ### 耳返(監聽自己)與延遲
 
 「聆聽自己的聲音」是耳返:你的麥克風經過 EQ 與推桿後直接送回耳機,**不會**進虛擬麥克風,
@@ -466,7 +477,7 @@ KTISV 走的是自己選的裝置,不受這個設定影響,所以改回來不會
 
 | 內容 | 位置 | 重開後會回來嗎 |
 |---|---|---|
-| 介面設定(語言、緩衝大小、獨佔模式、精靈狀態) | `%LOCALAPPDATA%\KTISV\ui-settings.json` ¹ | ✅ 會 |
+| 介面設定(語言、外觀、緩衝大小、獨佔模式、精靈狀態) | `%LOCALAPPDATA%\KTISV\ui-settings.json` ¹ | ✅ 會 |
 | 引擎設定(推桿、EQ、效果、分離、裝置) | `%LOCALAPPDATA%\KTISV\settings.json` | ✅ 回到上次按「儲存設定」時的值 |
 | 下載的音訊 | `%LOCALAPPDATA%\KTISV\cache\downloads\` | — |
 | Demucs 分離結果 | `%LOCALAPPDATA%\KTISV\cache\stems\` | — |

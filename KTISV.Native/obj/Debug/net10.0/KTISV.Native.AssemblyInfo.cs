@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("KTISV.Native")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c49023898d9215e871e2be2337dcfddd5beffad6")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+454d1b7546d739839c5d09e559327ba19e6c7f8d")]
 [assembly: System.Reflection.AssemblyProductAttribute("KTISV.Native")]
 [assembly: System.Reflection.AssemblyTitleAttribute("KTISV.Native")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -480,6 +480,25 @@ namespace KTISV.Services
             ["找不到 pactl,或音訊伺服器沒有回應。請確認已安裝 PipeWire(含 pipewire-pulse)或 PulseAudio。"] =
                 "pactl was not found, or the audio server is not responding. Make sure PipeWire (with pipewire-pulse) or PulseAudio is installed.",
             ["虛擬喇叭與虛擬麥克風已就緒。"] = "The virtual speaker and microphone are ready.",
+            ["外觀"] = "Appearance",
+            ["主題"] = "Theme",
+            ["跟隨系統"] = "Follow system",
+            ["深色"] = "Dark",
+            ["淺色"] = "Light",
+            ["強調色"] = "Accent color",
+            ["背景色調"] = "Background",
+            ["石墨灰"] = "Graphite",
+            ["純黑"] = "Black",
+            ["午夜藍"] = "Midnight blue",
+            ["圓角"] = "Corners",
+            ["直角"] = "Square",
+            ["標準"] = "Standard",
+            ["圓潤"] = "Round",
+            ["版面密度"] = "Density",
+            ["緊湊"] = "Compact",
+            ["寬鬆"] = "Spacious",
+            ["介面縮放"] = "UI scale",
+            ["還原預設外觀"] = "Reset appearance",
         };
     }
 }

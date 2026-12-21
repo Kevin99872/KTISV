@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using KTISV.Services;
 
 namespace KTISV.Controls
 {
@@ -34,14 +35,14 @@ namespace KTISV.Controls
         public IReadOnlyList<byte>? Peaks { get => GetValue(PeaksProperty); set => SetValue(PeaksProperty, value); }
         public IReadOnlyList<byte>? VocalPeaks { get => GetValue(VocalPeaksProperty); set => SetValue(VocalPeaksProperty, value); }
 
-        private static readonly IBrush BackgroundBrush = new SolidColorBrush(Color.FromRgb(0x1c, 0x1f, 0x25));
-        private static readonly IBrush PlayedBrush = new SolidColorBrush(Color.FromRgb(0x4a, 0x92, 0xea));
-        private static readonly IBrush UnplayedBrush = new SolidColorBrush(Color.FromRgb(0x3a, 0x40, 0x4a));
-        private static readonly IBrush VocalPlayedBrush = new SolidColorBrush(Color.FromRgb(0xf0, 0xc6, 0x74));
-        private static readonly IBrush VocalUnplayedBrush = new SolidColorBrush(Color.FromRgb(0x5a, 0x50, 0x3c));
-        private static readonly IPen CenterPen = new Pen(new SolidColorBrush(Color.FromRgb(0x2a, 0x2e, 0x36)), 1);
-        private static readonly IPen PlayheadPen = new Pen(new SolidColorBrush(Color.FromRgb(0xe8, 0xee, 0xf5)), 2);
-        private static readonly IPen HoverPen = new Pen(new SolidColorBrush(Color.FromArgb(0x80, 0xe8, 0xee, 0xf5)), 1);
+        private static IBrush BackgroundBrush => AppTheme.Controls.Surface;
+        private static IBrush PlayedBrush => AppTheme.Controls.Accent;
+        private static IBrush UnplayedBrush => AppTheme.Controls.Unplayed;
+        private static IBrush VocalPlayedBrush => AppTheme.Controls.Vocal;
+        private static IBrush VocalUnplayedBrush => AppTheme.Controls.VocalUnplayed;
+        private static IPen CenterPen => new Pen(AppTheme.Controls.Idle, 1);
+        private static IPen PlayheadPen => new Pen(AppTheme.Controls.Strong, 2);
+        private static IPen HoverPen => new Pen(new SolidColorBrush(Color.FromArgb(0x80, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
 
         private const double BarWidth = 2.0;
         private const double BarGap = 1.0;
@@ -54,6 +55,19 @@ namespace KTISV.Controls
 
         private double? _hoverX;
         private bool _dragging;
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            AppTheme.Changed += InvalidateVisual;
+            InvalidateVisual();
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            AppTheme.Changed -= InvalidateVisual;
+            base.OnDetachedFromVisualTree(e);
+        }
 
         static WaveformSeekBar()
         {

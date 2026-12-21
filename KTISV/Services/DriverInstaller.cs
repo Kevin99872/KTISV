@@ -146,6 +146,8 @@ namespace KTISV.Services
 
             if (elevate) info.Verb = "runas";
 
+            if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();   // 手機上沒有虛擬音效卡可裝
+
             Process? started;
             try
             {

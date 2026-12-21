@@ -1,0 +1,165 @@
+using System;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Styling;
+
+namespace KTISV.Services
+{
+    /// <summary>自己畫的控制項(電平表、波形、EQ 曲線)用的顏色。</summary>
+    public sealed record ControlPalette(
+        IBrush Surface, IBrush Track, IBrush Idle, IBrush Accent, IBrush AccentFill,
+        IBrush Unplayed, IBrush Vocal, IBrush VocalUnplayed, IBrush Strong, Color Ink);
+
+    /// <summary>
+    /// 外觀設定 → 應用程式資源。XAML 一律用 <c>{DynamicResource Ktisv.*}</c>,
+    /// 這裡換掉資源,畫面就跟著換,不必重開。
+    /// </summary>
+    public static class AppTheme
+    {
+        /// <summary>強調色,順序就是設定頁色票的順序。</summary>
+        public static readonly string[] Accents =
+            ["#3b82f6", "#8b5cf6", "#10b981", "#f97316", "#ec4899", "#06b6d4"];
+
+        /// <summary>介面縮放倍率。</summary>
+        public static readonly double[] Scales = [0.9, 1.0, 1.1, 1.25];
+
+        private static UiSettings _settings = new();
+        private static Application? _app;
+
+        public static ControlPalette Controls { get; private set; } = Build(true, 0, Color.Parse(Accents[0]));
+
+        public static event Action? Changed;
+
+        public static void Apply(UiSettings settings)
+        {
+            _settings = settings;
+            if (_app is null)
+            {
+                _app = Application.Current;
+                if (_app is null) return;                       // 單元測試 / 設計工具
+                // 「跟隨系統」時,系統切換深淺色也要跟著換
+                _app.ActualThemeVariantChanged += (_, _) => Refresh();
+            }
+
+            _app.RequestedThemeVariant = settings.Theme switch
+            {
+                0 => ThemeVariant.Default,
+                2 => ThemeVariant.Light,
+                _ => ThemeVariant.Dark,
+            };
+            Refresh();
+        }
+
+        private static void Refresh()
+        {
+            if (_app is null) return;
+            var s = _settings;
+            var dark = _app.ActualThemeVariant != ThemeVariant.Light;
+            var accent = Color.Parse(Accents[Clamp(s.Accent, Accents.Length)]);
+            var tone = Clamp(s.Tone, 3);
+            var r = _app.Resources;
+
+            void Brush(string key, string color) => r["Ktisv." + key] = new SolidColorBrush(Color.Parse(color));
+            void Pick(string key, string onDark, string onLight) => Brush(key, dark ? onDark : onLight);
+
+            // 底色:深色有三種色調,淺色只有一種
+            var (window, bar, status, card, panel, inset, border) = !dark
+                ? ("#eef1f6", "#ffffff", "#e6eaf1", "#ffffff", "#f3f5f9", "#f7f8fb", "#d9dee8")
+                : tone switch
+                {
+                    1 => ("#000000", "#07080a", "#000000", "#0d0e11", "#15171b", "#08090b", "#22252b"),
+                    2 => ("#0c1120", "#111829", "#0a0e1a", "#141c30", "#1b2540", "#0f1627", "#26314f"),
+                    _ => ("#121418", "#181b21", "#0f1114", "#1b1e25", "#232730", "#15171c", "#2b303a"),
+                };
+            Brush("Window", window); Brush("Bar", bar); Brush("StatusBar", status);
+            Brush("Card", card); Brush("Panel", panel); Brush("Inset", inset); Brush("Border", border);
+
+            Pick("TextStrong", "#eef3f9", "#141922");
+            Pick("Text", "#cbd5e1", "#2b3342");
+            Pick("TextMuted", "#94a0b0", "#4f5a6b");
+            Pick("TextFaint", "#75808f", "#6a7484");
+            Pick("Good", "#8fd19e", "#1d7a3a");
+            Pick("Bad", "#f3a6a6", "#b42318");
+            Pick("Warn", "#f0c674", "#8a5a00");
+            Pick("Amber", "#d9aa78", "#96561a");
+            Pick("Info", "#82b8f5", "#1d5fae");
+            Pick("BadBg", "#3a1f22", "#fdeaea");
+            Pick("WarnBg", "#3a2c12", "#fdf1d8");
+            Pick("InfoBg", "#182538", "#e8f1fd");
+
+            // Fluent 預設的摺疊區是純黑塊、淺色按鈕偏重,換成和卡片同一套底色
+            Pick("Button", "#2c313b", "#e4e8f0");
+            Pick("ButtonHover", "#363c48", "#d8dee9");
+            foreach (var key in new[] { "ExpanderHeaderBackground", "ExpanderContentBackground", "ButtonBackground" })
+                r[key] = r[key == "ButtonBackground" ? "Ktisv.Button" : "Ktisv.Panel"];
+            r["ButtonBackgroundPointerOver"] = r["Ktisv.ButtonHover"];
+            r["ButtonBackgroundPressed"] = r["Ktisv.Button"];
+            r["ExpanderHeaderBorderBrush"] = r["Ktisv.Border"];
+            r["ExpanderContentBorderBrush"] = r["Ktisv.Border"];
+
+            var accentText = dark ? Mix(accent, Colors.White, 0.40) : Mix(accent, Colors.Black, 0.25);
+            r["Ktisv.Accent"] = new SolidColorBrush(accent);
+            r["Ktisv.AccentHover"] = new SolidColorBrush(Mix(accent, Colors.White, 0.15));
+            r["Ktisv.AccentPressed"] = new SolidColorBrush(Mix(accent, Colors.Black, 0.18));
+            r["Ktisv.AccentText"] = new SolidColorBrush(accentText);
+
+            // Fluent 控制項(滑桿、勾選框、分頁指示線…)吃的是這一組
+            r["SystemAccentColor"] = accent;
+            r["SystemAccentColorLight1"] = Mix(accent, Colors.White, 0.18);
+            r["SystemAccentColorLight2"] = Mix(accent, Colors.White, 0.34);
+            r["SystemAccentColorLight3"] = Mix(accent, Colors.White, 0.50);
+            r["SystemAccentColorDark1"] = Mix(accent, Colors.Black, 0.15);
+            r["SystemAccentColorDark2"] = Mix(accent, Colors.Black, 0.30);
+            r["SystemAccentColorDark3"] = Mix(accent, Colors.Black, 0.45);
+
+            var (control, cardRadius, panelRadius) = Clamp(s.Corners, 3) switch
+            {
+                0 => (0d, 0d, 0d),
+                2 => (10d, 18d, 14d),
+                _ => (6d, 12d, 9d),
+            };
+            r["ControlCornerRadius"] = new CornerRadius(control);
+            r["OverlayCornerRadius"] = new CornerRadius(panelRadius);
+            r["Ktisv.CardRadius"] = new CornerRadius(cardRadius);
+            r["Ktisv.PanelRadius"] = new CornerRadius(panelRadius);
+            r["Ktisv.PillRadius"] = new CornerRadius(control == 0 ? 0 : 18);
+
+            var (cardPad, panelPad, tabPad) = Clamp(s.Density, 3) switch
+            {
+                0 => (10d, 7d, 6d),
+                2 => (22d, 15d, 13d),
+                _ => (16d, 11d, 10d),
+            };
+            r["Ktisv.CardPadding"] = new Thickness(cardPad);
+            r["Ktisv.PanelPadding"] = new Thickness(panelPad);
+            r["Ktisv.TabPadding"] = new Thickness(16, tabPad);
+
+            r["Ktisv.CardShadow"] = BoxShadows.Parse(dark ? "0 2 10 0 #30000000" : "0 2 12 0 #1a1f2a44");
+
+            Controls = Build(dark, tone, accent);
+            Changed?.Invoke();
+        }
+
+        private static ControlPalette Build(bool dark, int tone, Color accent)
+        {
+            static IBrush B(string c) => new SolidColorBrush(Color.Parse(c));
+            var surface = !dark ? "#e9edf4" : tone switch { 1 => "#0b0c0f", 2 => "#172036", _ => "#1d2027" };
+            return new ControlPalette(
+                Surface: B(surface),
+                Track: B(dark ? "#262a32" : "#dde2ec"),
+                Idle: B(dark ? "#3a3f48" : "#c3cad6"),
+                Accent: new SolidColorBrush(accent),
+                AccentFill: new SolidColorBrush(Color.FromArgb(0x30, accent.R, accent.G, accent.B)),
+                Unplayed: B(dark ? "#3d444f" : "#b9c1ce"),
+                Vocal: B(dark ? "#f0c674" : "#c98a12"),
+                VocalUnplayed: B(dark ? "#5a503c" : "#e3d2ab"),
+                Strong: B(dark ? "#eef3f9" : "#1b212c"),
+                Ink: dark ? Colors.White : Colors.Black);
+        }
+
+        private static int Clamp(int value, int count) => Math.Clamp(value, 0, count - 1);
+
+        private static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+            (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+    }
+}

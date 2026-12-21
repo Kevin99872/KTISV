@@ -22,7 +22,9 @@ namespace KTISV
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
                 // 要在建立 ViewModel **之前**:它的欄位初始值就會取字串
-                Localization.Current = UiSettings.Load().Language;
+                var ui = UiSettings.Load();
+                Localization.Current = ui.Language;
+                AppTheme.Apply(ui);
                 _viewModel = new MainWindowViewModel();
                 desktop.MainWindow = new MainWindow { DataContext = _viewModel };
 
@@ -44,7 +46,9 @@ namespace KTISV
             else if (ApplicationLifetime is ISingleViewApplicationLifetime singleView)
             {
                 // 手機(Android / iOS):沒有視窗,只有一個全螢幕的 View
-                Localization.Current = UiSettings.Load().Language;
+                var ui = UiSettings.Load();
+                Localization.Current = ui.Language;
+                AppTheme.Apply(ui);
                 _viewModel = new MainWindowViewModel();
                 singleView.MainView = new MobileMainView { DataContext = _viewModel };
 

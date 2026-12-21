@@ -215,23 +215,24 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 | [SIGNING.md](SIGNING.md) | 程式碼簽章 |
 | [driver/README.md](driver/README.md) | 為什麼一定要驅動、各方案比較、自帶驅動的作法 |
 
-## 圖示與配色
+## 圖示與 UI 配色
 
 <img src="docs/ktisv-logo.svg" width="72" align="left" hspace="16" vspace="4" alt="" />
 
-圖示是一組電平柱:**左邊那根紅色是你的麥克風,右邊那根青色是送進虛擬音效卡、給對面聽的
-那一路**,中間三根白/淡紫的是混音本身。左右對稱,因為兩路輸出拿到的是同一份混音 ——
+圖示是一個單色的 K:**左邊的直柱是唯一的混音,兩條斜臂把它分成兩路,各通向一個點** ——
+一個是你的耳機,一個是虛擬音效卡。兩個點分開,但拿到的是同一份混音,
 整個程式在做的事,就是這張圖。
 
-`KTISV/Assets/ktisv.ico` 是實際使用的 16×16 應用程式圖示;
-[`docs/ktisv-logo.svg`](docs/ktisv-logo.svg) 是依它重畫的可縮放版本,給文件與網頁用。
+`KTISV/Assets/ktisv.ico` 是實際使用的應用程式圖示(16–256 px 多尺寸);
+[`docs/ktisv-logo.svg`](docs/ktisv-logo.svg) 是對應的可縮放版本,給文件與網頁用。
 
 | | 色碼 | 用途 |
 |---|---|---|
-| 🟣 | `#5331D0` → `#7C3AED` | 底色漸層(左上 → 右下),也是文件與 UI 的主色 |
-| ⚪ | `#FFFFFF` / `#DCCFF9` | 混音的三根柱子 |
+| 🟣 | `#5331D0` → `#7C3AED` | UI 與文件的主色 |
 | 🔴 | `#F4557E` | 麥克風那一路 |
 | 🔵 | `#22C7EE` | 送往虛擬音效卡(Discord)那一路 |
+
+圖示本身刻意只用黑白兩色(`#0E0E11` / `#FFFFFF`),UI 配色不放進圖示裡。
 
 ## 授權
 

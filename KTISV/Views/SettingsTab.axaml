@@ -2,6 +2,7 @@
              xmlns:l="using:KTISV.Localizing"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KTISV.ViewModels"
+             xmlns:controls="using:KTISV.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="560"
@@ -29,31 +30,91 @@
 
                 <Border Classes="card">
                     <StackPanel Spacing="10">
+                        <TextBlock Classes="heading" Text="{l:Tr '外觀'}"/>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '主題'}"/>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding ThemeModes}"
+                                      SelectedIndex="{Binding ThemeModeIndex}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '強調色'}"/>
+                            <ListBox Grid.Column="1" Classes="swatches" Background="Transparent"
+                                     ItemsSource="{Binding AccentColors}"
+                                     SelectedIndex="{Binding AccentIndex}">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Ellipse Width="20" Height="20" Fill="{Binding}"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '背景色調'}"/>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      IsEnabled="{Binding CanPickTone}"
+                                      ItemsSource="{Binding Tones}"
+                                      SelectedIndex="{Binding ToneIndex}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '圓角'}"/>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding CornerStyles}"
+                                      SelectedIndex="{Binding CornerIndex}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '版面密度'}"/>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding Densities}"
+                                      SelectedIndex="{Binding DensityIndex}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="90,*">
+                            <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '介面縮放'}"/>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding UiScales}"
+                                      SelectedIndex="{Binding UiScaleIndex}"/>
+                        </Grid>
+                        <Button Content="{l:Tr '還原預設外觀'}" HorizontalAlignment="Stretch"
+                                Command="{Binding ResetAppearanceCommand}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
                         <TextBlock Classes="heading" Text="{l:Tr '低延遲'}"/>
-                        <CheckBox Content="{l:Tr 'WASAPI 獨佔模式'}"
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <CheckBox Content="{l:Tr 'WASAPI 獨佔模式'}"
                                   IsVisible="{Binding IsWindowsPlatform}"
                                   IsChecked="{Binding ExclusiveMode}"/>
+                            <controls:HelpButton Text="{l:Tr '獨佔模式是降低延遲最有效的一步(實測耳返 53 → 13 ms),代價是這些裝置會被本程式獨佔,其他程式發不出聲音 —— 包括 Discord 對方的語音。緩衝越小延遲越低,但太小會爆音;不確定就用自動調校。改動後會自動重開串流,設定會記住。'}"/>
+                        </StackPanel>
                         <Grid ColumnDefinitions="90,*">
                             <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '緩衝大小'}"/>
                             <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
                                       ItemsSource="{Binding BlockSizes}"
                                       SelectedIndex="{Binding BlockSizeIndex}"/>
                         </Grid>
-                        <TextBlock Classes="hint" Foreground="#8fbf8f"
+                        <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Good}"
                                    Text="{Binding ExclusiveNote}"
                                    IsVisible="{Binding ExclusiveNote,
                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-                        <TextBlock Classes="hint" Foreground="#f0a0a0" TextWrapping="Wrap"
+                        <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Bad}" TextWrapping="Wrap"
                                    Text="{Binding HostApiWarning}"
                                    IsVisible="{Binding HostApiWarning,
                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                        <TextBlock Classes="hint"
-                                   Text="{l:Tr '獨佔模式是降低延遲最有效的一步(實測耳返 53 → 13 ms),代價是這些裝置會被本程式獨佔,其他程式發不出聲音 —— 包括 Discord 對方的語音。緩衝越小延遲越低,但太小會爆音;不確定就用自動調校。改動後會自動重開串流,設定會記住。'}"/>
 
-                        <Separator Background="#2a2e36"/>
+                        <Separator Background="{DynamicResource Ktisv.Border}"/>
 
-                        <TextBlock Classes="label" Text="{l:Tr '自動調校'}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Classes="label" Text="{l:Tr '自動調校'}"/>
+                            <controls:HelpButton Text="{l:Tr '會在你的機器上逐一實測緩衝大小,挑出不掉幀的最低延遲,並沿用上面的獨佔模式設定。掃描期間聲音會斷續,約需半分鐘。'}"/>
+                        </StackPanel>
                         <Button Content="{l:Tr '開始自動調校'}" HorizontalAlignment="Stretch"
                                 Command="{Binding TuneLatencyCommand}"
                                 IsEnabled="{Binding !IsTuning}"/>
@@ -63,13 +124,11 @@
                                          Value="{Binding TuneProgress}"/>
                         </StackPanel>
 
-                        <TextBlock Classes="hint" Foreground="#8fbf8f"
+                        <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Good}"
                                    Text="{Binding TuneStatus}"
                                    IsVisible="{Binding TuneStatus,
                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
-                        <TextBlock Classes="hint"
-                                   Text="{l:Tr '會在你的機器上逐一實測緩衝大小,挑出不掉幀的最低延遲,並沿用上面的獨佔模式設定。掃描期間聲音會斷續,約需半分鐘。'}"/>
                     </StackPanel>
                 </Border>
 
@@ -78,17 +137,14 @@
                         <TextBlock Classes="heading" Text="{l:Tr '虛擬麥克風'}"/>
                         <TextBlock Classes="hint" Text="{Binding VirtualFamilies}"/>
 
-                        <Border Background="#3a1f1f" CornerRadius="6" Padding="10,8"
+                        <Border Background="{DynamicResource Ktisv.BadBg}" CornerRadius="6" Padding="10,8"
                                 IsVisible="{Binding !HasVirtualInput}">
                             <StackPanel Spacing="6">
-                                <TextBlock Classes="hint" Foreground="#f0a0a0"
+                                <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Bad}"
                                            Text="{l:Tr '沒有偵測到虛擬麥克風。要讓 Discord 聽到混音,需要安裝一張虛擬音效卡。'}"/>
-                                <TextBlock Classes="hint" IsVisible="{Binding IsWindowsPlatform}"
-                                           Text="{l:Tr '建議 VB-CABLE(免費):安裝後把這裡的「虛擬麥克風」選 CABLE Input,Discord 的輸入選 CABLE Output。'}"/>
-                                <TextBlock Classes="hint" IsVisible="{Binding IsLinuxPlatform}"
-                                           Text="{l:Tr 'KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。'}"/>
-                                <TextBlock Classes="hint" IsVisible="{Binding IsMacPlatform}"
-                                           Text="{l:Tr '建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}"/>
+                                <controls:HelpButton Text="{l:Tr '建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}" IsVisible="{Binding IsMacPlatform}"/>
+                                <controls:HelpButton Text="{l:Tr 'KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。'}" IsVisible="{Binding IsLinuxPlatform}"/>
+                                <controls:HelpButton Text="{l:Tr '建議 VB-CABLE(免費):安裝後把這裡的「虛擬麥克風」選 CABLE Input,Discord 的輸入選 CABLE Output。'}" IsVisible="{Binding IsWindowsPlatform}"/>
                             </StackPanel>
                         </Border>
 
@@ -96,14 +152,15 @@
                                 Command="{Binding RefreshDevicesCommand}"/>
 
                         <StackPanel Spacing="6" IsVisible="{Binding CanInstallBundledDriver}">
-                            <Separator Background="#2a2e36"/>
-                            <TextBlock Classes="label" Text="{l:Tr '內建驅動(進階)'}"/>
+                            <Separator Background="{DynamicResource Ktisv.Border}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <TextBlock Classes="label" Text="{l:Tr '內建驅動(進階)'}"/>
+                                <controls:HelpButton Text="{l:Tr '需要系統管理員權限。部分 Windows 版本會因驅動簽章而失敗,失敗時請改用 VB-CABLE。'}"/>
+                            </StackPanel>
                             <Button Content="{l:Tr '安裝虛擬音訊驅動'}"
                                     HorizontalAlignment="Stretch"
                                     Command="{Binding InstallDriverCommand}"
                                     IsEnabled="{Binding !IsInstallingDriver}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr '需要系統管理員權限。部分 Windows 版本會因驅動簽章而失敗,失敗時請改用 VB-CABLE。'}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -144,7 +201,7 @@
                                     Command="{Binding ClearLogCommand}"/>
                         </Grid>
                         <ListBox Margin="0,8,0,0" ItemsSource="{Binding LogLines}"
-                                 Background="#121418"
+                                 Background="{DynamicResource Ktisv.Inset}"
                                  FontFamily="Consolas,Menlo,monospace" FontSize="11"/>
                     </DockPanel>
                 </Border>

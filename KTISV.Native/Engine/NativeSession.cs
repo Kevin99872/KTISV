@@ -132,9 +132,12 @@ public sealed class NativeSession : IDisposable
             case "set_devices":
                 _selectedInput = (int)Num(a, "mic", Num(a, "input", _selectedInput));
                 _selectedOutput = (int)Num(a, "headphone", Num(a, "output", _selectedOutput));
+                RestartIfRunning();
                 return Status();
             case "set_audio_options":
-                _blockFrames = Math.Clamp((int)Num(a, "block_size", _blockFrames), 64, 4096);
+                // 欄位名稱要和桌面引擎一樣(blocksize),打錯字的話緩衝大小選了等於沒選
+                _blockFrames = Math.Clamp((int)Num(a, "blocksize", _blockFrames), 64, 4096);
+                RestartIfRunning();
                 return Status();
             case "engine_start":
                 if (!_backend.IsRunning)
@@ -273,6 +276,14 @@ public sealed class NativeSession : IDisposable
         }
     }
 
+    /// <summary>裝置與緩衝大小要重開串流才生效(同桌面引擎)。</summary>
+    private void RestartIfRunning()
+    {
+        if (!_backend.IsRunning) return;
+        _backend.Stop();
+        _backend.Start(_selectedInput, _selectedOutput, _blockFrames, Mixer);
+    }
+
     private object GetDevices() => new
     {
         inputs = _backend.Inputs.Select(Device),
@@ -305,7 +316,9 @@ public sealed class NativeSession : IDisposable
         {
             try
             {
-                var progress = new Progress<double>(v =>
+                // 不能用 Progress<T>:沒有 SynchronizationContext 時它把回呼丟到執行緒池,
+                // busy=true 可能比 loaded 晚到,介面就一直停在忙碌中
+                var progress = new InlineProgress(v =>
                     _emit("progress", new { stage = "解碼中", value = v, busy = true }));
                 var media = await _decoder.DecodeAsync(source, _backend.SampleRate, progress, token);
                 Mixer.Player.Load(media);
@@ -321,6 +334,11 @@ public sealed class NativeSession : IDisposable
             catch (Exception ex) { _busy = false; _emit("load_failed", new { error = ex.Message }); }
         });
         return new { started = true };
+    }
+
+    private sealed class InlineProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
     }
 
     // ── 設定存檔 ────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using KTISV.Services;
 
 namespace KTISV.Controls
 {
@@ -39,16 +40,29 @@ namespace KTISV.Controls
         private const double MaxHz = 20000.0;
         private const double RangeDb = 18.0;
 
-        private static readonly IBrush Background = new SolidColorBrush(Color.FromRgb(0x1a, 0x1d, 0x22));
-        private static readonly Pen GridPen = new(new SolidColorBrush(Color.FromArgb(0x30, 0xff, 0xff, 0xff)), 1);
-        private static readonly Pen ZeroPen = new(new SolidColorBrush(Color.FromArgb(0x70, 0xff, 0xff, 0xff)), 1);
-        private static readonly Pen ActivePen = new(new SolidColorBrush(Color.FromRgb(0x4f, 0xc3, 0xf7)), 2);
-        private static readonly Pen InactivePen = new(new SolidColorBrush(Color.FromRgb(0x6b, 0x72, 0x80)), 2);
-        private static readonly IBrush LabelBrush = new SolidColorBrush(Color.FromArgb(0x90, 0xff, 0xff, 0xff));
-        private static readonly IBrush FillBrush = new SolidColorBrush(Color.FromArgb(0x28, 0x4f, 0xc3, 0xf7));
+        private static IBrush Background => AppTheme.Controls.Surface;
+        private static IPen GridPen => new Pen(new SolidColorBrush(Color.FromArgb(0x30, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
+        private static IPen ZeroPen => new Pen(new SolidColorBrush(Color.FromArgb(0x70, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
+        private static IPen ActivePen => new Pen(AppTheme.Controls.Accent, 2);
+        private static IPen InactivePen => new Pen(AppTheme.Controls.Unplayed, 2);
+        private static IBrush LabelBrush => new SolidColorBrush(Color.FromArgb(0x90, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B));
+        private static IBrush FillBrush => AppTheme.Controls.AccentFill;
 
         private static readonly double[] GridHz = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
         private static readonly double[] GridDb = [-12, -6, 6, 12];
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            AppTheme.Changed += InvalidateVisual;
+            InvalidateVisual();
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            AppTheme.Changed -= InvalidateVisual;
+            base.OnDetachedFromVisualTree(e);
+        }
 
         static EqCurve()
         {

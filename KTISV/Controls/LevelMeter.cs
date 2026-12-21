@@ -2,6 +2,7 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using KTISV.Services;
 
 namespace KTISV.Controls
 {
@@ -31,11 +32,11 @@ namespace KTISV.Controls
         private const double FloorDb = -60.0;
         private const double CeilingDb = 0.0;
 
-        private static readonly IBrush TrackBrush = new SolidColorBrush(Color.FromRgb(0x22, 0x25, 0x2b));
-        private static readonly IBrush TickBrush = new SolidColorBrush(Color.FromArgb(0x60, 0xff, 0xff, 0xff));
-        private static readonly IBrush PeakBrush = new SolidColorBrush(Color.FromRgb(0xe8, 0xee, 0xf5));
+        private static IBrush TrackBrush => AppTheme.Controls.Track;
+        private static IBrush TickBrush => new SolidColorBrush(Color.FromArgb(0x60, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B));
+        private static IBrush PeakBrush => AppTheme.Controls.Strong;
         private static readonly IBrush ClipBrush = new SolidColorBrush(Color.FromRgb(0xff, 0x45, 0x3a));
-        private static readonly IBrush ClipIdleBrush = new SolidColorBrush(Color.FromRgb(0x3a, 0x3f, 0x48));
+        private static IBrush ClipIdleBrush => AppTheme.Controls.Idle;
 
         private static readonly LinearGradientBrush BarBrush = new()
         {
@@ -50,6 +51,19 @@ namespace KTISV.Controls
                 new GradientStop(Color.FromRgb(0xff, 0x45, 0x3a), 1.00),
             },
         };
+
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            AppTheme.Changed += InvalidateVisual;
+            InvalidateVisual();
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            AppTheme.Changed -= InvalidateVisual;
+            base.OnDetachedFromVisualTree(e);
+        }
 
         static LevelMeter()
         {

@@ -1,3 +1,7 @@
 # 實驗資料夾(權重、評估資料、報告原始檔,共約 13 GB)與它的壓縮檔 —— 不進版本庫
 KTISV-experiments/
 KTISV-experiments.zip
+
+# .NET 建置產物
+bin/
+obj/
