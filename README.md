@@ -220,10 +220,10 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 <img src="docs/ktisv-logo.svg" width="72" align="left" hspace="16" vspace="4" alt="" />
 
 圖示是一個單色的 K:**左邊的直柱是唯一的混音,兩條斜臂把它分成兩路,各通向一個點** ——
-一個是你的耳機,一個是虛擬音效卡。兩個點分開,但拿到的是同一份混音,
+一個是你的耳機,一個是虛擬音效卡。兩個點分開,但拿到的是同一份混音,所以上下對稱;
 整個程式在做的事,就是這張圖。
 
-`KTISV/Assets/ktisv.ico` 是實際使用的應用程式圖示(16–256 px 多尺寸);
+`KTISV/Assets/ktisv.ico` 是桌面版使用的應用程式圖示(16–256 px 多尺寸);Android 用 `KTISV.Android/Resources/` 下的自適應圖示(含 Android 13 主題圖示),iOS 用 `KTISV.iOS/Assets.xcassets/AppIcon.appiconset`;
 [`docs/ktisv-logo.svg`](docs/ktisv-logo.svg) 是對應的可縮放版本,給文件與網頁用。
 
 | | 色碼 | 用途 |

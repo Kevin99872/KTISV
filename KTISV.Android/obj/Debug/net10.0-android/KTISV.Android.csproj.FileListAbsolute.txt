@@ -1868,3 +1868,17 @@ C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android
 C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\stamp\_GenerateJavaStubs.stamp
 C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\stamp\_GeneratePackageManagerJava.stamp
 C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\stamp\_ResolveLibraryProjectImports.stamp
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\drawable\ic_launcher_foreground.xml
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-anydpi-v26\ic_launcher.xml
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-anydpi-v26\ic_launcher_round.xml
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\values\ic_launcher_background.xml
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-hdpi\ic_launcher.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-hdpi\ic_launcher_round.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-mdpi\ic_launcher.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-mdpi\ic_launcher_round.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xhdpi\ic_launcher.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xhdpi\ic_launcher_round.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xxhdpi\ic_launcher.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xxhdpi\ic_launcher_round.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xxxhdpi\ic_launcher.png
+C:\Users\kevinkai\Documents\github\KTISV\KTISV.Android\obj\Debug\net10.0-android\res\mipmap-xxxhdpi\ic_launcher_round.png

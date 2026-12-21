@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KTISV 的 K:一根直柱分成兩條斜臂、各通向一個點。108dp 畫布,圖形縮在中央 66dp 安全區內;
+     同一份也當 Android 13+ 主題圖示(monochrome)用。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateX="14.85" android:translateY="15.6" android:scaleX="0.3" android:scaleY="0.3">
+    <path android:pathData="M68,58 L68,198" android:strokeColor="#FFFFFF" android:strokeWidth="28" android:strokeLineCap="round"/>
+    <path android:pathData="M68,128 L138,86" android:strokeColor="#FFFFFF" android:strokeWidth="28" android:strokeLineCap="round"/>
+    <path android:pathData="M68,128 L138,170" android:strokeColor="#FFFFFF" android:strokeWidth="28" android:strokeLineCap="round"/>
+    <path android:pathData="M173,58 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M173,198 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0" android:fillColor="#FFFFFF"/>
+  </group>
+</vector>

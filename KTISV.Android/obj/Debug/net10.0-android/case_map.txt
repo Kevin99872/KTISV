@@ -1,1 +1,5 @@
+drawable\ic_launcher_foreground;drawable\ic_launcher_foreground
+mipmap\ic_launcher;mipmap\ic_launcher
+mipmap\ic_launcher_round;mipmap\ic_launcher_round
+values\ic_launcher_background;values\ic_launcher_background
 values\styles;values\styles

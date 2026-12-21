@@ -55,6 +55,12 @@
         <member name="P:KTISV.Controls.EqCurve.IsActive">
             <summary>EQ 停用時曲線改成灰色,但仍顯示設定的形狀。</summary>
         </member>
+        <member name="T:KTISV.Controls.HelpButton">
+            <summary>
+            「?」按鈕:長段說明不直接攤在畫面上,按下才浮出來。
+            <see cref="P:KTISV.Controls.HelpButton.More"/> 是第二段,給需要兩段的地方用。
+            </summary>
+        </member>
         <member name="T:KTISV.Controls.LevelMeter">
             <summary>
             水平電平表:RMS 實心條 + 峰值保持線 + 削波指示。
@@ -139,6 +145,24 @@
                macOS    ~/Library/Application Support/KTISV
                Linux    $XDG_DATA_HOME/KTISV(沒設就是 ~/.local/share/KTISV)
              </summary>
+        </member>
+        <member name="T:KTISV.Services.ControlPalette">
+            <summary>自己畫的控制項(電平表、波形、EQ 曲線)用的顏色。</summary>
+        </member>
+        <member name="M:KTISV.Services.ControlPalette.#ctor(Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.IBrush,Avalonia.Media.Color)">
+            <summary>自己畫的控制項(電平表、波形、EQ 曲線)用的顏色。</summary>
+        </member>
+        <member name="T:KTISV.Services.AppTheme">
+            <summary>
+            外觀設定 → 應用程式資源。XAML 一律用 <c>{DynamicResource Ktisv.*}</c>,
+            這裡換掉資源,畫面就跟著換,不必重開。
+            </summary>
+        </member>
+        <member name="F:KTISV.Services.AppTheme.Accents">
+            <summary>強調色,順序就是設定頁色票的順序。</summary>
+        </member>
+        <member name="F:KTISV.Services.AppTheme.Scales">
+            <summary>介面縮放倍率。</summary>
         </member>
         <member name="T:KTISV.Services.DesktopEngineHost">
             <summary>桌面版:拉起 Python 引擎子行程,再用 TCP 連上去。</summary>
@@ -390,6 +414,9 @@
         <member name="T:KTISV.Services.NativeEngineChannel">
             <summary>把行程內的 <see cref="T:KTISV.Native.Engine.NativeSession"/> 包成 ViewModel 認得的 JSON 通道。</summary>
         </member>
+        <member name="E:KTISV.Services.NativeEngineChannel.Disconnected">
+            <summary>引擎在同一個行程裡,沒有「斷線」這回事;介面要求有這個事件,訂閱了也不會觸發。</summary>
+        </member>
         <member name="M:KTISV.Services.NativeEngineChannel.Post(System.String,System.Object)">
             <summary>同步直接執行:呼叫順序就是生效順序,推桿不會互相超車。</summary>
         </member>
@@ -438,6 +465,9 @@
             音訊 block 大小(取樣)。低延遲設定是使用者在自己機器上調出來的,
             不記住的話每次重開都要重調一遍。
             </summary>
+        </member>
+        <member name="P:KTISV.Services.UiSettings.Theme">
+            <summary>0 跟隨系統、1 深色、2 淺色。</summary>
         </member>
         <member name="T:KTISV.ViewLocator">
             <summary>
@@ -732,6 +762,7 @@
             <summary>自動生成的字幕要標出來 —— 品質差很多,使用者有權知道。</summary>
         </member>
         <member name="T:KTISV.ViewModels.MainWindowViewModel">
+            <summary>外觀設定。值存在 ui-settings.json,改了立刻套用。</summary>
             <inheritdoc/>
             <inheritdoc/>
             <inheritdoc/>
@@ -774,6 +805,10 @@
             <inheritdoc/>
             <inheritdoc/>
             <inheritdoc/>
+            <inheritdoc/>
+        </member>
+        <member name="P:KTISV.ViewModels.MainWindowViewModel.CanPickTone">
+            <summary>淺色模式只有一種底色,色調選單停用。</summary>
         </member>
         <member name="F:KTISV.ViewModels.MainWindowViewModel._suppressPush">
             <summary>從引擎回填狀態時抑制「屬性變更 → 送指令」的回授。</summary>
@@ -1547,6 +1582,12 @@
             <summary>Executes the logic for when <see cref="P:KTISV.ViewModels.MainWindowViewModel.MicGateReductionDb"/> just changed.</summary>
             <param name="value">The new property value that was set.</param>
             <remarks>This method is invoked right after the value of <see cref="P:KTISV.ViewModels.MainWindowViewModel.MicGateReductionDb"/> is changed.</remarks>
+        </member>
+        <member name="F:KTISV.ViewModels.MainWindowViewModel.resetAppearanceCommand">
+            <summary>The backing field for <see cref="P:KTISV.ViewModels.MainWindowViewModel.ResetAppearanceCommand"/>.</summary>
+        </member>
+        <member name="P:KTISV.ViewModels.MainWindowViewModel.ResetAppearanceCommand">
+            <summary>Gets an <see cref="T:CommunityToolkit.Mvvm.Input.IRelayCommand"/> instance wrapping <see cref="M:KTISV.ViewModels.MainWindowViewModel.ResetAppearance"/>.</summary>
         </member>
         <member name="F:KTISV.ViewModels.MainWindowViewModel.clearSearchCommand">
             <summary>The backing field for <see cref="P:KTISV.ViewModels.MainWindowViewModel.ClearSearchCommand"/>.</summary>

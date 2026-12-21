@@ -1,10 +1,10 @@
-<api type="debug" assembly-name="KTISV" mvid="5b2939d45b374258a926767f1965a065">
+<api type="debug" assembly-name="KTISV" mvid="fd7233f68d184d77b484bfe76311b651">
   <java-to-managed>
-    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554614" />
-    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554616" />
+    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554621" />
+    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554623" />
   </java-to-managed>
   <managed-to-java>
-    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554614" />
-    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554616" />
+    <entry java-name="crc64fbce269ff191e491/KtisvApplication" managed-name="KTISV.Android.KtisvApplication, KTISV" managed-type-token-id="33554621" />
+    <entry java-name="crc64fbce269ff191e491/MainActivity" managed-name="KTISV.Android.MainActivity, KTISV" managed-type-token-id="33554623" />
   </managed-to-java>
 </api>

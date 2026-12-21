@@ -6,8 +6,7 @@
     變更將會遺失。
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="com.ktisv.app" android:versionCode="1" android:versionName="0.1.0">
-  <!-- suppress UsesMinSdkAttributes -->
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="28" />
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -16,7 +15,7 @@
   <!-- 麥克風是這個 App 的本體;沒有它就只是一台音樂播放器 -->
   <permission android:name="com.ktisv.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature" />
   <uses-permission android:name="com.ktisv.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
-  <application android:name="crc64fbce269ff191e491.KtisvApplication" android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="true" android:label="KTISV">
+  <application android:name="crc64fbce269ff191e491.KtisvApplication" android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:debuggable="true" android:extractNativeLibs="true" android:icon="@mipmap/ic_launcher" android:label="KTISV" android:roundIcon="@mipmap/ic_launcher_round">
     <activity android:name="crc64fbce269ff191e491.MainActivity" android:configChanges="density|orientation|smallestScreenSize|screenLayout|screenSize|uiMode" android:exported="true" android:label="KTISV" android:theme="@style/MyTheme.NoActionBar">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

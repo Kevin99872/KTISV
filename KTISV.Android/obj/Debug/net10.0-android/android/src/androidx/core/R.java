@@ -32,8 +32,8 @@ public final class R {
 		public static final int androidx_core_secondary_text_default_material_light = 0x7f05001c;
 		public static final int call_notification_answer_color = 0x7f050029;
 		public static final int call_notification_decline_color = 0x7f05002a;
-		public static final int notification_action_color_filter = 0x7f050041;
-		public static final int notification_icon_bg_color = 0x7f050042;
+		public static final int notification_action_color_filter = 0x7f050042;
+		public static final int notification_icon_bg_color = 0x7f050043;
 	}
 	public static final class dimen {
 		public static final int compat_button_inset_horizontal_material = 0x7f060051;
@@ -66,19 +66,19 @@ public final class R {
 		public static final int ic_call_answer_video_low = 0x7f07005a;
 		public static final int ic_call_decline = 0x7f07005b;
 		public static final int ic_call_decline_low = 0x7f07005c;
-		public static final int notification_action_background = 0x7f07005d;
-		public static final int notification_bg = 0x7f07005e;
-		public static final int notification_bg_low = 0x7f07005f;
-		public static final int notification_bg_low_normal = 0x7f070060;
-		public static final int notification_bg_low_pressed = 0x7f070061;
-		public static final int notification_bg_normal = 0x7f070062;
-		public static final int notification_bg_normal_pressed = 0x7f070063;
-		public static final int notification_icon_background = 0x7f070064;
-		public static final int notification_oversize_large_icon_bg = 0x7f070065;
-		public static final int notification_template_icon_bg = 0x7f070066;
-		public static final int notification_template_icon_low_bg = 0x7f070067;
-		public static final int notification_tile_bg = 0x7f070068;
-		public static final int notify_panel_notification_icon_bg = 0x7f070069;
+		public static final int notification_action_background = 0x7f07005e;
+		public static final int notification_bg = 0x7f07005f;
+		public static final int notification_bg_low = 0x7f070060;
+		public static final int notification_bg_low_normal = 0x7f070061;
+		public static final int notification_bg_low_pressed = 0x7f070062;
+		public static final int notification_bg_normal = 0x7f070063;
+		public static final int notification_bg_normal_pressed = 0x7f070064;
+		public static final int notification_icon_background = 0x7f070065;
+		public static final int notification_oversize_large_icon_bg = 0x7f070066;
+		public static final int notification_template_icon_bg = 0x7f070067;
+		public static final int notification_template_icon_low_bg = 0x7f070068;
+		public static final int notification_tile_bg = 0x7f070069;
+		public static final int notify_panel_notification_icon_bg = 0x7f07006a;
 	}
 	public static final class id {
 		public static final int accessibility_action_clickable_span = 0x7f080006;
@@ -173,23 +173,23 @@ public final class R {
 		public static final int notification_template_part_time = 0x7f0b0024;
 	}
 	public static final class string {
-		public static final int call_notification_answer_action = 0x7f0c001c;
-		public static final int call_notification_answer_video_action = 0x7f0c001d;
-		public static final int call_notification_decline_action = 0x7f0c001e;
-		public static final int call_notification_hang_up_action = 0x7f0c001f;
-		public static final int call_notification_incoming_text = 0x7f0c0020;
-		public static final int call_notification_ongoing_text = 0x7f0c0021;
-		public static final int call_notification_screening_text = 0x7f0c0022;
-		public static final int status_bar_notification_info_overflow = 0x7f0c0024;
+		public static final int call_notification_answer_action = 0x7f0d001c;
+		public static final int call_notification_answer_video_action = 0x7f0d001d;
+		public static final int call_notification_decline_action = 0x7f0d001e;
+		public static final int call_notification_hang_up_action = 0x7f0d001f;
+		public static final int call_notification_incoming_text = 0x7f0d0020;
+		public static final int call_notification_ongoing_text = 0x7f0d0021;
+		public static final int call_notification_screening_text = 0x7f0d0022;
+		public static final int status_bar_notification_info_overflow = 0x7f0d0024;
 	}
 	public static final class style {
-		public static final int TextAppearance_Compat_Notification = 0x7f0d00ed;
-		public static final int TextAppearance_Compat_Notification_Info = 0x7f0d00ee;
-		public static final int TextAppearance_Compat_Notification_Line2 = 0x7f0d00ef;
-		public static final int TextAppearance_Compat_Notification_Time = 0x7f0d00f0;
-		public static final int TextAppearance_Compat_Notification_Title = 0x7f0d00f1;
-		public static final int Widget_Compat_NotificationActionContainer = 0x7f0d015d;
-		public static final int Widget_Compat_NotificationActionText = 0x7f0d015e;
+		public static final int TextAppearance_Compat_Notification = 0x7f0e00ed;
+		public static final int TextAppearance_Compat_Notification_Info = 0x7f0e00ee;
+		public static final int TextAppearance_Compat_Notification_Line2 = 0x7f0e00ef;
+		public static final int TextAppearance_Compat_Notification_Time = 0x7f0e00f0;
+		public static final int TextAppearance_Compat_Notification_Title = 0x7f0e00f1;
+		public static final int Widget_Compat_NotificationActionContainer = 0x7f0e015d;
+		public static final int Widget_Compat_NotificationActionText = 0x7f0e015e;
 	}
 	public static final class styleable {
 		public static final int[] Capability = new int[] { 0x7f0300dc, 0x7f0300e9 };
