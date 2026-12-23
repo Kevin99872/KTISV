@@ -24,6 +24,7 @@ from .ipc import IpcServer
 from .media import ffmpeg as ffmpeg_mod
 from .media import lyrics as lyrics_mod
 from .media import onnx_separator as onnx_mod
+from .media import procs
 from .media import separator as separator_mod
 from .media import youtube
 from .paths import settings_path
@@ -33,6 +34,8 @@ MODE_DEMUCS = "demucs"
 # 自訓模型(ONNX)。跟 demucs 一樣是離線分離,差別在模型是使用者自己訓的。
 # 實測這個架構在 CPU 上只有 9.7x 實時(tiny),進不了音訊回呼,所以只做離線。
 MODE_CUSTOM = "custom"
+
+CALIBRATION_STALL_SECONDS = 5.0
 
 
 class Session:
@@ -76,9 +79,16 @@ class Session:
         self.lyrics: dict | None = None
         self._lyrics_thread: threading.Thread | None = None
         self._lyrics_cancel = threading.Event()
+        self._lyrics_lock = threading.Lock()
 
         self._tuning = False
+        self._tune_thread: threading.Thread | None = None
+        self._tune_cancel = threading.Event()
+        # 「檢查是否在調校」與「動串流」要是同一個動作,多條連線才不會鑽空隙
+        self._control_lock = threading.RLock()
+        self._shutdown_lock = threading.RLock()
         self._calibrating = False
+        self._calibration_cancelled = False
 
         self._stop = threading.Event()
         self._meter_thread: threading.Thread | None = None
@@ -91,16 +101,49 @@ class Session:
         self._meter_thread = threading.Thread(target=self._meter_loop,
                                               name="ktisv-meters", daemon=True)
         self._meter_thread.start()
+        threading.Thread(target=self._clean_cache, name="ktisv-cache-clean",
+                         daemon=True).start()
         return port
 
-    def shutdown(self) -> None:
-        self._stop.set()
-        self._cancel.set()
+    def _clean_cache(self) -> None:
         try:
-            self.engine.stop()
+            removed = separator_mod.clean_stem_cache()
+            if removed:
+                self._log(f"清掉 {len(removed)} 份中斷留下的分離快取。")
         except Exception:
-            pass
-        self.server.stop()
+            self._log(traceback.format_exc())
+
+    def shutdown(self) -> None:
+        """可重複呼叫;後到的呼叫者會等到第一個做完(主執行緒靠這點不提早結束)。"""
+        with self._shutdown_lock:
+            self._cancel.set()
+            self._stop.set()
+            # 調校中直接停串流的話,調校執行緒隨後又會把它開回來
+            self._cancel_tuning(timeout=5.0)
+            # 先收子行程:外部 Demucs / ffmpeg 不會因為引擎結束而自己停
+            procs.kill_all()
+            load = self._load_thread
+            if load is not None and load is not threading.current_thread():
+                load.join(timeout=2.0)
+            procs.kill_all()
+            try:
+                self.engine.stop()
+            except Exception:
+                pass
+            self.server.stop()
+
+    def _cancel_tuning(self, timeout: float = 10.0) -> bool:
+        """中斷自動調校並等它把串流還原完。回傳是否已經沒有調校在跑。"""
+        self._tune_cancel.set()
+        thread = self._tune_thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout)
+            return not thread.is_alive()
+        return True
+
+    def _require_idle_audio(self) -> None:
+        if self._tuning:
+            raise RuntimeError("正在自動調校延遲,請等它完成(或按停止中斷)後再操作。")
 
     def wait(self) -> None:
         while not self._stop.is_set():
@@ -186,13 +229,11 @@ class Session:
     def cmd_virtual_device(self, args: dict) -> dict:
         """虛擬麥克風:查詢 / 建立 / 移除。Linux 會真的動手,其他平台只回報說明。"""
         action = args.get("action", "status")
-        if action == "create":
-            result = virtual_device.create()
-            devices_mod.refresh()
-            return result
-        if action == "remove":
-            result = virtual_device.remove()
-            devices_mod.refresh()
+        if action in ("create", "remove"):
+            with self._control_lock:
+                self._require_idle_audio()
+                result = getattr(virtual_device, action)()
+                self.engine.rescan_devices(devices_mod.refresh)
             return result
         return virtual_device.info()
 
@@ -202,48 +243,58 @@ class Session:
 
     # -- 裝置 --
     def cmd_get_devices(self, args: dict) -> dict:
-        if args.get("refresh"):
-            devices_mod.refresh()
+        with self._control_lock:
+            # 調校中重掃會弄壞正在量的串流;回傳目前的清單就好
+            if args.get("refresh") and not self._tuning:
+                self.engine.rescan_devices(devices_mod.refresh)
         result = devices_mod.list_devices()
         result["suggested_virtual"] = devices_mod.suggest_virtual_output(result)
         return result
 
     def cmd_set_devices(self, args: dict) -> dict:
         engine = self.engine
-        if "headphone" in args:
-            engine.headphone_device = _opt_int(args["headphone"])
-        if "virtual" in args:
-            engine.virtual_device = _opt_int(args["virtual"])
-        if "mic" in args:
-            engine.mic_device = _opt_int(args["mic"])
-        if "mic_channels" in args:
-            engine.mic_channels = max(1, min(2, int(args["mic_channels"])))
-        if engine.running and args.get("restart", True):
-            engine.restart()
+        with self._control_lock:
+            self._require_idle_audio()
+            if "headphone" in args:
+                engine.headphone_device = _opt_int(args["headphone"])
+            if "virtual" in args:
+                engine.virtual_device = _opt_int(args["virtual"])
+            if "mic" in args:
+                engine.mic_device = _opt_int(args["mic"])
+            if "mic_channels" in args:
+                engine.mic_channels = max(1, min(2, int(args["mic_channels"])))
+            if engine.running and args.get("restart", True):
+                engine.restart()
         return self.status()
 
     def cmd_set_audio_options(self, args: dict) -> dict:
         """低延遲相關設定。兩者都要重開串流才生效。"""
         engine = self.engine
-        if "exclusive_mode" in args:
-            engine.exclusive_mode = bool(args["exclusive_mode"])
-        if "blocksize" in args:
-            engine.set_blocksize(int(args["blocksize"]))
-        if engine.running and args.get("restart", True):
-            engine.restart()
+        with self._control_lock:
+            self._require_idle_audio()
+            if "exclusive_mode" in args:
+                engine.exclusive_mode = bool(args["exclusive_mode"])
+            if "blocksize" in args:
+                engine.set_blocksize(int(args["blocksize"]))
+            if engine.running and args.get("restart", True):
+                engine.restart()
         return self.status()
 
     def cmd_start_calibration(self, args: dict) -> dict:
         """音遊式對時校準。播放期間會佔用耳機,所以進度另外用事件回報。"""
-        if self._calibrating:
-            raise RuntimeError("已經在校準中。")
-        info = self.engine.start_calibration()
-        self._calibrating = True
-        threading.Thread(target=self._calibration_worker,
-                         name="ktisv-calibrate", daemon=True).start()
+        with self._control_lock:
+            self._require_idle_audio()
+            if self._calibrating:
+                raise RuntimeError("已經在校準中。")
+            info = self.engine.start_calibration()
+            self._calibrating = True
+            self._calibration_cancelled = False
+            threading.Thread(target=self._calibration_worker,
+                             name="ktisv-calibrate", daemon=True).start()
         return info
 
     def cmd_cancel_calibration(self, args: dict) -> dict:
+        self._calibration_cancelled = True
         self.engine.cancel_calibration()
         return {"cancelled": True}
 
@@ -254,13 +305,24 @@ class Session:
         不必在回呼裡碰任何同步物件。
         """
         try:
+            progress, moved_at = None, time.monotonic()
             while True:
                 state = self.engine.calibration_state()
                 if not state.get("active") and not state.get("finished"):
-                    return                      # 被取消了
+                    if not self._calibration_cancelled:
+                        # 不是使用者取消的(音訊停了):前端還在等,要告訴它
+                        self._emit("calibration_failed", {"error": "音訊已停止,校準中斷。"})
+                    return
                 self._emit("calibration_progress", state)
                 if state.get("finished"):
                     break
+                # 裝置被拔掉時回呼不再進來,進度永遠不動 —— 不能就這樣卡住
+                if state.get("progress") != progress:
+                    progress, moved_at = state.get("progress"), time.monotonic()
+                elif time.monotonic() - moved_at > CALIBRATION_STALL_SECONDS:
+                    self.engine.cancel_calibration()
+                    self._emit("calibration_failed", {"error": "音訊沒有回應,校準中斷。"})
+                    return
                 time.sleep(0.08)
 
             self._emit("calibration_done", self.engine.calibration_result())
@@ -298,16 +360,20 @@ class Session:
 
     def cmd_tune_latency(self, args: dict) -> dict:
         """自動調校延遲。掃描期間會反覆開關串流,所以放到背景執行緒。"""
-        if self._tuning:
-            raise RuntimeError("已經在調校中。")
-
         target = float(args.get("target_ms", 30.0))
         allow_exclusive = bool(args.get("allow_exclusive", True))
 
-        self._tuning = True
-        threading.Thread(
-            target=self._tune_worker, args=(target, allow_exclusive),
-            name="ktisv-tune", daemon=True).start()
+        with self._control_lock:
+            if self._tuning:
+                raise RuntimeError("已經在調校中。")
+            if self._calibrating:
+                raise RuntimeError("正在校準對時,請先完成或取消校準。")
+            self._tuning = True
+            self._tune_cancel = threading.Event()
+            self._tune_thread = threading.Thread(
+                target=self._tune_worker, args=(target, allow_exclusive),
+                name="ktisv-tune", daemon=True)
+            self._tune_thread.start()
         return {"started": True, "target_ms": target}
 
     def _tune_worker(self, target: float, allow_exclusive: bool) -> None:
@@ -315,6 +381,7 @@ class Session:
             result = self.engine.tune_latency(
                 target_ms=target,
                 allow_exclusive=allow_exclusive,
+                cancel=self._tune_cancel,
                 progress=lambda stage, value: self._emit(
                     "tune_progress", {"stage": stage, "value": round(value, 3)}))
             self._emit("tune_done", result)
@@ -325,13 +392,21 @@ class Session:
             self._tuning = False
 
     def cmd_engine_start(self, args: dict) -> dict:
-        return self.engine.start()
+        with self._control_lock:
+            self._require_idle_audio()
+            return self.engine.start()
 
     def cmd_engine_stop(self, args: dict) -> dict:
-        return self.engine.stop()
+        # 「停止」任何時候都要有效:調校中就先中斷調校
+        with self._control_lock:
+            if self._tuning and not self._cancel_tuning():
+                raise RuntimeError("自動調校還沒收尾(音訊裝置沒有回應),請稍後再按一次停止。")
+            return self.engine.stop()
 
     def cmd_engine_restart(self, args: dict) -> dict:
-        return self.engine.restart()
+        with self._control_lock:
+            self._require_idle_audio()
+            return self.engine.restart()
 
     # -- 混音 --
     def cmd_set_gain(self, args: dict) -> dict:
@@ -530,7 +605,8 @@ class Session:
             raise ValueError("請提供 YouTube 網址或本機音訊檔路徑。")
         autoplay = bool(args.get("autoplay", True))
 
-        self._cancel.clear()
+        # 每次載入用新的旗標:被丟下的下載執行緒握著舊的,不會被這次清掉
+        self._cancel = threading.Event()
         self._busy = True
         self._load_thread = threading.Thread(
             target=self._load_worker, args=(source, autoplay),
@@ -572,16 +648,14 @@ class Session:
 
     def _load_worker(self, source: str, autoplay: bool) -> None:
         try:
-            if not ffmpeg_mod.have_ffmpeg():
-                raise RuntimeError(
-                    "找不到 ffmpeg。請在 engine 目錄執行 "
-                    "`pip install imageio-ffmpeg`,或安裝 ffmpeg 並加入 PATH。")
+            ffmpeg_mod.ffmpeg_path()        # 沒有 ffmpeg 就別白下載了(例外帶安裝方式)
 
             if youtube.is_url(source):
                 self._progress("解析網址", 0.02)
                 info = youtube.download_audio(
                     source, self.download_options,
-                    progress=lambda stage, v: self._progress(stage, 0.02 + v * 0.38))
+                    progress=lambda stage, v: self._progress(stage, 0.02 + v * 0.38),
+                    cancel=self._cancel.is_set)
             else:
                 if not os.path.isfile(source):
                     raise FileNotFoundError(f"找不到檔案: {source}")
@@ -590,7 +664,8 @@ class Session:
 
             self._check_cancel()
             self._progress("解碼音訊", 0.45)
-            audio = ffmpeg_mod.decode_to_array(info.path, SAMPLE_RATE, 2)
+            audio = ffmpeg_mod.decode_to_array(info.path, SAMPLE_RATE, 2,
+                                               cancel=self._cancel.is_set)
             if not info.duration:
                 info.duration = len(audio) / SAMPLE_RATE
 
@@ -626,6 +701,8 @@ class Session:
             # 沒有理由讓使用者盯著進度條等。
             if self.lyrics_enabled:
                 self._start_lyrics_job(info)
+            else:
+                self._drop_lyrics()     # 不能讓上一首的歌詞留著
         except Exception as exc:
             # 分離器(Demucs / Mel-Band / ONNX)中途被取消時丟的是它們自己的例外,
             # 不是 _Cancelled —— 看旗標才分得出「使用者取消」和「真的失敗」
@@ -647,19 +724,25 @@ class Session:
 
         會取消前一首還在跑的工作 —— 使用者已經換歌了,舊的結果沒有意義,
         還可能覆蓋掉新歌的歌詞。
-        """
-        self._lyrics_cancel.set()
-        if self._lyrics_thread and self._lyrics_thread.is_alive():
-            self._lyrics_thread.join(timeout=2.0)
 
-        self._lyrics_cancel = threading.Event()
-        self.lyrics = None
+        不等舊執行緒結束(它多半卡在網路上,等了只是把指令通道堵住)——
+        發布結果時會在同一把鎖裡檢查取消旗標,舊結果蓋不進來。
+        """
+        cancel = self._drop_lyrics()
         self._emit("lyrics_status", {"state": "searching", "title": info.title})
 
         self._lyrics_thread = threading.Thread(
-            target=self._lyrics_worker, args=(info, self._lyrics_cancel),
+            target=self._lyrics_worker, args=(info, cancel),
             name="ktisv-lyrics", daemon=True)
         self._lyrics_thread.start()
+
+    def _drop_lyrics(self) -> threading.Event:
+        """作廢目前的歌詞與進行中的工作,回傳下一個工作用的取消旗標。"""
+        with self._lyrics_lock:
+            self._lyrics_cancel.set()
+            self._lyrics_cancel = threading.Event()
+            self.lyrics = None
+            return self._lyrics_cancel
 
     def _lyrics_worker(self, info: youtube.MediaInfo,
                        cancel: threading.Event) -> None:
@@ -670,23 +753,24 @@ class Session:
             found = lyrics_mod.load_for_media(
                 info.path, info.webpage_url, self.download_options,
                 self.lyrics_language)
-            if cancelled():
-                return
+            with self._lyrics_lock:
+                if cancelled():
+                    return
 
-            if not found.is_empty:
-                self.lyrics = found.to_dict()
-                self._emit("lyrics", self.lyrics)
-            else:
-                available = list(found.available)
-                reason = "找不到歌詞。可以把同名的 .lrc / .srt / .ass 檔放在音檔旁邊。"
-                if available:
-                    reason = ("這個語言沒有字幕。可以在上面改選其他語言,"
-                              "或把同名的 .lrc / .srt / .ass 檔放在音檔旁邊。")
-                self._emit("lyrics_status", {
-                    "state": "none",
-                    "reason": reason,
-                    "available": available,
-                })
+                if not found.is_empty:
+                    self.lyrics = found.to_dict()
+                    self._emit("lyrics", self.lyrics)
+                else:
+                    available = list(found.available)
+                    reason = "找不到歌詞。可以把同名的 .lrc / .srt / .ass 檔放在音檔旁邊。"
+                    if available:
+                        reason = ("這個語言沒有字幕。可以在上面改選其他語言,"
+                                  "或把同名的 .lrc / .srt / .ass 檔放在音檔旁邊。")
+                    self._emit("lyrics_status", {
+                        "state": "none",
+                        "reason": reason,
+                        "available": available,
+                    })
         except Exception as exc:
             if not cancelled():
                 self._log(traceback.format_exc())
@@ -742,8 +826,8 @@ class Session:
             found = onnx_mod.list_models()
             if not found:
                 raise RuntimeError(
-                    "沒有可用的自訓模型。把訓練匯出的 .onnx 放進 "
-                    f"{onnx_mod.models_dir()} 就會出現在選單裡。")
+                    "沒有可用的自訓模型。請改選 Demucs 或即時分離;或把 .onnx 模型放進 "
+                    f"{onnx_mod.models_dir()},就會出現在選單裡。")
             model = found[0]["path"]      # list_models 已排好:有 GPU 時 GPU 優先模型在前,其餘最新的在前
             # 預設挑到的是 GPU 優先模型(RoFormer,CPU 上不到即時)時,備一個 CPU 也跑得動的,
             # 萬一 GPU 自檢沒過、掉到 CPU,就改用它,而不是用 CPU 硬跑 GPU 模型
@@ -826,8 +910,15 @@ class Session:
         if data is None:
             data = self._snapshot_settings()
         path = settings_path()
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, ensure_ascii=False, indent=2)
+        # 先寫暫存檔再改名:寫到一半被關掉的話,原本的設定檔還在
+        partial = path + ".part"
+        try:
+            with open(partial, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False, indent=2)
+            os.replace(partial, path)
+        finally:
+            if os.path.exists(partial):
+                os.remove(partial)
         return {"path": path}
 
     def cmd_load_settings(self, args: dict) -> dict:
@@ -855,7 +946,7 @@ class Session:
 
         errors: list[str] = []
         for name, apply in (
-            ("裝置", self._restore_devices),
+            ("裝置", self._restore_devices_idle),
             ("推桿與開關", self._restore_params),
             ("EQ", self._restore_eq),
             ("效果", self._restore_effects),
@@ -867,6 +958,11 @@ class Session:
                 self._log(traceback.format_exc())
                 errors.append(f"{name}: {exc}")
         return {"restored": True, "errors": errors}
+
+    def _restore_devices_idle(self, data: dict) -> None:
+        with self._control_lock:
+            self._require_idle_audio()
+            self._restore_devices(data)
 
     def _restore_devices(self, data: dict) -> None:
         """依**名稱**找回裝置。

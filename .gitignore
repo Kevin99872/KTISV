@@ -5,3 +5,6 @@ KTISV-experiments.zip
 # .NET 建置產物
 bin/
 obj/
+
+# 程式碼簽章憑證(含私鑰)絕不進版本庫
+*.pfx

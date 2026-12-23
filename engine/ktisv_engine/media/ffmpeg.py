@@ -12,14 +12,33 @@ import os
 import shutil
 import subprocess
 import sys
+from typing import Callable
 
 import numpy as np
 
-_CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+from . import procs
 
 
 class FfmpegNotFound(RuntimeError):
     pass
+
+
+class DecodeCancelled(RuntimeError):
+    pass
+
+
+def _missing_message() -> str:
+    """打包版的使用者沒有 pip 可用,給他做得到的步驟。"""
+    system = ("winget install ffmpeg" if sys.platform == "win32"
+              else "brew install ffmpeg" if sys.platform == "darwin"
+              else "sudo apt install ffmpeg(或你的發行版對應指令)")
+    if getattr(sys, "frozen", False):
+        first = ("安裝的檔案可能不完整,或被防毒軟體隔離了:請重新安裝 KTISV。"
+                 f"也可以自行安裝 ffmpeg({system})")
+    else:
+        first = f"請在 engine 目錄執行 `uv sync`,或安裝 ffmpeg({system})"
+    return (f"找不到 ffmpeg,無法解碼任何音訊。{first},裝完重新啟動 KTISV。"
+            "已經裝在別處的話,把環境變數 KTISV_FFMPEG 設成它的完整路徑。")
 
 
 def _bundled_ffmpeg() -> str | None:
@@ -62,10 +81,7 @@ def ffmpeg_path() -> str:
     except Exception:
         pass
 
-    raise FfmpegNotFound(
-        "找不到 ffmpeg。請執行 `pip install imageio-ffmpeg`,"
-        "或安裝 ffmpeg 後加入 PATH,或設定環境變數 KTISV_FFMPEG 指向 ffmpeg.exe。"
-    )
+    raise FfmpegNotFound(_missing_message())
 
 
 def have_ffmpeg() -> bool:
@@ -77,8 +93,12 @@ def have_ffmpeg() -> bool:
 
 
 def decode_to_array(path: str, samplerate: int = 48000,
-                    channels: int = 2) -> np.ndarray:
-    """把任意音訊/影片檔解碼成 (frames, channels) 的 float32 陣列。"""
+                    channels: int = 2,
+                    cancel: Callable[[], bool] | None = None) -> np.ndarray:
+    """把任意音訊/影片檔解碼成 (frames, channels) 的 float32 陣列。
+
+    ``cancel`` 回傳 True 時立刻結束 ffmpeg 並丟 ``DecodeCancelled``。
+    """
     cmd = [
         ffmpeg_path(),
         "-hide_banner", "-loglevel", "error",
@@ -90,15 +110,21 @@ def decode_to_array(path: str, samplerate: int = 48000,
         "-ar", str(samplerate),
         "-",
     ]
-    proc = subprocess.run(
-        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        creationflags=_CREATE_NO_WINDOW, check=False,
-    )
-    if proc.returncode != 0:
-        err = proc.stderr.decode("utf-8", "replace").strip()
-        raise RuntimeError(f"ffmpeg 解碼失敗: {err or proc.returncode}")
+    with procs.child(cmd, cancel, stdout=subprocess.PIPE,
+                     stderr=subprocess.PIPE) as proc:
+        # communicate 要在同一條呼叫裡把兩個管線讀完;取消由 child() 的
+        # 看守執行緒直接結束 ffmpeg,這裡就會返回
+        out, errors = proc.communicate()
+        code = proc.returncode
+    if cancel and cancel():
+        raise DecodeCancelled("已取消解碼。")
+    if code != 0:
+        err = errors.decode("utf-8", "replace").strip()
+        raise RuntimeError(
+            "ffmpeg 解碼失敗,檔案可能損毀、不完整或不是音訊/影片檔。"
+            f"詳細訊息: {err or code}")
 
-    audio = np.frombuffer(proc.stdout, dtype="<f4")
+    audio = np.frombuffer(out, dtype="<f4")
     if audio.size == 0:
         raise RuntimeError("解碼結果是空的音訊。")
     usable = (audio.size // channels) * channels

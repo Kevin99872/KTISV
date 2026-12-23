@@ -6,16 +6,24 @@
 這個資料夾放**選用的**虛擬音訊驅動。KTISV 沒有它也能跑(耳機那一路完全正常),
 只是無法把混音送進 Discord —— 那需要一個虛擬麥克風。
 
-**版本庫裡這個資料夾只有腳本與這份說明。** 驅動是二進位檔,不屬於原始碼,
-用 `fetch-driver.ps1` 抓下來:
+**版本庫裡已含上游 Virtual Audio Driver 的 `.inf` / `.sys` / `.cat`**,但不含建立裝置節點用的
+`nefconw.exe` —— 少了它安裝按鈕不會出現。用 `fetch-driver.ps1` 補齊(缺什麼抓什麼):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File driver\fetch-driver.ps1
 ```
 
-抓完之後 `installer\build-installer.ps1` 就會把驅動一起打包進安裝檔,
-App 的設定精靈也會出現「安裝內建驅動」按鈕(靠 `.inf` 是否存在判斷)。
+抓完之後 `installer\build-installer.ps1` 會把整個資料夾打包進安裝檔,
+App 的設定精靈也會出現「安裝內建驅動」按鈕(`.inf` 與 `nefconw.exe` 都在才出現)。
 沒抓的話安裝檔照樣編得出來,只是精靈退回引導使用者自己裝 VB-CABLE。
+
+## 授權
+
+| 檔案 | 內容 |
+|---|---|
+| [LICENSE-Virtual-Audio-Driver.txt](LICENSE-Virtual-Audio-Driver.txt) | 驅動原創程式碼:MIT,Copyright (c) 2025 MikeTheTech |
+| [LICENSE-MS-PL.txt](LICENSE-MS-PL.txt) | 驅動中衍生自 Microsoft 範例的部分:MS-PL |
+| [LICENSE-nefcon.txt](LICENSE-nefcon.txt) | `nefconw.exe`:MIT,Nefarius Software Solutions e.U. |
 
 ---
 
@@ -36,7 +44,7 @@ Windows 上「其他程式能選的麥克風」是在**驅動層**列舉出來�
 | **VB-CABLE** | 個人免費 | ✗ 商業散布需授權 | ✅ 正式簽章 | 最省事,推薦一般使用者 |
 | **VoiceMeeter** | 捐贈制 | ✗ 同上 | ✅ | 功能多但較重 |
 | **VAC** | ✗ 付費 | ✗ 需 OEM 授權 | ✅ 最穩 | 未授權版滿 30 分鐘會插入語音提醒 |
-| **Virtual Audio Driver** | ✅ | ✅ MIT | ⚠️ 見下方 | 本資料夾的腳本針對它設計 |
+| **Virtual Audio Driver** | ✅ | ✅ MIT + MS-PL | ⚠️ 見下方 | 本資料夾的腳本針對它設計 |
 
 ### Virtual Audio Driver 的簽章限制(重要)
 
@@ -146,6 +154,8 @@ powershell -ExecutionPolicy Bypass -File install-driver.ps1 -TestSigning
 | 7 | `pnputil` 失敗(常見原因是簽章被拒) |
 | 8 | 建立裝置節點失敗 |
 | 9 | 裝置已建立但狀態異常(通常是簽章未被接受) |
+| 10 | 已啟用測試簽章模式,需重新開機後再安裝一次(僅 `-TestSigning`) |
+| 11 | 無法啟用測試簽章模式(常見原因是 Secure Boot 開啟;僅 `-TestSigning`) |
 
 KTISV 的安裝精靈會依這些碼給出對應的說明。
 

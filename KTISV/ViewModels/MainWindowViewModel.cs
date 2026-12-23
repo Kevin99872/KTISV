@@ -91,6 +91,7 @@ namespace KTISV.ViewModels
                 TuneStatus = L.Retranslate(TuneStatus);
                 CalibrationStatus = L.Retranslate(CalibrationStatus);
                 SetupMessage = L.Retranslate(SetupMessage);
+                EngineProblem = L.Retranslate(EngineProblem);
 
                 MusicEq.RefreshLanguage();
                 MicEq.RefreshLanguage();
@@ -179,6 +180,19 @@ namespace KTISV.ViewModels
 
         public ObservableCollection<string> LogLines { get; } = [];
 
+        /// <summary>引擎起不來或中途斷線時,畫面上方那條「下一步怎麼做」。空字串 = 不顯示。</summary>
+        [ObservableProperty] private string _engineProblem = "";
+        [ObservableProperty] private string _engineProblemDetail = "";
+        [ObservableProperty] private bool _canRetryEngine;
+
+        [RelayCommand]
+        private Task RetryEngineAsync()
+        {
+            CanRetryEngine = false;
+            EngineProblem = "";
+            return InitializeAsync();
+        }
+
         public string AudioButtonText => IsAudioRunning ? L.T("■  停止音訊") : L.T("▶  啟動音訊");
 
         partial void OnIsAudioRunningChanged(bool value) => OnPropertyChanged(nameof(AudioButtonText));
@@ -251,7 +265,9 @@ namespace KTISV.ViewModels
         // 直接點搜尋結果播放時 CurrentTrack 不在歌單裡,IndexOf 是 -1 ——
         // 以前照樣 +1 印出來,就變成「正在播放第 0 首」。
         public string PlaylistSummary => Playlist.Count == 0
-            ? L.T("歌單是空的 —— 從搜尋結果按「加入」")
+            ? Platform.Capabilities.IsMobile
+                ? L.T("歌單是空的 —— 按「加入歌單…」選本機音訊檔")
+                : L.T("歌單是空的 —— 從搜尋結果按「加入」")
             : L.F("{0} 首", Playlist.Count)
               + (CurrentPlaylistIndex < 0 ? "" : L.F("  ·  正在播放第 {0} 首", CurrentPlaylistIndex + 1));
 
@@ -327,6 +343,45 @@ namespace KTISV.ViewModels
             if (index >= 0 && index < Playlist.Count - 1) Playlist.Move(index, index + 1);
             RaisePlaylistChanged();
         }
+
+        // ── 手機版:本機檔案進歌單 ──────────────────────────────────────
+        // 手機沒有搜尋,歌單只能從本機檔案來。挑檔與複製進暫存區是 View 的事
+        // (需要系統的檔案選擇器),這裡只收結果:Url 是暫存區的路徑,
+        // VideoId 是原始來源(用來認出同一首),已在歌單裡的會原封不動傳回來。
+
+        public Func<Task<(IReadOnlyList<SearchResult> Items, int Failed)>>? PickPlaylistFilesAsync { get; set; }
+
+        [RelayCommand]
+        private async Task AddFilesToPlaylistAsync()
+        {
+            if (PickPlaylistFilesAsync is null) return;
+            IReadOnlyList<SearchResult> items;
+            int failed;
+            try
+            {
+                (items, failed) = await PickPlaylistFilesAsync();
+            }
+            catch (Exception ex)
+            {
+                AppendLog(ex.Message);
+                StatusText = ex.Message;
+                return;
+            }
+            if (items.Count == 0 && failed == 0) return;
+
+            var added = items.Where(item => !Playlist.Contains(item)).ToList();
+            foreach (var item in added) Playlist.Add(item);
+            RaisePlaylistChanged();
+            StatusText = failed > 0 ? L.F("已加入 {0} 首,{1} 個檔案讀不到", added.Count, failed)
+                : added.Count > 0 ? L.F("已加入 {0} 首", added.Count) : L.T("這些歌都已在歌單中");
+
+            // 還沒載入任何歌時直接開始播,不必再點一次
+            if (added.Count > 0 && CurrentTrack is null && DurationSeconds <= 0 && !IsBusy)
+                PlayItem(added[0]);
+        }
+
+        /// <summary>直接播放歌單以外的檔案:播完不該接著跳歌單。</summary>
+        public void LeavePlaylist() => CurrentTrack = null;
 
         /// <summary>播放歌單裡的指定曲目。</summary>
         [RelayCommand]
@@ -573,7 +628,7 @@ namespace KTISV.ViewModels
                 var dir = result.TryGetProperty("dir", out var d) ? d.GetString() : "";
                 CustomModelStatus = available
                     ? L.F("可用 · 共 {0} 個模型", CustomModels.Count)
-                    : L.F("不可用 —— {0}(模型資料夾:{1})", (result.TryGetProperty("reason", out var r) ? r.GetString() : ""), dir);
+                    : L.F("不可用 —— {0}(模型資料夾:{1})", L.FromEngine(result.TryGetProperty("reason", out var r) ? r.GetString() : ""), dir);
             }
             catch (Exception ex)
             {
@@ -1225,6 +1280,7 @@ namespace KTISV.ViewModels
 
                 IsConnected = true;
                 EngineVersion = _host.EngineVersion;
+                EngineProblem = "";
 
                 await RefreshDevicesAsync();
                 // 排在裝置清單之後:存檔裡的裝置要能覆蓋掉清單挑出的預設值
@@ -1248,6 +1304,15 @@ namespace KTISV.ViewModels
                 IsConnected = false;
                 StatusText = L.T("引擎啟動失敗");
                 AppendLog(ex.Message);
+                // _sender 還沒建立 = 根本沒連上,同一個行程內可以直接重試;
+                // 連上之後才失敗的話,重試會多開一個引擎,請使用者重開程式。
+                CanRetryEngine = _sender is null;
+                EngineProblemDetail = ex.Message;
+                EngineProblem = CanRetryEngine
+                    ? Platform.Capabilities.IsMobile
+                        ? L.T("音訊引擎沒有啟動,所以現在還不能播放。請按「重試」;仍然不行就把 KTISV 完全關閉再開啟,或重新安裝。")
+                        : L.T("音訊引擎沒有啟動,所以現在還不能播放。請依序試:按「重試」;確認防毒軟體沒有隔離 engine-bin\\ktisv-engine;仍然不行就重新安裝 KTISV。")
+                    : L.T("音訊引擎啟動時發生錯誤。請關閉 KTISV 再重新開啟;仍然不行就重新安裝。");
             }
         }
 
@@ -1614,13 +1679,13 @@ namespace KTISV.ViewModels
             if (ExclusiveMode)
             {
                 if (notes.Length > 0)
-                    lines.AddRange(notes);
+                    lines.AddRange(notes.Select(L.FromEngine));
                 else if (active.Length > 0)
                     lines.Add(L.F("獨佔生效:{0}", string.Join("、", active)));
             }
             // 取樣率轉換跟獨佔模式無關,開不開都要講 —— 這是「聽起來怪」
             // 的時候第一個要看的線索。
-            lines.AddRange(formatNotes);
+            lines.AddRange(formatNotes.Select(L.FromEngine));
             ExclusiveNote = string.Join("\n", lines);
 
             ApplyHostApiWarning(status);
@@ -1711,129 +1776,146 @@ namespace KTISV.ViewModels
         {
             Dispatcher.UIThread.Post(() =>
             {
-                switch (name)
+                // 這裡已經離開通道的 try/catch(DispatchError):一筆格式不對的事件
+                // 若直接拋在 UI 執行緒上,整個程式就結束了。
+                try
                 {
-                    case "meters":
-                        UpdateMeters(data);
-                        break;
-
-                    case "player":
-                        ApplyPlayerState(data);
-                        break;
-
-                    case "status":
-                        ApplyStatus(data);
-                        break;
-
-                    case "progress":
-                        if (data.TryGetProperty("stage", out var stage))
-                            ProgressStage = L.FromEngine(stage.GetString());
-                        if (data.TryGetProperty("value", out var value))
-                            Progress = value.GetDouble() * 100;
-                        if (data.TryGetProperty("busy", out var busy))
-                            IsBusy = busy.GetBoolean();
-                        break;
-
-                    case "loaded":
-                        OnMediaLoaded(data);
-                        break;
-
-                    case "load_failed":
-                        IsBusy = false;
-                        var error = data.TryGetProperty("error", out var e) ? e.GetString() : L.T("未知的錯誤");
-                        StatusText = L.T("載入失敗");
-                        AppendLog(L.F("載入失敗: {0}", error));
-                        break;
-
-                    case "load_cancelled":
-                        IsBusy = false;
-                        StatusText = L.T("已取消載入");
-                        break;
-
-                    case "search_results":
-                        OnSearchResults(data);
-                        break;
-
-                    case "lyrics":
-                        Lyrics.Load(data);
-                        Lyrics.UpdatePosition(PositionSeconds);
-                        break;
-
-                    case "lyrics_status":
-                        OnLyricsStatus(data);
-                        break;
-
-                    case "calibration_progress":
-                        IsCalibrating = true;
-                        if (data.TryGetProperty("progress", out var cp))
-                            CalibrationProgress = cp.GetDouble() * 100;
-                        if (data.TryGetProperty("beat", out var cb))
-                        {
-                            var beat = cb.GetInt32();
-                            CalibrationStatus = beat == 0
-                                ? L.T("準備…跟著念出來")
-                                : L.F("跟著念:{0}", ((beat - 1) % 4) + 1);
-                        }
-                        break;
-
-                    case "calibration_done":
-                        OnCalibrationDone(data);
-                        break;
-
-                    case "calibration_failed":
-                        IsCalibrating = false;
-                        CalibrationStatus = L.T("校準失敗:")
-                            + (data.TryGetProperty("error", out var ce) ? ce.GetString() : "");
-                        break;
-
-                    case "tune_progress":
-                        IsTuning = true;
-                        if (data.TryGetProperty("value", out var tp))
-                            TuneProgress = tp.GetDouble() * 100;
-                        if (data.TryGetProperty("stage", out var ts))
-                            TuneStatus = L.FromEngine(ts.GetString());
-                        break;
-
-                    case "tune_done":
-                        OnTuneDone(data);
-                        break;
-
-                    case "tune_failed":
-                        IsTuning = false;
-                        TuneStatus = L.T("調校失敗:")
-                            + (data.TryGetProperty("error", out var te) ? te.GetString() : "");
-                        break;
-
-                    case "search_failed":
-                        IsSearching = false;
-                        var reason = data.TryGetProperty("error", out var se) ? se.GetString() : "";
-                        SearchHint = L.F("搜尋失敗:{0}", reason);
-                        StatusText = L.T("搜尋失敗");
-                        break;
-
-                    case "track_finished":
-                        // 單曲循環由引擎自己處理(Loop 旗標),這裡只管歌單推進。
-                        // 兩者都開時以引擎的單曲循環優先,不會跳走。
-                        // 只有正在播的是歌單裡的歌才往下推。直接點搜尋結果聽的那首播完,
-                        // 不該突然跳去播歌單的第一首。
-                        if (AutoAdvance && !Loop && Playlist.Count > 1
-                            && CurrentPlaylistIndex >= 0)
-                        {
-                            StatusText = L.T("播放結束 —— 換下一首");
-                            Advance(1);
-                        }
-                        else
-                        {
-                            StatusText = L.T("播放結束");
-                        }
-                        break;
-
-                    case "log":
-                        if (data.TryGetProperty("message", out var message))
-                            AppendLog(message.GetString() ?? "");
-                        break;
+                    HandleEngineEvent(name, data);
+                }
+                catch (Exception ex)
+                {
+                    AppendLog(L.F("訊息處理錯誤(連線仍正常):{0}", ex.Message));
                 }
             });
+        }
+
+        private void HandleEngineEvent(string name, JsonElement data)
+        {
+            switch (name)
+            {
+                case "meters":
+                    UpdateMeters(data);
+                    break;
+
+                case "player":
+                    ApplyPlayerState(data);
+                    break;
+
+                case "status":
+                    ApplyStatus(data);
+                    break;
+
+                case "progress":
+                    if (data.TryGetProperty("stage", out var stage))
+                        ProgressStage = L.FromEngine(stage.GetString());
+                    if (data.TryGetProperty("value", out var value))
+                        Progress = value.GetDouble() * 100;
+                    if (data.TryGetProperty("busy", out var busy))
+                        IsBusy = busy.GetBoolean();
+                    break;
+
+                case "loaded":
+                    OnMediaLoaded(data);
+                    break;
+
+                case "load_failed":
+                    IsBusy = false;
+                    var error = data.TryGetProperty("error", out var e) ? e.GetString() : L.T("未知的錯誤");
+                    StatusText = L.T("載入失敗");
+                    AppendLog(L.F("載入失敗: {0}", L.FromEngine(error)));
+                    break;
+
+                case "load_cancelled":
+                    IsBusy = false;
+                    StatusText = L.T("已取消載入");
+                    break;
+
+                case "search_results":
+                    OnSearchResults(data);
+                    break;
+
+                case "lyrics":
+                    Lyrics.Load(data);
+                    Lyrics.UpdatePosition(PositionSeconds);
+                    break;
+
+                case "lyrics_status":
+                    OnLyricsStatus(data);
+                    break;
+
+                case "calibration_progress":
+                    IsCalibrating = true;
+                    if (data.TryGetProperty("progress", out var cp))
+                        CalibrationProgress = cp.GetDouble() * 100;
+                    if (data.TryGetProperty("beat", out var cb))
+                    {
+                        var beat = cb.GetInt32();
+                        CalibrationStatus = beat == 0
+                            ? L.T("準備…跟著念出來")
+                            : L.F("跟著念:{0}", ((beat - 1) % 4) + 1);
+                    }
+                    break;
+
+                case "calibration_done":
+                    OnCalibrationDone(data);
+                    break;
+
+                case "calibration_failed":
+                    IsCalibrating = false;
+                    CalibrationStatus = L.T("校準失敗:")
+                        + L.FromEngine(data.TryGetProperty("error", out var ce) ? ce.GetString() : "");
+                    break;
+
+                case "tune_progress":
+                    IsTuning = true;
+                    if (data.TryGetProperty("value", out var tp))
+                        TuneProgress = tp.GetDouble() * 100;
+                    if (data.TryGetProperty("stage", out var ts))
+                        TuneStatus = L.FromEngine(ts.GetString());
+                    break;
+
+                case "tune_done":
+                    OnTuneDone(data);
+                    break;
+
+                case "tune_failed":
+                    IsTuning = false;
+                    TuneStatus = L.T("調校失敗:")
+                        + L.FromEngine(data.TryGetProperty("error", out var te) ? te.GetString() : "");
+                    break;
+
+                case "search_failed":
+                    IsSearching = false;
+                    var reason = data.TryGetProperty("error", out var se) ? se.GetString() : "";
+                    SearchHint = L.F("搜尋失敗:{0}", L.FromEngine(reason));
+                    StatusText = L.T("搜尋失敗");
+                    break;
+
+                case "track_finished":
+                    // 單曲循環由引擎自己處理(Loop 旗標),這裡只管歌單推進。
+                    // 兩者都開時以引擎的單曲循環優先,不會跳走。
+                    // 只有正在播的是歌單裡的歌才往下推。直接點搜尋結果聽的那首播完,
+                    // 不該突然跳去播歌單的第一首。
+                    // 手機:下一首還在解碼時,舊的那首剛好播完,不能再往下跳一首
+                    // (引擎忙碌中會拒絕載入,歌單位置卻已經移走了)
+                    if (AutoAdvance && !Loop && Playlist.Count > 1
+                        && CurrentPlaylistIndex >= 0
+                        && !(IsBusy && Platform.Capabilities.IsMobile))
+                    {
+                        StatusText = L.T("播放結束 —— 換下一首");
+                        Advance(1);
+                    }
+                    else
+                    {
+                        StatusText = L.T("播放結束");
+                    }
+                    break;
+
+                case "log":
+                    if (data.TryGetProperty("message", out var message))
+                        AppendLog(message.GetString() ?? "");
+                    break;
+            }
         }
 
         private void UpdateMeters(JsonElement data)
@@ -1870,7 +1952,7 @@ namespace KTISV.ViewModels
 
                 case "failed":
                     Lyrics.IsWorking = false;
-                    Lyrics.Status = L.F("歌詞取得失敗:{0}", reason);
+                    Lyrics.Status = L.F("歌詞取得失敗:{0}", L.FromEngine(reason));
                     break;
             }
         }
@@ -1993,8 +2075,17 @@ namespace KTISV.ViewModels
             {
                 IsConnected = false;
                 IsAudioRunning = false;
+                // 引擎不會再送完成事件,進行中的指示要自己收掉,否則永遠轉下去
+                IsBusy = false;
+                IsSearching = false;
+                IsTuning = false;
+                IsCalibrating = false;
+                Lyrics.IsWorking = false;
                 StatusText = L.T("與引擎的連線中斷");
                 AppendLog(error?.Message ?? L.T("引擎已關閉。"));
+                CanRetryEngine = false;
+                EngineProblemDetail = error?.Message ?? "";
+                EngineProblem = L.T("與音訊引擎的連線中斷了。請關閉 KTISV 再重新開啟。");
             });
         }
 
@@ -2020,9 +2111,14 @@ namespace KTISV.ViewModels
             _suppressPush = true;
             try
             {
-                var previousHeadphone = HeadphoneDevice?.Index ?? -1;
-                var previousVirtual = VirtualDevice?.Index ?? -1;
-                var previousMic = MicDevice?.Index ?? -1;
+                var previousHeadphone = HeadphoneDevice;
+                var previousVirtual = VirtualDevice;
+                var previousMic = MicDevice;
+                // 上次清單裡有裝置可選、使用者卻停在「(不使用)」= 刻意的,重掃不能改掉。
+                var keepNoHeadphone = previousHeadphone?.Index < 0 && OutputDevices.Count > 1;
+                var keepNoVirtual = previousVirtual?.Index < 0 && HasVirtualOutput
+                    && OutputDevices.Count > 1;
+                var keepNoMic = previousMic?.Index < 0 && InputDevices.Count > 1;
 
                 OutputDevices.Clear();
                 OutputDevices.Add(AudioDevice.None);
@@ -2038,18 +2134,21 @@ namespace KTISV.ViewModels
                     ? string.Join("、", f) : "";
                 OnPropertyChanged(nameof(VirtualStatusText));
 
-                HeadphoneDevice = Pick(OutputDevices, previousHeadphone)
+                HeadphoneDevice = (keepNoHeadphone ? AudioDevice.None : null)
+                    ?? PickSame(OutputDevices, previousHeadphone)
                     ?? devices.Outputs.FirstOrDefault(d => d.IsDefault && !d.IsVirtual)
                     ?? devices.Outputs.FirstOrDefault(d => !d.IsVirtual)
                     ?? AudioDevice.None;
 
-                VirtualDevice = Pick(OutputDevices, previousVirtual)
+                VirtualDevice = (keepNoVirtual ? AudioDevice.None : null)
+                    ?? PickSame(OutputDevices, previousVirtual)
                     ?? (devices.SuggestedVirtual is { } suggested
                         ? OutputDevices.FirstOrDefault(d => d.Index == suggested)
                         : null)
                     ?? AudioDevice.None;
 
-                MicDevice = Pick(InputDevices, previousMic)
+                MicDevice = (keepNoMic ? AudioDevice.None : null)
+                    ?? PickSame(InputDevices, previousMic)
                     ?? devices.Inputs.FirstOrDefault(d => d.IsDefault)
                     ?? devices.Inputs.FirstOrDefault()
                     ?? AudioDevice.None;
@@ -2063,6 +2162,18 @@ namespace KTISV.ViewModels
 
         private static AudioDevice? Pick(IEnumerable<AudioDevice> devices, int index) =>
             index < 0 ? null : devices.FirstOrDefault(d => d.Index == index);
+
+        /// <summary>
+        /// 重掃後找回同一個裝置。編號是當下列舉的順序,插拔就會整排位移,
+        /// 所以認名稱(與 host API);同名的有好幾個時才用原編號分辨。
+        /// </summary>
+        private static AudioDevice? PickSame(IEnumerable<AudioDevice> devices, AudioDevice? previous)
+        {
+            if (previous is null || previous.Index < 0) return null;
+            var same = devices.Where(d => d.Index >= 0 && d.Name == previous.Name
+                                          && d.HostApi == previous.HostApi).ToList();
+            return same.FirstOrDefault(d => d.Index == previous.Index) ?? same.FirstOrDefault();
+        }
 
         // ── 首次啟動精靈 ────────────────────────────────────────────────
 
@@ -2198,7 +2309,9 @@ namespace KTISV.ViewModels
                         AppendLog($"[driver] {line.TrimEnd()}");
 
                 SetupMessage = result.Message;
-                SetupFailed = !result.Success;
+                // 「要重開機」不是失敗,只是還沒做完
+                SetupFailed = !result.Success
+                    && result.ExitCode != DriverInstaller.ExitRebootRequired;
                 OfferTestSigning = result.SignatureRejected && !testSigning;
 
                 if (result.Success)
@@ -2216,10 +2329,6 @@ namespace KTISV.ViewModels
                     {
                         SetupMessage = L.T("驅動已安裝,但裝置還沒出現 —— 通常重新開機後就會好。");
                     }
-                }
-                else if (testSigning && result.Success == false && result.ExitCode == 0)
-                {
-                    SetupMessage = L.T("測試簽章已啟用,請重新開機後再安裝一次驅動。");
                 }
             }
             catch (Exception ex)
@@ -2334,7 +2443,18 @@ namespace KTISV.ViewModels
         private async Task BrowseAsync()
         {
             if (PickAudioFileAsync is null) return;
-            var path = await PickAudioFileAsync();
+            string? path;
+            try
+            {
+                path = await PickAudioFileAsync();
+            }
+            catch (Exception ex)
+            {
+                // 檔案對話框是系統元件,失敗不該讓整個程式結束
+                AppendLog(ex.Message);
+                StatusText = ex.Message;
+                return;
+            }
             if (!string.IsNullOrEmpty(path))
             {
                 SourceInput = path;
@@ -2367,7 +2487,7 @@ namespace KTISV.ViewModels
                 else
                 {
                     var reason = result.TryGetProperty("reason", out var r) ? r.GetString() : "";
-                    DemucsStatus = L.F("未安裝 —— {0}", reason);
+                    DemucsStatus = L.F("未安裝 —— {0}", L.FromEngine(reason));
                 }
             }
             catch (Exception ex)
@@ -2432,17 +2552,32 @@ namespace KTISV.ViewModels
 
         public async ValueTask DisposeAsync()
         {
-            _sender?.Dispose();
+            Localization.LanguageChanged -= RefreshLanguage;
+            _client.Disconnected -= OnDisconnected;
             try
             {
-                if (IsConnected) await _client.CallAsync("shutdown");
+                _sender?.Dispose();
+                // 引擎卡住時不能無限等下去,否則視窗關了行程還留著
+                if (IsConnected)
+                    await _client.CallAsync("shutdown").WaitAsync(TimeSpan.FromSeconds(5));
             }
             catch (Exception)
             {
                 // 引擎可能已經先走了
             }
-            await _client.DisposeAsync();
-            _host.Dispose();
+
+            try
+            {
+                await _client.DisposeAsync();
+            }
+            catch (Exception)
+            {
+                // 連線收尾失敗不能擋住下面的行程回收
+            }
+            finally
+            {
+                _host.Dispose();
+            }
         }
     }
 }

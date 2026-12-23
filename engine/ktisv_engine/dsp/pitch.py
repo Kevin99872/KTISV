@@ -36,6 +36,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
 MAX_SEMITONES = 12.0
@@ -65,6 +67,8 @@ class PitchShifter:
         # 完整的重疊相加」決定,跳距變小,湊齊得更快。代價只有 CPU:
         # 每 block 0.120 ms → 0.213 ms(128 取樣的預算是 2.67 ms)。
         self.hop_s = self.n_fft // 8
+        # 改 key 會 reset() 整組緩衝;回呼讀到一半被換掉會索引越界、中止串流
+        self._lock = threading.RLock()
 
         self._semitones = 0.0
         self._ha = self.hop_s          # 分析跳距(整數)
@@ -99,6 +103,10 @@ class PitchShifter:
     @semitones.setter
     def semitones(self, value: float) -> None:
         value = max(-MAX_SEMITONES, min(MAX_SEMITONES, float(value)))
+        with self._lock:
+            self._apply_semitones(value)
+
+    def _apply_semitones(self, value: float) -> None:
         if abs(value - self._semitones) < 1e-9:
             return
 
@@ -147,6 +155,10 @@ class PitchShifter:
         }
 
     def reset(self) -> None:
+        with self._lock:
+            self._clear()
+
+    def _clear(self) -> None:
         self._in = np.zeros((0, self.channels))
         self._last_phase[:] = 0.0
         self._sum_phase[:] = 0.0
@@ -166,13 +178,16 @@ class PitchShifter:
             raise ValueError(
                 f"變調器是 {self.channels} 聲道,收到 {block.shape[1]} 聲道")
 
-        self._in = np.concatenate(
-            [self._in, block.astype(np.float64, copy=False)], axis=0)
-        while len(self._in) >= self.n_fft:
-            self._analyse_frame()
-            self._in = self._in[self._ha:]
+        with self._lock:
+            if not self.active:             # 等鎖的期間可能剛好切回原調
+                return block
+            self._in = np.concatenate(
+                [self._in, block.astype(np.float64, copy=False)], axis=0)
+            while len(self._in) >= self.n_fft:
+                self._analyse_frame()
+                self._in = self._in[self._ha:]
 
-        return self._resample(frames)
+            return self._resample(frames)
 
     def _analyse_frame(self) -> None:
         spectrum = np.fft.rfft(self._in[:self.n_fft] * self._window[:, np.newaxis],

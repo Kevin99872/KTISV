@@ -47,9 +47,17 @@ echo "執行 PyInstaller…"
 
 # 內建的自訓模型(engine/models/*.onnx)跟著引擎一起發佈
 if ls models/*.onnx >/dev/null 2>&1; then
+    if [ -f models/melband_core.onnx ] && [ ! -f models/melband_core.npz ]; then
+        echo "有 melband_core.onnx 但缺 melband_core.npz,打包出來的模型不能用。" >&2
+        exit 1
+    fi
     mkdir -p dist/ktisv-engine/models
-    rm -f dist/ktisv-engine/models/*.onnx
-    cp models/*.onnx dist/ktisv-engine/models/
+    rm -f dist/ktisv-engine/models/*.onnx dist/ktisv-engine/models/*.npz \
+          dist/ktisv-engine/models/*.onnx.data
+    # .npz(melband_core 的常數)與 .onnx.data(外部權重)是模型的一部分
+    for file in models/*.onnx models/*.npz models/*.onnx.data; do
+        if [ -f "$file" ]; then cp "$file" dist/ktisv-engine/models/; fi
+    done
     echo "已複製內建模型。"
 fi
 

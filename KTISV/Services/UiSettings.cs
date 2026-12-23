@@ -84,7 +84,11 @@ namespace KTISV.Services
             {
                 var json = JsonSerializer.Serialize(this,
                     new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(FilePath, json);
+                // 先寫暫存檔再換名:寫到一半被關掉時不會留下半截的設定檔
+                var path = FilePath;
+                var temp = path + ".tmp";
+                File.WriteAllText(temp, json);
+                File.Move(temp, path, overwrite: true);
             }
             catch (Exception)
             {

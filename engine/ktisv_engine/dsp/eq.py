@@ -171,7 +171,11 @@ class GraphicEQ:
             [], np.zeros((0, 2, channels), dtype=np.float64))
         self._sos = np.zeros((0, 6), dtype=np.float64)
         self._target_sos = np.zeros((0, 6), dtype=np.float64)
-        self._settled = False
+        # 目標每改一次版本就 +1;音訊執行緒只能宣告「我收斂到第幾版」。
+        # 用單一布林值的話,它寫回 True 會蓋掉控制執行緒剛設的 False,
+        # 那次調整就永遠不會套用。
+        self._version = 0
+        self._settled_version = -1
         self._flat = True           # 目前值是否完全平坦(可以旁通)
         self._was_bypassed = True
         self._makeup = 1.0          # 目前套用的整體增益(線性)
@@ -182,6 +186,11 @@ class GraphicEQ:
         self.snap()
 
     # ── 查詢 ────────────────────────────────────────────────────────────
+    @property
+    def _settled(self) -> bool:
+        """目前值是否已經追上最新的目標。"""
+        return self._settled_version == self._version
+
     @property
     def bands(self) -> tuple[float, ...]:
         """各段的中心頻率。"""
@@ -362,7 +371,7 @@ class GraphicEQ:
         self._makeup = self._makeup_target
         self._sos = self._current_sos(self._bands)
         self._flat = self._is_flat(self._bands)
-        self._settled = True
+        self._settled_version = self._version
 
     # ── 係數 ────────────────────────────────────────────────────────────
     def _effective_gain(self, band: EqBand) -> float:
@@ -384,8 +393,8 @@ class GraphicEQ:
             band.shelf = "low" if i == 0 and last > 0 else \
                          "high" if i == last and last > 0 else ""
 
-        # 先放倒 _settled 再換 layout,音訊執行緒才不會拿舊係數配新狀態
-        self._settled = False
+        # 先讓版本前進(= 未收斂)再換 layout,音訊執行緒才不會拿舊係數配新狀態
+        self._version += 1
         self._bands = bands
         self._layout = (bands, zi)
         self._retarget()
@@ -405,7 +414,7 @@ class GraphicEQ:
             headroom = max(0.0, peak)
         self._headroom_db = headroom
         self._makeup_target = 10.0 ** (-headroom / 20.0)
-        self._settled = False
+        self._version += 1                  # 放在最後:目標全部寫好了才算新版本
 
     def _current_sos(self, bands: list[EqBand]) -> np.ndarray:
         sr = self.samplerate
@@ -489,6 +498,7 @@ class GraphicEQ:
                     break
                 stop = min(n, start + SMOOTH_CHUNK)
                 before = self._makeup
+                version = self._version         # 要在讀目標值之前取
                 done = self._advance(bands, stop - start)
                 self._sos = self._current_sos(bands)
                 y[start:stop], zi = sosfilt(self._sos, data[start:stop],
@@ -500,7 +510,7 @@ class GraphicEQ:
                         endpoint=False)[:, None]
                 if done:
                     self._flat = self._is_flat(bands)
-                    self._settled = True
+                    self._settled_version = version
                 start = stop
 
         # 控制執行緒在這段期間改了結構的話,它已經換上一份新的 layout,

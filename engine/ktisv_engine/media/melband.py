@@ -23,7 +23,7 @@ import numpy as np
 
 from ..paths import cache_dir
 from . import ffmpeg
-from .onnx_separator import models_dir
+from .onnx_separator import bundled_models_dir, models_dir
 from .separator import Stems, _file_key
 
 MODEL_NAME = "melband_roformer"
@@ -51,7 +51,8 @@ STFT = dict(n_fft=2048, hop_length=441, win_length=2048, normalized=False, cente
 def core_path() -> str | None:
     """ONNX 主體(與同名 .npz 常數)。有的話推論走 ONNX Runtime(可用 GPU),沒有就用 torch。"""
     explicit = os.environ.get("KTISV_MELBAND_CORE")
-    for path in ([explicit] if explicit else []) + [os.path.join(models_dir(), CORE_NAME)]:
+    for path in [explicit, os.path.join(models_dir(), CORE_NAME),
+                 os.path.join(bundled_models_dir(), CORE_NAME)]:
         if path and os.path.isfile(path) and os.path.isfile(os.path.splitext(path)[0] + ".npz"):
             return path
     return None
@@ -138,8 +139,11 @@ def checkpoint_path() -> str | None:
     explicit = os.environ.get("KTISV_MELBAND_CKPT")
     if explicit and os.path.isfile(explicit):
         return explicit
-    candidate = os.path.join(models_dir(), CHECKPOINT_NAME)
-    return candidate if os.path.isfile(candidate) else None
+    for folder in (models_dir(), bundled_models_dir()):
+        candidate = os.path.join(folder, CHECKPOINT_NAME)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 
 def available() -> tuple[bool, str]:
@@ -156,7 +160,8 @@ def available() -> tuple[bool, str]:
             return False, f"缺少 Python 套件 {mod}"
     if checkpoint_path() is None:
         return False, (f"找不到權重 {CHECKPOINT_NAME}。請從 huggingface.co/KimberleyJSN/melbandroformer "
-                       f"下載,放進 {models_dir()}(或用 KTISV_MELBAND_CKPT 指定路徑)")
+                       f"下載(約 913 MB),放進 {models_dir()}(或用 KTISV_MELBAND_CKPT 指定路徑);"
+                       "不想下載的話,可改選 Demucs、自訓模型或即時分離")
     return True, ""
 
 
@@ -244,7 +249,7 @@ def separate(path: str,
     if not (os.path.isfile(vocals_path) and os.path.isfile(inst_path)):
         if progress:
             progress("解碼音訊", 0.02)
-        mixture = ffmpeg.decode_to_array(path, MODEL_SR, 2).astype(np.float32)
+        mixture = ffmpeg.decode_to_array(path, MODEL_SR, 2, cancel=cancel).astype(np.float32)
         ok, why = available()
         if not ok:
             raise MelBandError(why)
@@ -256,8 +261,8 @@ def separate(path: str,
 
     if progress:
         progress("載入分離結果", 0.95)
-    vocals = ffmpeg.decode_to_array(vocals_path, samplerate, 2)
-    instrumental = ffmpeg.decode_to_array(inst_path, samplerate, 2)
+    vocals = ffmpeg.decode_to_array(vocals_path, samplerate, 2, cancel=cancel)
+    instrumental = ffmpeg.decode_to_array(inst_path, samplerate, 2, cancel=cancel)
     n = min(len(vocals), len(instrumental))
     if progress:
         progress("完成", 1.0)

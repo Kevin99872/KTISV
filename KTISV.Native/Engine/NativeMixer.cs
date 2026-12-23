@@ -11,10 +11,12 @@ namespace KTISV.Native.Engine;
 /// </summary>
 public sealed class NativeMixer : IAudioProcessor
 {
-    private float[] _music = new float[2048];
-    private float[] _mic = new float[1024];
-    private float[] _hold = new float[1024];
-    private float[] _out = new float[2048];
+    // 一次配到平台可能給的最大區塊,音訊回呼裡就不必再配置
+    private const int MaxFrames = 8192;
+    private float[] _music = new float[MaxFrames * 2];
+    private float[] _mic = new float[MaxFrames];
+    private float[] _hold = new float[MaxFrames];
+    private float[] _out = new float[MaxFrames * 2];
 
     public NativeMixer(int sampleRate)
     {

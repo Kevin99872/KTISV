@@ -33,7 +33,24 @@ namespace KTISV.Controls
         private const double CeilingDb = 0.0;
 
         private static IBrush TrackBrush => AppTheme.Controls.Track;
-        private static IBrush TickBrush => new SolidColorBrush(Color.FromArgb(0x60, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B));
+        // 電平表每秒重畫二十幾次,畫筆依調色盤快取,換佈景才重建
+        private static ControlPalette? _tickPalette;
+        private static IPen? _tickPen;
+        private static IPen TickPen
+        {
+            get
+            {
+                var palette = AppTheme.Controls;
+                if (_tickPen is null || !ReferenceEquals(_tickPalette, palette))
+                {
+                    var ink = palette.Ink;
+                    _tickPen = new Pen(new SolidColorBrush(Color.FromArgb(0x60, ink.R, ink.G, ink.B)), 1);
+                    _tickPalette = palette;
+                }
+                return _tickPen;
+            }
+        }
+        private static readonly double[] Ticks = [-18.0, -6.0];
         private static IBrush PeakBrush => AppTheme.Controls.Strong;
         private static readonly IBrush ClipBrush = new SolidColorBrush(Color.FromRgb(0xff, 0x45, 0x3a));
         private static IBrush ClipIdleBrush => AppTheme.Controls.Idle;
@@ -94,10 +111,10 @@ namespace KTISV.Controls
                     context.DrawRectangle(BarBrush, null, track, 2, 2);
             }
 
-            foreach (var tick in new[] { -18.0, -6.0 })
+            foreach (var tick in Ticks)
             {
                 var x = Math.Round(trackWidth * Normalize(tick)) + 0.5;
-                context.DrawLine(new Pen(TickBrush, 1),
+                context.DrawLine(TickPen,
                                  new Point(x, 1), new Point(x, bounds.Height - 1));
             }
 

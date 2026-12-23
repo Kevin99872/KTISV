@@ -7,6 +7,7 @@ public sealed class Echo
     private readonly float[] _line;
     private int _write;
     private double _lp;
+    private volatile bool _clearPending;
 
     public Echo(int sampleRate)
     {
@@ -22,6 +23,12 @@ public sealed class Echo
 
     public void Process(Span<float> mono)
     {
+        if (_clearPending)
+        {
+            _clearPending = false;
+            Array.Clear(_line);
+            _lp = 0;
+        }
         if (!Enabled) return;
         var delay = Math.Clamp((int)(DelayMs * 1e-3 * _sampleRate), 1, _line.Length - 1);
         var fb = (float)Math.Clamp(Feedback, 0, 0.95);
@@ -40,5 +47,6 @@ public sealed class Echo
         }
     }
 
-    public void Clear() { Array.Clear(_line); _lp = 0; }
+    /// <summary>清掉殘響。實際清除在下一次 <see cref="Process"/> 開頭做,避免和音訊執行緒同時寫延遲線。</summary>
+    public void Clear() => _clearPending = true;
 }

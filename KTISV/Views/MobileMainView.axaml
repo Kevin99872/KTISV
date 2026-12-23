@@ -2,6 +2,7 @@
              xmlns:l="using:KTISV.Localizing"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:KTISV.ViewModels"
+             xmlns:models="using:KTISV.Models"
              xmlns:controls="using:KTISV.Controls"
              xmlns:views="using:KTISV.Views"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -29,6 +30,32 @@
                 <TextBlock Grid.Column="1" Classes="label" Text="{Binding StatusText}"
                            TextTrimming="CharacterEllipsis"/>
             </Grid>
+        </Border>
+
+        <!-- 引擎起不來:告訴使用者下一步,能重試就給按鈕 -->
+        <Border DockPanel.Dock="Top" Padding="14,10"
+                Background="{DynamicResource Ktisv.Bar}"
+                BorderBrush="{DynamicResource Ktisv.Good}" BorderThickness="0,0,0,2"
+                IsVisible="{Binding EngineProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="label" TextWrapping="Wrap" Text="{Binding EngineProblem}"/>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding EngineProblemDetail}"
+                           MaxLines="4" TextTrimming="CharacterEllipsis"/>
+                <Button Content="{l:Tr '重試'}" MinHeight="44" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" Command="{Binding RetryEngineCommand}"
+                        IsVisible="{Binding CanRetryEngine}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- 平台提示:權限被拒、被來電中斷、耳機拔除等 -->
+        <Border DockPanel.Dock="Top" Name="NoticeBar" IsVisible="False" Padding="14,10"
+                Background="{DynamicResource Ktisv.Bar}"
+                BorderBrush="{DynamicResource Ktisv.Good}" BorderThickness="0,0,0,2">
+            <StackPanel Spacing="8">
+                <TextBlock Name="NoticeText" Classes="label" TextWrapping="Wrap"/>
+                <Button Name="NoticeButton" MinHeight="44" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" Click="OnNoticeClick"/>
+            </StackPanel>
         </Border>
 
         <!-- 傳輸列(永遠可見) -->
@@ -84,6 +111,54 @@
                         <Button Content="{Binding AudioButtonText}" MinHeight="52"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                 Command="{Binding ToggleAudioCommand}"/>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="heading" Text="{l:Tr '歌單'}"/>
+                                <Button Content="{l:Tr '加入歌單…'}" MinHeight="48"
+                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                        Command="{Binding AddFilesToPlaylistCommand}"/>
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding PlaylistSummary}"/>
+                                <CheckBox Content="{l:Tr '播完自動下一首'}" IsChecked="{Binding AutoAdvance}"/>
+
+                                <!-- 解碼中不給換歌:引擎一次只處理一首 -->
+                                <StackPanel Spacing="6" IsVisible="{Binding HasPlaylist}"
+                                            IsEnabled="{Binding !IsBusy}">
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Grid.Column="0" Content="{l:Tr '⏮ 上一首'}" MinHeight="44"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Command="{Binding PlayPreviousCommand}"/>
+                                        <Button Grid.Column="1" Content="{l:Tr '下一首 ⏭'}" MinHeight="44"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Command="{Binding PlayNextCommand}"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Playlist}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="models:SearchResult">
+                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4" Margin="0,2">
+                                                    <Button Grid.Column="0" MinHeight="44" HorizontalAlignment="Stretch"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).PlayItemCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                                                    </Button>
+                                                    <Button Grid.Column="1" Content="↑" MinWidth="40" MinHeight="44"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).MoveUpCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <Button Grid.Column="2" Content="↓" MinWidth="40" MinHeight="44"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).MoveDownCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <Button Grid.Column="3" Content="✕" MinWidth="40" MinHeight="44"
+                                                            Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveFromPlaylistCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="{l:Tr '清空'}" MinHeight="44" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Center" Command="{Binding ClearPlaylistCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

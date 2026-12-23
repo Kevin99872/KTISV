@@ -40,16 +40,39 @@ namespace KTISV.Controls
         private const double MaxHz = 20000.0;
         private const double RangeDb = 18.0;
 
-        private static IBrush Background => AppTheme.Controls.Surface;
-        private static IPen GridPen => new Pen(new SolidColorBrush(Color.FromArgb(0x30, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
-        private static IPen ZeroPen => new Pen(new SolidColorBrush(Color.FromArgb(0x70, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
-        private static IPen ActivePen => new Pen(AppTheme.Controls.Accent, 2);
-        private static IPen InactivePen => new Pen(AppTheme.Controls.Unplayed, 2);
-        private static IBrush LabelBrush => new SolidColorBrush(Color.FromArgb(0x90, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B));
-        private static IBrush FillBrush => AppTheme.Controls.AccentFill;
-
         private static readonly double[] GridHz = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
         private static readonly double[] GridDb = [-12, -6, 6, 12];
+
+        // 拖推桿時會一直重畫:畫筆與刻度文字依調色盤快取,換佈景才重建
+        private sealed record DrawSet(
+            ControlPalette Palette, IPen Grid, IPen Zero, IPen Active, IPen Inactive,
+            FormattedText[] HzLabels, FormattedText[] DbLabels);
+
+        private static DrawSet? _resources;
+
+        private static DrawSet Current
+        {
+            get
+            {
+                var p = AppTheme.Controls;
+                if (_resources is { } cached && ReferenceEquals(cached.Palette, p)) return cached;
+
+                SolidColorBrush Ink(byte alpha) => new(Color.FromArgb(alpha, p.Ink.R, p.Ink.G, p.Ink.B));
+                var labelBrush = Ink(0x90);
+                var typeface = new Typeface(FontFamily.Default);
+                FormattedText Label(string text) => new(text, CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, typeface, 9, labelBrush);
+
+                return _resources = new DrawSet(p,
+                    new Pen(Ink(0x30), 1),
+                    new Pen(Ink(0x70), 1),
+                    new Pen(p.Accent, 2),
+                    new Pen(p.Unplayed, 2),
+                    Array.ConvertAll(GridHz, hz => Label(
+                        hz >= 1000 ? $"{hz / 1000:0}k" : hz.ToString("0", CultureInfo.InvariantCulture))),
+                    Array.ConvertAll(GridDb, db => Label($"{db:+0;-0}")));
+            }
+        }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
@@ -79,29 +102,26 @@ namespace KTISV.Controls
             var w = bounds.Width;
             var h = bounds.Height;
 
-            context.DrawRectangle(Background, null, new Rect(0, 0, w, h), 4, 4);
+            var res = Current;
+            context.DrawRectangle(res.Palette.Surface, null, new Rect(0, 0, w, h), 4, 4);
 
             double X(double hz) => Math.Log10(hz / MinHz) / Math.Log10(MaxHz / MinHz) * w;
             double Y(double db) => h / 2 - Math.Clamp(db, -RangeDb, RangeDb) / RangeDb * (h / 2 - 4);
 
-            var typeface = new Typeface(FontFamily.Default);
-            foreach (var hz in GridHz)
+            for (var i = 0; i < GridHz.Length; i++)
             {
-                var x = Math.Round(X(hz)) + 0.5;
-                context.DrawLine(GridPen, new Point(x, 0), new Point(x, h));
-                var label = hz >= 1000 ? $"{hz / 1000:0}k" : hz.ToString("0", CultureInfo.InvariantCulture);
-                context.DrawText(new FormattedText(label, CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight, typeface, 9, LabelBrush), new Point(x + 2, h - 12));
+                var x = Math.Round(X(GridHz[i])) + 0.5;
+                context.DrawLine(res.Grid, new Point(x, 0), new Point(x, h));
+                context.DrawText(res.HzLabels[i], new Point(x + 2, h - 12));
             }
-            foreach (var db in GridDb)
+            for (var i = 0; i < GridDb.Length; i++)
             {
-                var y = Math.Round(Y(db)) + 0.5;
-                context.DrawLine(GridPen, new Point(0, y), new Point(w, y));
-                context.DrawText(new FormattedText($"{db:+0;-0}", CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight, typeface, 9, LabelBrush), new Point(2, y - 11));
+                var y = Math.Round(Y(GridDb[i])) + 0.5;
+                context.DrawLine(res.Grid, new Point(0, y), new Point(w, y));
+                context.DrawText(res.DbLabels[i], new Point(2, y - 11));
             }
             var zero = Math.Round(Y(0)) + 0.5;
-            context.DrawLine(ZeroPen, new Point(0, zero), new Point(w, zero));
+            context.DrawLine(res.Zero, new Point(0, zero), new Point(w, zero));
 
             var points = ResponseDb;
             if (points is null || points.Count < 2) return;
@@ -123,8 +143,8 @@ namespace KTISV.Controls
                 fc.EndFigure(true);
                 lc.EndFigure(false);
             }
-            if (IsActive) context.DrawGeometry(FillBrush, null, fill);
-            context.DrawGeometry(null, IsActive ? ActivePen : InactivePen, line);
+            if (IsActive) context.DrawGeometry(res.Palette.AccentFill, null, fill);
+            context.DrawGeometry(null, IsActive ? res.Active : res.Inactive, line);
         }
     }
 }

@@ -50,7 +50,9 @@ def info() -> dict:
                 "message": f"請安裝 BlackHole:{BLACKHOLE_BREW}"}
     if kind == "windows":
         return {"platform": kind, "automatic": False, "ready": None,
-                "message": "Windows 需要安裝虛擬音效卡驅動(VB-CABLE 或內建驅動)。"}
+                "message": "要把聲音送給 Discord 需要虛擬音效卡驅動:用介面上的安裝引導,"
+                           "或自行安裝 VB-CABLE(https://vb-audio.com/Cable/),"
+                           "裝完按「重新整理」。沒裝也能用耳機聽與唱。"}
     return {"platform": kind, "automatic": False, "ready": None,
             "message": "這個平台沒有支援的虛擬音效卡。"}
 

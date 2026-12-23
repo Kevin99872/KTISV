@@ -199,6 +199,7 @@ class AudioEngine:
         self._ring_cap = self._cap_for(blocksize)
 
         self._lock = threading.RLock()
+        self._tune_cancel = threading.Event()
         self._running = False
         self.last_error = ""
         self.xruns = 0
@@ -269,7 +270,9 @@ class AudioEngine:
                 self._open_streams()
             except Exception as exc:
                 self._close_streams()
-                raise EngineError(f"開啟音訊裝置失敗: {exc}") from exc
+                raise EngineError(
+                    "開啟音訊裝置失敗。請確認裝置仍接著、沒有被其他程式獨佔,"
+                    f"按「重新整理」後重選裝置;開了獨佔模式的話先關掉。詳細訊息: {exc}") from exc
 
             self._running = True
             return self.status()
@@ -278,14 +281,56 @@ class AudioEngine:
         with self._lock:
             self._close_streams()
             self._running = False
+            # 串流停了校準就走不完;留著的話下次啟動會接著放節拍、蓋掉耳機
+            self._calibrator = None
             return self.status()
 
     def restart(self) -> dict:
-        was = self._running
-        self.stop()
-        if was:
-            return self.start()
-        return self.status()
+        with self._lock:
+            was = self._running
+            self.stop()
+            if was:
+                return self.start()
+            return self.status()
+
+    def rescan_devices(self, rescan) -> None:
+        """呼叫 ``rescan()`` 重新列舉裝置,並讓串流與裝置選擇撐過這件事。
+
+        ``devices.refresh()`` 會 terminate PortAudio,開著的串流當場全部失效,
+        所以要先停、掃完再開。裝置編號也可能整排位移,依名稱找回原本那一個;
+        名稱不見了就取消選擇,不要安靜地接到別的裝置上。
+        """
+        roles = ("headphone_device", "virtual_device", "mic_device")
+
+        def listing() -> dict[int, tuple[str, str]]:
+            try:
+                found = devices_mod.list_devices()
+                return {d["index"]: (d["name"], d.get("hostapi", ""))
+                        for d in found["inputs"] + found["outputs"]}
+            except Exception:
+                return {}
+
+        with self._lock:
+            was = self._running
+            before = listing()
+            chosen = {role: before.get(getattr(self, role)) for role in roles}
+            if was:
+                self.stop()
+            try:
+                rescan()
+                after = listing()
+                for role, identity in chosen.items():
+                    current = getattr(self, role)
+                    if identity is None or not after or after.get(current) == identity:
+                        continue
+                    setattr(self, role, next(
+                        (i for i, other in after.items() if other == identity), None))
+            finally:
+                if was:
+                    try:
+                        self.start()
+                    except EngineError as exc:
+                        self.last_error = str(exc)
 
     def _is_wasapi(self, device: int) -> bool:
         return devices_mod.hostapi_name(device) == "Windows WASAPI"
@@ -546,6 +591,8 @@ class AudioEngine:
         if p.limiter:
             vc = self.vc_limiter.process(vc)
         else:
+            # 旁通時丟掉限幅器暫存的那個 block,重新打開才不會放出很久以前的聲音
+            self.vc_limiter.reset()
             np.clip(vc, -1.0, 1.0, out=vc)
 
         # --- 耳機 ---
@@ -566,6 +613,7 @@ class AudioEngine:
             # 收到的那份波形了,而這條路存在的意義就是「聽到一模一樣的」。
             # 只留硬性夾位當安全網,因為耳機主音量可以推到 +12 dB。
             np.clip(hp, -1.0, 1.0, out=hp)
+            self.hp_limiter.reset()         # 同上:切回一般監聽時不能吐舊 block
         else:
             hp = music * music_hp_env
             if p.monitor_self:
@@ -575,6 +623,7 @@ class AudioEngine:
             if p.limiter:
                 hp = self.hp_limiter.process(hp)
             else:
+                self.hp_limiter.reset()
                 np.clip(hp, -1.0, 1.0, out=hp)
 
         # --- 校準(音遊式對時)---
@@ -597,17 +646,21 @@ class AudioEngine:
     # ── 參數 ────────────────────────────────────────────────────────────
     def set_gain_db(self, name: str, db: float) -> None:
         gain = getattr(self.params, name, None)
-        if isinstance(gain, SmoothGain):
-            gain.target = db_to_lin(float(db))
-        else:
+        if not isinstance(gain, SmoothGain):
             raise EngineError(f"未知的增益: {name}")
+        db = float(db)
+        if db != db:                             # NaN 會讓整路輸出變成 NaN
+            raise EngineError(f"增益不是數字: {name}")
+        gain.target = db_to_lin(db)
 
     def set_gain_linear(self, name: str, value: float) -> None:
         gain = getattr(self.params, name, None)
-        if isinstance(gain, SmoothGain):
-            gain.target = max(0.0, min(4.0, float(value)))
-        else:
+        if not isinstance(gain, SmoothGain):
             raise EngineError(f"未知的增益: {name}")
+        value = float(value)
+        if value != value:                       # min(4.0, NaN) 會得到 4.0(+12 dB)
+            raise EngineError(f"增益不是數字: {name}")
+        gain.target = max(0.0, min(4.0, value))
 
     def set_blocksize(self, blocksize: int) -> None:
         """調整 block 大小。需要重開串流才會生效。"""
@@ -769,7 +822,9 @@ class AudioEngine:
         return d.as_dict()
 
     def set_flag(self, name: str, value: bool) -> None:
-        if not hasattr(self.params, name):
+        # 只認布林欄位:把推桿(SmoothGain)蓋成 True/False 的話,
+        # 下一個音訊回呼就丟例外、串流直接中止
+        if not isinstance(getattr(self.params, name, None), bool):
             raise EngineError(f"未知的開關: {name}")
         setattr(self.params, name, bool(value))
 
@@ -777,8 +832,9 @@ class AudioEngine:
         """切換即時分離演算法。
 
         兩個分離器都常駐,切換時把目前的參數(模式、強度、頻段)搬過去,
-        使用者不會因為切換而丟失設定。舊的那個要 reset,免得下次切回來時
-        殘留舊的緩衝內容。
+        使用者不會因為切換而丟失設定。換上去的那個先 reset,不會殘留上次的
+        緩衝內容。被換下的那個不動:音訊回呼可能還在用它,這時清緩衝會讓
+        回呼拿到長度不對的區塊而中止串流。
         """
         if quality not in self._separators:
             raise EngineError(
@@ -793,8 +849,6 @@ class AudioEngine:
         new.strength = old.strength
         new.low_cut = old.low_cut
         new.high_cut = old.high_cut
-        if hasattr(old, "reset"):
-            old.reset()
         if hasattr(new, "reset"):
             new.reset()
 
@@ -964,8 +1018,6 @@ class AudioEngine:
         整輪掃描的時間改用「少試幾組設定」來省(見 TUNE_BLOCKSIZES),
         不是靠縮短這裡。
         """
-        import time as _time
-
         was_running = self._running
         old_exclusive, old_blocksize = self.exclusive_mode, self.blocksize
 
@@ -979,7 +1031,7 @@ class AudioEngine:
             self.start()
 
             # 等緩衝與自適應修剪穩定下來,否則量到的是暖機中的數字
-            _time.sleep(settle)
+            self._tune_cancel.wait(settle)
 
             report = self.latency_report()
             result.update({
@@ -1008,7 +1060,8 @@ class AudioEngine:
 
     def tune_latency(self, target_ms: float = 30.0,
                      allow_exclusive: bool = True,
-                     progress=None) -> dict:
+                     progress=None,
+                     cancel: threading.Event | None = None) -> dict:
         """掃描設定組合,挑出不掉幀且延遲最低的一組。
 
         ``allow_exclusive`` 讓呼叫端能排除獨佔模式 —— 它延遲最低,但會鎖住
@@ -1016,6 +1069,12 @@ class AudioEngine:
         """
         if self.headphone_device is None or self.mic_device is None:
             raise EngineError("自動調校需要同時選好麥克風與耳機。")
+
+        self._tune_cancel = cancel if cancel is not None else threading.Event()
+
+        def check_cancel() -> None:
+            if self._tune_cancel.is_set():
+                raise EngineError("已中斷自動調校,設定維持原狀。")
 
         modes = [False]
         if allow_exclusive:
@@ -1027,6 +1086,7 @@ class AudioEngine:
 
         for exclusive in modes:
             for blocksize in self.TUNE_BLOCKSIZES:
+                check_cancel()
                 if progress:
                     label = "獨佔" if exclusive else "共享"
                     progress(f"測試 {label} / {blocksize} 取樣",
@@ -1043,6 +1103,7 @@ class AudioEngine:
                             * len(self.TUNE_BLOCKSIZES))
                     break
 
+        check_cancel()
         usable = [t for t in trials
                   if t.get("ok") and t.get("xruns") == 0
                   and isinstance(t.get("monitor_ms"), (int, float))]

@@ -69,7 +69,7 @@
 AudioServerPlugIn,需要付費的開發者帳號,而 BlackHole 已經是成熟的開源解法。
 
 **手機版是另一個形狀的產品,不是桌面版縮小**:手機沒有 Python、也不允許任何 App 建立虛擬音效卡,
-所以它是獨立的卡拉 OK 播放器 —— 選一個本機音訊檔、剝掉人聲、戴耳機對著麥克風唱,
+所以它是獨立的卡拉 OK 播放器 —— 選本機音訊檔(可排成歌單)、剝掉人聲、戴耳機對著麥克風唱,
 有 EQ、回音、耳返與電平表。**沒有**:YouTube 搜尋與下載、歌詞、神經網路分離(Demucs / RoFormer)、
 升降 key、降噪、送進 Discord。這些指令在手機引擎裡一律明確回報「不支援」,不會默默失效。
 即時分離是 mid/side 的零延遲演算法,與桌面版「即時」模式同一套。
@@ -101,7 +101,7 @@ KTISV/                  ← 版本庫根目錄
 │     ├─ media/         YouTube 下載、ffmpeg 解碼、歌詞、Demucs / ONNX 分離
 │     ├─ ipc.py         JSON-lines 伺服器
 │     └─ session.py     指令分派 —— 前端看得到的所有指令都在這裡
-├─ driver/              選用的虛擬音效卡驅動(版本庫裡只有腳本,二進位另外抓)
+├─ driver/              選用的虛擬音效卡驅動(上游 Virtual Audio Driver 的檔案、授權與安裝腳本)
 ├─ installer/           Inno Setup 打包 → KTISV-Setup.exe
 ├─ docs/                品牌資產(可縮放的圖示)
 └─ publish.ps1          一鍵產出可散布的整包
@@ -110,17 +110,75 @@ KTISV/                  ← 版本庫根目錄
 前端啟動時自己把引擎行程拉起來、從 stdout 讀出埠號與 token 再連上 localhost TCP,
 關閉時一併收掉 —— 你不需要手動啟動引擎。
 
-## 快速上手(使用者)
+## 安裝
 
-1. **裝虛擬音效卡** —— 要送給 Discord 的話必要。安裝 [VB-CABLE](https://vb-audio.com/Cable/)
-   後重開機。**裝完務必把 Windows 預設播放裝置改回耳機**(設定 → 系統 → 音效 → 輸出),
-   否則所有系統聲音都會灌進那條線路。
-2. **裝 KTISV** —— 執行安裝檔,或解壓縮整包後雙擊 `KTISV.exe`。
-   (Linux / macOS 見上方「支援平台」與 [KTISV/README.md](KTISV/README.md) 的「Linux 與 macOS」。)
-   `KTISV.exe` 和旁邊的 `engine-bin\` **必須放在一起**,少了它程式開得起來但沒有聲音。
-3. **接線** —— KTISV 的「虛擬麥克風」選 `CABLE Input`,Discord 的輸入裝置選 `CABLE Output`;
-   耳機和麥克風選你真正的裝置。記得在 Discord 語音設定裡**關掉回音消除與噪音抑制**,
-   否則音樂會被當成噪音削得斷斷續續。
+安裝檔與壓縮檔由本機或 CI 打包產生(見下方「建置與發佈」)。所有版本目前都**沒有**用正式的
+商業憑證簽章,各系統第一次開啟會有警告。
+
+### Windows 10 / 11(x64)
+
+1. 二選一:
+   - **安裝檔** `KTISV-Setup.exe`:直接執行,裝在自己的帳號底下,不需要系統管理員權限。
+   - **免安裝版** `KTISV-win-x64-portable.zip`:解壓縮到任一可寫入的資料夾,執行 `KTISV.exe`。
+     旁邊的 `engine-bin\` 必須一起保留,少了它程式開得起來但沒有聲音。
+2. 出現「Windows 已保護您的電腦」時按「其他資訊 → 仍要執行」(原因見 [SIGNING.md](SIGNING.md))。
+3. 要送聲音給 Discord 才需要虛擬音效卡:**建議安裝 [VB-CABLE](https://vb-audio.com/Cable/)** 後重開機,
+   並把 Windows 預設播放裝置改回耳機(否則系統聲音都會灌進那條線路)。
+4. 接線:KTISV 的「虛擬麥克風」選 `CABLE Input`,Discord 的輸入裝置選 `CABLE Output`,
+   耳機和麥克風選真正的裝置;Discord 語音設定裡**關掉回音消除與噪音抑制**。
+
+內建的 Virtual Audio Driver 是另一個選項,但它沒有通過 Microsoft 核心驅動認證,在較新的系統上
+通常**需要開啟 Windows 測試簽章模式**(要關閉 Secure Boot、降低系統安全性),不建議一般使用者用。
+它也只有安裝檔版本、且打包前跑過 `driver\fetch-driver.ps1` 時才會附上安裝按鈕。詳見
+[driver/README.md](driver/README.md)。
+
+### Linux(x64;尚未在實機驗證)
+
+```bash
+sudo apt install libportaudio2 pulseaudio-utils      # Debian / Ubuntu
+mkdir ktisv && tar -xzf KTISV-linux-x64.tar.gz -C ktisv
+./ktisv/KTISV
+```
+
+不需要驅動:引擎啟動時用 `pactl` 建立「KTISV Virtual Speaker / Mic」(需要 PipeWire 或 PulseAudio)。
+
+### macOS(Apple Silicon / Intel;尚未在實機驗證)
+
+```bash
+brew install blackhole-2ch                            # 虛擬音效卡,要送給 Discord 才需要
+mkdir ktisv && tar -xzf KTISV-osx-arm64.tar.gz -C ktisv   # Intel 用 osx-x64
+xattr -dr com.apple.quarantine ktisv                  # 未簽章、未公證,需解除隔離標記
+./ktisv/KTISV
+```
+
+第一次啟動要允許麥克風。產物是一個資料夾,不是 `.app`。
+
+### Android(7.0 以上;尚未在實機驗證)
+
+1. 把 `KTISV-android.apk` 傳到手機點開,依系統提示允許「安裝未知的應用程式」。
+2. 第一次開啟允許麥克風(Android 13 起另外詢問通知),**戴上耳機**使用。
+3. 更新時新舊版必須是**同一把金鑰**簽的,否則系統會拒絕,只能先解除安裝(設定會一併清掉)。
+   debug 簽章的 APK(本機建置,或 CI 沒設定 keystore 時)換一台建置機就換一把金鑰。
+
+能做的事:播放本機音訊檔、歌單(播完自動下一首)、即時剝離人聲、EQ、回音、耳返。
+**沒有** YouTube 搜尋、歌詞、升降 key、降噪,也**不能**把聲音送進 Discord 或其他 App。
+歌單不會存檔,關掉 App 就清空。
+
+### iOS / iPadOS(15 以上;尚未編譯或實機驗證)
+
+沒有可以直接安裝的檔案:iOS 只能裝有簽章的 App,需要 **Mac、Xcode、.NET SDK 與你自己的
+Apple 開發者帳號**,自行簽章建置:
+
+```bash
+dotnet workload install ios
+dotnet build KTISV.iOS/KTISV.iOS.csproj -c Release -r ios-arm64 \
+  -p:CodesignKey="Apple Development: <你的名稱> (<ID>)" \
+  -p:CodesignProvision="<provisioning profile 名稱>" \
+  -t:Run -p:_DeviceName=<裝置 UDID>
+```
+
+描述檔要涵蓋 `com.ktisv.app`(或改用你自己的 Bundle ID)。免費帳號簽的 App 幾天後就失效,
+要重新安裝。CI 產出的 `KTISV-ios-simulator.zip` 只能在 Mac 的模擬器上跑。功能與限制同 Android。
 
 完整的使用流程、每個旋鈕的作用與取捨,見 **[KTISV/README.md](KTISV/README.md)**;
 給朋友看的白話版在 **[DC.md](DC.md)**。
@@ -157,7 +215,8 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1   # 安�
 | 產物 | 平台 | 怎麼產生 |
 |---|---|---|
 | `KTISV-Setup.exe` | Windows 安裝檔(免管理員) | `installer\build-installer.ps1` |
-| `KTISV-win-x64-portable.zip` | Windows 免安裝版 | 把 `publish` 資料夾壓成 zip |
+| `KTISV-win-x64-portable.zip` | Windows 免安裝版 | 跑完 `publish.ps1` 後把 `publish` 資料夾壓成 zip(內含 `LICENSE.txt` 與 `NOTICE.md`) |
+| `KTISV-android.apk` | Android | `dotnet publish KTISV.Android/KTISV.Android.csproj -c Release` |
 | `KTISV-linux-x64.tar.gz` | Linux x64 | 在 Linux 上跑 `bash publish.sh` |
 | `KTISV-osx-arm64.tar.gz` / `KTISV-osx-x64.tar.gz` | macOS Apple Silicon / Intel | 在 macOS 上跑 `bash publish.sh` |
 
@@ -165,6 +224,16 @@ Python 引擎用 PyInstaller 打包,**不能跨平台**,所以 Linux 與 macOS �
 系統上產出。[`.github/workflows/release.yml`](.github/workflows/release.yml) 會在 GitHub
 Actions 上同時打出全部版本:到 Actions 分頁手動執行,或推送 `v*` 標籤(例如 `v0.1.0`)
 就會打包並建立 Release。這個流程還沒實際跑過。
+CI 打包的引擎**不含**自訓模型(`engine/models/*.onnx` 不在版本庫裡);本機打包會帶上。
+
+CI 的簽章全部讀 repo secrets,沒設就照常產出未簽章 / debug 簽章的版本:
+
+| Secret | 用途 |
+|---|---|
+| `WINDOWS_PFX_BASE64`、`WINDOWS_PFX_PASSWORD` | Windows 程式碼簽章 |
+| `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` | Android 固定簽章(讓使用者能覆蓋更新)。keystore 請自行保管備份,遺失就無法再更新已安裝的 App |
+
+推 `v1.2.3` 標籤時,Android 的版本名稱是 `1.2.3`、`versionCode` 是 `1002003`。
 
 ### 手機版
 
@@ -237,7 +306,9 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 ## 授權
 
 KTISV 本身以 [MIT](KTISV/LICENSE) 釋出。第三方元件的授權與散布義務整理在
-[NOTICE.md](NOTICE.md) —— 尤其 **Demucs 的預訓練權重授權不明確**,目前刻意不隨安裝檔
+[NOTICE.md](NOTICE.md)。安裝檔內附開源的
+[Virtual Audio Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver)(MIT,部分衍生自 Microsoft
+範例、採 MS-PL),授權全文在 `driver/`。另外, **Demucs 的預訓練權重授權不明確**,目前刻意不隨安裝檔
 散布,而是由使用者第一次分離時自行下載。**自訓 RoFormer 模型的權重僅限學術 / 非商業**(訓練資料含
 CC BY-NC-SA 的 GTSinger),要商業散布請先移除 `engine/models/` 裡的模型。研究過程與數字見
 [docs/research/](docs/research/RESULTS.md)。

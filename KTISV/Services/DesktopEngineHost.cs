@@ -25,7 +25,15 @@ namespace KTISV.Services
         {
             await _process.StartAsync(cancellation);
             var client = new EngineClient();
-            await client.ConnectAsync(_process.Port, _process.Token, cancellation);
+            try
+            {
+                await client.ConnectAsync(_process.Port, _process.Token, cancellation);
+            }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
             return client;
         }
 

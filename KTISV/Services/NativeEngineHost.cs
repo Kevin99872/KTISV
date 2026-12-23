@@ -18,12 +18,12 @@ namespace KTISV.Services
         public event Action<string>? DiagnosticReceived;
 
         public string EngineVersion => NativeSession.Version;
-        public string Description => "內建 C# 引擎";
+        public string Description => Localization.T("內建 C# 引擎");
 
         public Task<IEngineChannel> StartAsync(CancellationToken cancellation = default)
         {
             _channel = new NativeEngineChannel(backend, decoder, AppPaths.DataDirectory);
-            DiagnosticReceived?.Invoke($"{Platform.Capabilities.PlatformName}: 行程內引擎已啟動");
+            DiagnosticReceived?.Invoke(Localization.F("{0}: 行程內引擎已啟動", Platform.Capabilities.PlatformName));
             return Task.FromResult<IEngineChannel>(_channel);
         }
 
@@ -76,7 +76,7 @@ namespace KTISV.Services
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                throw new EngineCommandException(command, ex.Message);
+                throw new EngineCommandException(command, Localization.FromEngine(ex.Message));
             }
         }
 

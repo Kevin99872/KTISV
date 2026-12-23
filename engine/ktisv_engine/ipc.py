@@ -24,6 +24,8 @@ from typing import Callable
 
 Handler = Callable[[str, dict], object]
 
+MAX_UNAUTHENTICATED_BYTES = 64 * 1024
+
 
 class _Client:
     def __init__(self, conn: socket.socket, addr) -> None:
@@ -36,18 +38,31 @@ class _Client:
     def send(self, payload: dict) -> None:
         if not self.alive:
             return
+        line = json.dumps(payload, ensure_ascii=False) + "\n"
         try:
-            self.out.put_nowait(json.dumps(payload, ensure_ascii=False) + "\n")
+            if "id" in payload:
+                # 指令回覆不能丟 —— 前端會一直等下去。只有 reader 執行緒會走到
+                # 這裡,稍微等一下不影響引擎。
+                self.out.put(line, timeout=5.0)
+            else:
+                self.out.put_nowait(line)
         except queue.Full:
             # 前端塞車時寧可丟掉電平推送,也不要拖慢引擎
             pass
 
     def close(self) -> None:
         self.alive = False
-        try:
-            self.out.put_nowait(None)
-        except queue.Full:
-            pass
+        # 結束記號一定要放得進去:放不進去的話 writer 把佇列送完後會永遠卡在
+        # get(),執行緒與 socket 就此洩漏。滿了就擠掉最舊的一筆。
+        while True:
+            try:
+                self.out.put_nowait(None)
+                return
+            except queue.Full:
+                try:
+                    self.out.get_nowait()
+                except queue.Empty:
+                    pass
 
 
 class IpcServer:
@@ -155,6 +170,10 @@ class IpcServer:
                     line, buffer = buffer.split(b"\n", 1)
                     if line.strip():
                         self._dispatch(client, line)
+                # 認證之前只需要一行 hello。沒換行就一直灌的連線直接收掉,
+                # 不讓它把記憶體吃光。
+                if not client.authenticated and len(buffer) > MAX_UNAUTHENTICATED_BYTES:
+                    break
         except OSError:
             pass
         finally:

@@ -20,6 +20,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 from scipy.signal import lfilter
 
@@ -43,6 +45,8 @@ class Echo:
         self._capacity = self.max_samples + 4096
         self._buf = np.zeros((self._capacity, self.channels), dtype=np.float32)
         self._write = 0
+        # 關閉回音時控制執行緒會 reset(),不能跟回呼裡的寫入交錯
+        self._lock = threading.Lock()
 
         self.enabled = False
         self._delay_ms = 180.0
@@ -106,10 +110,11 @@ class Echo:
 
     def reset(self) -> None:
         """清掉尾音。關掉效果或重開串流時用,免得下次開啟時漏出舊的回音。"""
-        self._buf.fill(0.0)
-        self._write = 0
-        self._delay = self._target
-        self._lp_zi[:] = 0.0
+        with self._lock:
+            self._buf.fill(0.0)
+            self._write = 0
+            self._delay = self._target
+            self._lp_zi[:] = 0.0
 
     # ── 處理 ────────────────────────────────────────────────────────────
     def _read(self, delay: int, frames: int) -> np.ndarray:
@@ -156,6 +161,10 @@ class Echo:
             raise ValueError(
                 f"回音是 {self.channels} 聲道,收到 {x.shape[1]} 聲道")
 
+        with self._lock:
+            return self._process(x, frames)
+
+    def _process(self, x: np.ndarray, frames: int) -> np.ndarray:
         # 延遲量必須大於一個 block,整段才算得起來(見模組說明)。
         # 夾住的是「這次實際使用的值」,使用者設定的 _target 不動 ——
         # block 之後變小時要能回到他原本要的長度。

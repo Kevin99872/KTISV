@@ -23,6 +23,8 @@ STFT,而 512 點窗在 48 kHz 下就是 8 ms 以上的延遲 —— 這個專案
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 from scipy.signal import butter, iirnotch, sosfilt, tf2sos
 
@@ -98,6 +100,9 @@ class MicDenoiser:
         self._hum_hz = 0.0            # 0 = 不切哼聲;常用 50 或 60
         self._sos: np.ndarray | None = None
         self._zi: np.ndarray | None = None
+        # _sos 與 _zi 必須成對更換:控制執行緒改參數時音訊回呼可能正在濾波,
+        # 列數對不上 sosfilt 會丟例外,串流就中止了
+        self._lock = threading.Lock()
 
         # 閘門
         self.gate_enabled = True
@@ -216,13 +221,10 @@ class MicDenoiser:
             b, a = iirnotch(freq, q, fs=self.samplerate)
             sections.append(tf2sos(b, a))
 
-        if not sections:
-            self._sos = None
-            self._zi = None
-            return
-
-        self._sos = np.concatenate(sections, axis=0)
-        self._zi = self._fresh_state()
+        sos = np.concatenate(sections, axis=0) if sections else None
+        with self._lock:                # 係數在鎖外算好,鎖裡只做交換
+            self._sos = sos
+            self._zi = self._fresh_state()
 
     def _fresh_state(self) -> np.ndarray | None:
         """濾波器的初始狀態,一律從靜止開始。
@@ -237,7 +239,8 @@ class MicDenoiser:
 
     def reset(self) -> None:
         self._gain = 1.0
-        self._zi = self._fresh_state()
+        with self._lock:
+            self._zi = self._fresh_state()
         # 偵測結果不清掉 —— 換一首歌不代表電源環境變了,重學只是白白
         # 讓電流聲再響幾秒。真的要重學就把 auto_hum 關掉再打開。
         self._auto_fill = 0
@@ -369,9 +372,10 @@ class MicDenoiser:
         raw = np.asarray(block[:, 0] if block.ndim > 1 else block,
                          dtype=np.float64) if self.auto_hum else None
 
-        if self._sos is not None:
-            out, self._zi = sosfilt(self._sos, out, axis=0, zi=self._zi)
-            out = out.astype(np.float32, copy=False)
+        with self._lock:
+            if self._sos is not None:
+                out, self._zi = sosfilt(self._sos, out, axis=0, zi=self._zi)
+                out = out.astype(np.float32, copy=False)
 
         level = float(np.sqrt(np.mean(np.square(out)))) if frames else 0.0
         level_db = _epsilon_db(level)

@@ -28,18 +28,18 @@ namespace KTISV.iOS
             var scoped = url.StartAccessingSecurityScopedResource();
             try
             {
-                var file = new AVAudioFile(url, out var error);
+                using var file = new AVAudioFile(url, out var error);
                 if (error is not null) throw new InvalidOperationException(error.LocalizedDescription);
 
-                var target = new AVAudioFormat(AVAudioCommonFormat.PCMFloat32, targetRate, 2, false);
-                var converter = new AVAudioConverter(file.ProcessingFormat, target);
+                using var target = new AVAudioFormat(AVAudioCommonFormat.PCMFloat32, targetRate, 2, false);
+                using var converter = new AVAudioConverter(file.ProcessingFormat, target);
 
                 var total = (long)(file.Length * targetRate / file.ProcessingFormat.SampleRate);
                 var result = new float[total * 2 + 4096];
                 var written = 0L;
                 const uint Chunk = 8192;
-                var input = new AVAudioPcmBuffer(file.ProcessingFormat, Chunk);
-                var output = new AVAudioPcmBuffer(target, (uint)(Chunk * targetRate / file.ProcessingFormat.SampleRate) + 64);
+                using var input = new AVAudioPcmBuffer(file.ProcessingFormat, Chunk);
+                using var output = new AVAudioPcmBuffer(target, (uint)(Chunk * targetRate / file.ProcessingFormat.SampleRate) + 64);
 
                 while (file.FramePosition < file.Length)
                 {

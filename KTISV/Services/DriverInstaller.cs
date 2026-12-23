@@ -34,6 +34,9 @@ namespace KTISV.Services
         /// <summary>是否備妥 nefconw.exe(建立裝置節點必需)。</summary>
         public bool HasNefcon { get; private set; }
 
+        /// <summary>腳本剛啟用測試簽章、需要重新開機(install-driver.ps1 的結束碼)。</summary>
+        public const int ExitRebootRequired = 10;
+
         public DriverInstaller() => Refresh();
 
         public void Refresh()
@@ -96,7 +99,7 @@ namespace KTISV.Services
             {
                 var exitCode = await RunPowerShellAsync(extraArgs, logPath, elevate);
                 var log = File.Exists(logPath) ? await File.ReadAllTextAsync(logPath) : "";
-                return Interpret(exitCode, log);
+                return Interpret(exitCode, log, uninstall: extraArgs.Contains("-Uninstall"));
             }
             catch (OperationCanceledException)
             {
@@ -176,8 +179,11 @@ namespace KTISV.Services
         private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
 
         /// <summary>把腳本的結束碼翻成使用者看得懂的說明(對應 driver\README.md)。</summary>
-        private static DriverInstallResult Interpret(int exitCode, string log) => exitCode switch
+        private static DriverInstallResult Interpret(int exitCode, string log, bool uninstall) => exitCode switch
         {
+            0 when uninstall => new DriverInstallResult(true, 0,
+                L.T("驅動已移除。建議重新開機讓變更完全生效。"), log),
+
             0 => new DriverInstallResult(true, 0,
                 L.T("驅動安裝完成。KTISV 會重新掃描裝置;Discord 的輸入請選「Virtual Mic」。"), log),
 
@@ -203,6 +209,15 @@ namespace KTISV.Services
             9 => new DriverInstallResult(false, 9,
                 L.T("裝置已建立但無法正常啟動,通常是簽章未被系統接受。建議改用 VB-CABLE。"),
                 log, SignatureRejected: true),
+
+            ExitRebootRequired => new DriverInstallResult(false, exitCode,
+                L.T("測試簽章已啟用,請重新開機後再安裝一次驅動。"), log),
+
+            11 => new DriverInstallResult(false, 11,
+                L.T("無法啟用測試簽章模式(Secure Boot 開啟時 Windows 會拒絕)。建議改用 VB-CABLE。"), log),
+
+            _ when uninstall => new DriverInstallResult(false, exitCode,
+                L.F("驅動移除失敗(結束碼 {0})。詳見記錄。", exitCode), log),
 
             _ => new DriverInstallResult(false, exitCode,
                 L.F("驅動安裝失敗(結束碼 {0})。詳見記錄。", exitCode), log),

@@ -38,8 +38,14 @@ namespace KTISV
                     var viewModel = _viewModel;
                     _viewModel = null;
                     e.Cancel = true;                       // 先讓引擎行程收尾
-                    await viewModel.DisposeAsync();
-                    desktop.Shutdown();
+                    try
+                    {
+                        await viewModel.DisposeAsync();
+                    }
+                    finally
+                    {
+                        desktop.Shutdown();                // 收尾出錯也要能結束程式
+                    }
                 };
             }
 

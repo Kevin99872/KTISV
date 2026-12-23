@@ -15,6 +15,7 @@ namespace KTISV.Services
     public sealed partial class EngineProcess : IDisposable
     {
         private Process? _process;
+        private bool _disposed;
 
         public int Port { get; private set; }
         public string Token { get; private set; } = "";
@@ -54,6 +55,8 @@ namespace KTISV.Services
             var lastError = "";
             foreach (var spec in LaunchSpecs(packaged))
             {
+                // 啟動途中就關閉程式:不要再換下一個直譯器生出沒人收的行程
+                ObjectDisposedException.ThrowIf(_disposed, this);
                 try
                 {
                     if (await TryStartAsync(spec, cancellation))
@@ -233,6 +236,10 @@ namespace KTISV.Services
             }
         }
 
-        public void Dispose() => StopProcess();
+        public void Dispose()
+        {
+            _disposed = true;
+            StopProcess();
+        }
     }
 }

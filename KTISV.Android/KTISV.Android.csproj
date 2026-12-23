@@ -8,6 +8,8 @@
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- .NET 預設只打 arm64 與 x64;minSdk 24 的機器裡還有 32 位元 ARM 的,少了這份會「無法安裝應用程式」 -->
+    <RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <Import Project="..\KTISV.Mobile.Shared.props" />

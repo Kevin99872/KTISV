@@ -6,11 +6,12 @@ public sealed class LevelMeter(int sampleRate)
     public const double FloorDb = -72.0;
 
     private double _rmsSq, _holdTimer;
+    private int _clipped;       // 音訊執行緒設、計時器執行緒取走,要原子操作
 
     public double PeakDb { get; private set; } = FloorDb;
     public double RmsDb { get; private set; } = FloorDb;
     public double HoldDb { get; private set; } = FloorDb;
-    public bool Clipped { get; private set; }
+    public bool Clipped => Volatile.Read(ref _clipped) != 0;
 
     private static double ToDb(double lin) => lin <= 1e-9 ? FloorDb : Math.Max(FloorDb, 20 * Math.Log10(lin));
 
@@ -26,7 +27,7 @@ public sealed class LevelMeter(int sampleRate)
             if (a > peak) peak = a;
             sum += (double)v * v;
         }
-        if (peak >= 0.999) Clipped = true;
+        if (peak >= 0.999) Volatile.Write(ref _clipped, 1);
 
         var peakDb = ToDb(peak);
         PeakDb = peakDb >= PeakDb ? peakDb : Math.Max(FloorDb, PeakDb - 26.0 * dt);
@@ -46,8 +47,7 @@ public sealed class LevelMeter(int sampleRate)
     /// <summary>取走目前的讀數並清掉削波旗標(與桌面引擎的 snapshot 一致)。</summary>
     public object Snapshot()
     {
-        var clip = Clipped;
-        Clipped = false;
+        var clip = Interlocked.Exchange(ref _clipped, 0) != 0;
         return new { rms = Math.Round(RmsDb, 1), peak = Math.Round(PeakDb, 1),
                      hold = Math.Round(HoldDb, 1), clip };
     }

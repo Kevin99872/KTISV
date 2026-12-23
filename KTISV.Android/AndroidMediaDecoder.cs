@@ -24,7 +24,22 @@ namespace KTISV.Android
         private DecodedMedia Decode(string source, int targetRate, IProgress<double>? progress,
                                     CancellationToken cancellation)
         {
+            // Java 端的 MediaExtractor / MediaCodec 要呼叫 Release() 才會放掉原生資源;
+            // C# 的 Dispose() 只釋放 JNI 參照。解碼器實例有限,漏掉幾次就開不出新的。
             using var extractor = new MediaExtractor();
+            try
+            {
+                return Decode(extractor, source, targetRate, progress, cancellation);
+            }
+            finally
+            {
+                extractor.Release();
+            }
+        }
+
+        private DecodedMedia Decode(MediaExtractor extractor, string source, int targetRate,
+                                    IProgress<double>? progress, CancellationToken cancellation)
+        {
             if (source.StartsWith("content://", StringComparison.OrdinalIgnoreCase))
                 extractor.SetDataSource(context, global::Android.Net.Uri.Parse(source)!, null);
             else
@@ -47,65 +62,72 @@ namespace KTISV.Android
             var durationUs = format.ContainsKey(MediaFormat.KeyDuration) ? format.GetLong(MediaFormat.KeyDuration) : 0;
 
             using var codec = MediaCodec.CreateDecoderByType(mime)!;
-            codec.Configure(format, null, null, MediaCodecConfigFlags.None);
-            codec.Start();
-
             var pcm = new List<short>(1 << 20);
-            var info = new MediaCodec.BufferInfo();
-            var inputDone = false;
-            var outputDone = false;
             var channels = format.GetInteger(MediaFormat.KeyChannelCount);
             var rate = format.GetInteger(MediaFormat.KeySampleRate);
-
-            while (!outputDone)
+            try
             {
-                cancellation.ThrowIfCancellationRequested();
+                codec.Configure(format, null, null, MediaCodecConfigFlags.None);
+                codec.Start();
 
-                if (!inputDone)
+                var info = new MediaCodec.BufferInfo();
+                var inputDone = false;
+                var outputDone = false;
+
+                while (!outputDone)
                 {
-                    var idx = codec.DequeueInputBuffer(10_000);
-                    if (idx >= 0)
+                    cancellation.ThrowIfCancellationRequested();
+
+                    if (!inputDone)
                     {
-                        var buf = codec.GetInputBuffer(idx)!;
-                        var size = extractor.ReadSampleData(buf, 0);
-                        if (size < 0)
+                        var idx = codec.DequeueInputBuffer(10_000);
+                        if (idx >= 0)
                         {
-                            codec.QueueInputBuffer(idx, 0, 0, 0, MediaCodecBufferFlags.EndOfStream);
-                            inputDone = true;
-                        }
-                        else
-                        {
-                            codec.QueueInputBuffer(idx, 0, size, extractor.SampleTime, 0);
-                            extractor.Advance();
-                            if (durationUs > 0)
-                                progress?.Report(Math.Clamp(extractor.SampleTime / (double)durationUs, 0, 1) * 0.9);
+                            var buf = codec.GetInputBuffer(idx)!;
+                            var size = extractor.ReadSampleData(buf, 0);
+                            if (size < 0)
+                            {
+                                codec.QueueInputBuffer(idx, 0, 0, 0, MediaCodecBufferFlags.EndOfStream);
+                                inputDone = true;
+                            }
+                            else
+                            {
+                                codec.QueueInputBuffer(idx, 0, size, extractor.SampleTime, 0);
+                                extractor.Advance();
+                                if (durationUs > 0)
+                                    progress?.Report(Math.Clamp(extractor.SampleTime / (double)durationUs, 0, 1) * 0.9);
+                            }
                         }
                     }
-                }
 
-                var outIdx = codec.DequeueOutputBuffer(info, 10_000);
-                if (outIdx >= 0)
-                {
-                    if (info.Size > 0)
+                    var outIdx = codec.DequeueOutputBuffer(info, 10_000);
+                    if (outIdx >= 0)
                     {
-                        var buf = codec.GetOutputBuffer(outIdx)!;
-                        buf.Position(info.Offset);
-                        buf.Limit(info.Offset + info.Size);
-                        var shorts = new short[info.Size / 2];
-                        buf.AsShortBuffer()!.Get(shorts);
-                        pcm.AddRange(shorts);
+                        if (info.Size > 0)
+                        {
+                            var buf = codec.GetOutputBuffer(outIdx)!;
+                            buf.Position(info.Offset);
+                            buf.Limit(info.Offset + info.Size);
+                            var shorts = new short[info.Size / 2];
+                            buf.AsShortBuffer()!.Get(shorts);
+                            pcm.AddRange(shorts);
+                        }
+                        codec.ReleaseOutputBuffer(outIdx, false);
+                        if ((info.Flags & MediaCodecBufferFlags.EndOfStream) != 0) outputDone = true;
                     }
-                    codec.ReleaseOutputBuffer(outIdx, false);
-                    if ((info.Flags & MediaCodecBufferFlags.EndOfStream) != 0) outputDone = true;
+                    else if (outIdx == (int)MediaCodecInfoState.OutputFormatChanged)
+                    {
+                        var changed = codec.OutputFormat;
+                        channels = changed.GetInteger(MediaFormat.KeyChannelCount);
+                        rate = changed.GetInteger(MediaFormat.KeySampleRate);
+                    }
                 }
-                else if (outIdx == (int)MediaCodecInfoState.OutputFormatChanged)
-                {
-                    var changed = codec.OutputFormat;
-                    channels = changed.GetInteger(MediaFormat.KeyChannelCount);
-                    rate = changed.GetInteger(MediaFormat.KeySampleRate);
-                }
+                codec.Stop();
             }
-            codec.Stop();
+            finally
+            {
+                codec.Release();
+            }
 
             progress?.Report(0.95);
             var stereo = ToStereoFloat(pcm, channels, rate, targetRate);

@@ -167,8 +167,9 @@ class SpectralCenterSeparator:
             self._ready = np.concatenate(
                 [self._ready, self._accum[:self.hop] / self._ola_gain], axis=0)
 
-            self._accum = np.concatenate(
-                [self._accum[self.hop:], np.zeros((self.hop, 2))], axis=0)
+            # 就地左移,免得每一幀都在音訊回呼裡重新配置累加器
+            self._accum[:-self.hop] = self._accum[self.hop:]
+            self._accum[-self.hop:] = 0.0
             self._in_buffer = self._in_buffer[self.hop:]
 
         if len(self._ready) >= frames:

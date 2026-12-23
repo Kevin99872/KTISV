@@ -81,6 +81,10 @@ Source: "..\driver\*"; DestDir: "{app}\driver"; \
     Excludes: "fetch-driver.ps1"; \
     Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
+; 授權聲明跟著安裝檔走(驅動的授權檔在上面的 driver\* 裡)
+Source: "..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\KTISV\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 Name: "{group}\移除 {#AppName}"; Filename: "{uninstallexe}"
@@ -95,14 +99,23 @@ Filename: "{app}\{#AppExeName}"; Description: "立即啟動 {#AppName}"; \
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Hint: String;
 begin
-  if CurStep = ssPostInstall then
+  // 靜默安裝時不跳對話框,否則自動化安裝會卡在這裡
+  if (CurStep = ssPostInstall) and not WizardSilent then
   begin
+    // 沒跑過 fetch-driver.ps1 打出來的安裝檔裝不了內建驅動,別亂承諾
+    if FileExists(ExpandConstant('{app}\driver\nefconw.exe')) then
+      Hint := '幫你安裝內建的虛擬音效卡驅動(需要系統管理員權限)。'
+    else
+      Hint := '引導你安裝 VB-CABLE。';
+
     MsgBox('安裝完成。' + #13#10 + #13#10 +
            'KTISV 現在就能使用 —— 耳機那一路完全正常。' + #13#10 + #13#10 +
            '若要把混音送進 Discord,還需要一個「虛擬麥克風」。' + #13#10 +
            '第一次開啟 KTISV 時會自動偵測,沒有的話會跳出設定精靈' + #13#10 +
-           '幫你安裝內建的虛擬音效卡驅動(需要系統管理員權限)。',
+           Hint,
            mbInformation, MB_OK);
   end;
 end;
@@ -110,16 +123,26 @@ end;
 // 解除安裝時把驅動一併移除 —— 但要先問。
 //
 // 使用者可能是為了別的軟體才留著這張虛擬音效卡,而且移除驅動需要提權,
-// 不該無聲進行。腳本不存在(沒打包驅動的版本)時整段跳過。
+// 不該無聲進行。靜默解除安裝時保留驅動;沒打包驅動的版本(只有腳本、
+// 沒有 .inf)時整段跳過。
+function HasDriverInf: Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := FindFirst(ExpandConstant('{app}\driver\*.inf'), FindRec);
+  if Result then
+    FindClose(FindRec);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ScriptPath: String;
   ResultCode: Integer;
 begin
-  if CurUninstallStep = usUninstall then
+  if (CurUninstallStep = usUninstall) and not UninstallSilent then
   begin
     ScriptPath := ExpandConstant('{app}\driver\install-driver.ps1');
-    if FileExists(ScriptPath) then
+    if FileExists(ScriptPath) and HasDriverInf then
     begin
       if MsgBox('要一併移除 KTISV 安裝的虛擬音效卡驅動嗎?' + #13#10 + #13#10 +
                 '若其他軟體也在用這張虛擬音效卡,請選「否」保留。' + #13#10 +
@@ -127,10 +150,15 @@ begin
                 mbConfirmation, MB_YESNO) = IDYES then
       begin
         // runas:解除安裝程式本身是 lowest 權限,這一步要單獨提權。
-        ShellExec('runas', 'powershell.exe',
+        // 拒絕 UAC 或腳本失敗要讓使用者知道:腳本馬上就要跟著被刪掉了。
+        if (not ShellExec('runas', 'powershell.exe',
                   '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath +
                   '" -DriverPath "' + ExpandConstant('{app}\driver') + '" -Uninstall',
-                  '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+                  '', SW_HIDE, ewWaitUntilTerminated, ResultCode))
+           or (ResultCode <> 0) then
+          MsgBox('虛擬音效卡驅動沒有移除成功。' + #13#10 + #13#10 +
+                 '需要的話請到「裝置管理員 → 音效、視訊及遊戲控制器」手動解除安裝。',
+                 mbError, MB_OK);
       end;
     end;
   end;

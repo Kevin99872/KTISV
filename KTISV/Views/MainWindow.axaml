@@ -107,6 +107,21 @@
                 </StackPanel>
             </Border>
 
+            <!-- ══ 引擎起不來 / 斷線:直接告訴使用者下一步 ══════════════ -->
+            <Border DockPanel.Dock="Top" Background="{DynamicResource Ktisv.WarnBg}" Padding="16,10"
+                    IsVisible="{Binding EngineProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Warn}"
+                               TextWrapping="Wrap" Text="{Binding EngineProblem}"/>
+                    <SelectableTextBlock FontSize="11.5" TextWrapping="Wrap" MaxHeight="80"
+                                         Foreground="{DynamicResource Ktisv.TextMuted}"
+                                         Text="{Binding EngineProblemDetail}"/>
+                    <Button Content="{l:Tr '重試'}" HorizontalAlignment="Left"
+                            IsVisible="{Binding CanRetryEngine}"
+                            Command="{Binding RetryEngineCommand}"/>
+                </StackPanel>
+            </Border>
+
             <!-- ══ 分頁 ═══════════════════════════════════════════════ -->
             <TabControl Classes="main" SelectedIndex="{Binding SelectedTabIndex}">
                 <TabItem Header="{l:Tr '  YouTube 搜尋'}">

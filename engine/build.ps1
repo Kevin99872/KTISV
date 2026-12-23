@@ -46,13 +46,20 @@ try {
 
     # 內建的自訓模型(engine\models\*.onnx)跟著引擎一起發佈。
     # 不走 PyInstaller 的 datas:那會把 55 MB 塞進 _internal,換模型還得重跑整個分析。
+    # .npz(melband_core.onnx 的常數)與 .onnx.data(外部權重)是模型的一部分,要一起複製。
     $modelSrc = Join-Path $engine "models"
     $modelDst = Join-Path $engine "dist\ktisv-engine\models"
-    if (Test-Path $modelSrc) {
+    if (Test-Path (Join-Path $modelSrc "*.onnx")) {
+        $core = Join-Path $modelSrc "melband_core.onnx"
+        if ((Test-Path $core) -and -not (Test-Path (Join-Path $modelSrc "melband_core.npz"))) {
+            throw "有 melband_core.onnx 但缺 melband_core.npz,打包出來的模型不能用。"
+        }
         New-Item -ItemType Directory -Force $modelDst | Out-Null
-        Get-ChildItem $modelDst -Filter *.onnx -ErrorAction SilentlyContinue | Remove-Item -Force
-        Copy-Item (Join-Path $modelSrc "*.onnx") $modelDst -Force
-        Write-Host "已複製內建模型:$((Get-ChildItem $modelDst -Filter *.onnx).Name -join ', ')" -ForegroundColor Cyan
+        foreach ($pattern in "*.onnx", "*.npz", "*.onnx.data") {
+            Get-ChildItem $modelDst -Filter $pattern -ErrorAction SilentlyContinue | Remove-Item -Force
+            Copy-Item (Join-Path $modelSrc $pattern) $modelDst -Force
+        }
+        Write-Host "已複製內建模型:$((Get-ChildItem $modelDst -File).Name -join ', ')" -ForegroundColor Cyan
     }
 
     $exe = Join-Path $engine "dist\ktisv-engine\ktisv-engine.exe"

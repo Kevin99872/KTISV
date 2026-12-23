@@ -63,7 +63,7 @@
 
                             <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
                                        IsVisible="{Binding !CanInstallBundledDriver}"
-                                       Text="{l:Tr 'driver 資料夾裡的驅動檔還沒備齊(需要 .inf 與 nefconw.exe)。請依該資料夾的 README.md 執行 fetch-driver.ps1 下載後,再重新開啟這個精靈。'}"/>
+                                       Text="{l:Tr '這個版本沒有附完整的內建驅動,請改用上面的 VB-CABLE。(從原始碼建置的開發者:執行 driver\fetch-driver.ps1 後重新開啟這個精靈。)'}"/>
                             <Button Content="{l:Tr '開啟專案頁面'}" HorizontalAlignment="Left"
                                     IsVisible="{Binding !CanInstallBundledDriver}"
                                     Command="{Binding OpenUrlCommand}"

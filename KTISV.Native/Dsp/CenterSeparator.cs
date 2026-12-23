@@ -10,7 +10,10 @@ public enum SeparationMode { Off, RemoveVocals, IsolateVocals, Silence }
 public sealed class CenterSeparator
 {
     private readonly int _sampleRate;
-    private Biquad _low, _high;
+    private Biquad _low, _high;     // 只有音訊執行緒能碰
+    private Coefficients _coefficients = null!;
+
+    private sealed record Coefficients(BiquadCoefficients Low, BiquadCoefficients High);
     private double _lowCut = 180, _highCut = 9000;
 
     public CenterSeparator(int sampleRate)
@@ -34,11 +37,10 @@ public sealed class CenterSeparator
         set { _highCut = Math.Clamp(value, 2000, _sampleRate * 0.45); Rebuild(); }
     }
 
-    private void Rebuild()
-    {
-        _low = new Biquad(BiquadCoefficients.LowPass(_lowCut, _sampleRate));
-        _high = new Biquad(BiquadCoefficients.HighPass(_highCut, _sampleRate));
-    }
+    // 整組換參考(原子操作),音訊執行緒下一塊才套用;濾波器狀態保留,調分頻點不爆音
+    private void Rebuild() => Volatile.Write(ref _coefficients, new Coefficients(
+        BiquadCoefficients.LowPass(_lowCut, _sampleRate),
+        BiquadCoefficients.HighPass(_highCut, _sampleRate)));
 
     public static SeparationMode FromFlags(bool removeVocals, bool removeInstrumental) =>
         (removeVocals, removeInstrumental) switch
@@ -51,10 +53,14 @@ public sealed class CenterSeparator
 
     public void Process(Span<float> stereo)
     {
-        if (Mode == SeparationMode.Off || Strength <= 0) return;
-        if (Mode == SeparationMode.Silence) { stereo.Clear(); return; }
-
+        var mode = Mode;            // 區塊中途被 UI 執行緒改掉時,整塊仍用同一個模式
         var s = Strength;
+        if (mode == SeparationMode.Off || s <= 0) return;
+        if (mode == SeparationMode.Silence) { stereo.Clear(); return; }
+
+        var coefficients = Volatile.Read(ref _coefficients);
+        _low.C = coefficients.Low;
+        _high.C = coefficients.High;
         for (var n = 0; n < stereo.Length / 2; n++)
         {
             double l = stereo[2 * n], r = stereo[2 * n + 1];
@@ -65,7 +71,7 @@ public sealed class CenterSeparator
             var band = mid - midLow - midHigh;
 
             double wetL, wetR;
-            if (Mode == SeparationMode.RemoveVocals)
+            if (mode == SeparationMode.RemoveVocals)
             {
                 var keep = midLow + midHigh;
                 wetL = side + keep;

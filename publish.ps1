@@ -51,6 +51,9 @@ dotnet publish @publishArgs
 if ($LASTEXITCODE -ne 0) { Write-Host "前端發佈失敗。" -ForegroundColor Red; exit 1 }
 
 $pub = Join-Path $root "KTISV\bin\Release\net10.0\win-x64\publish"
+# 授權聲明要跟著每一種散布形式走(免安裝 zip 就是把這個資料夾壓起來)
+Copy-Item (Join-Path $root "NOTICE.md") (Join-Path $pub "NOTICE.md") -Force
+Copy-Item (Join-Path $root "KTISV\LICENSE") (Join-Path $pub "LICENSE.txt") -Force
 Write-Host "`n完成。整包在:" -ForegroundColor Green
 Write-Host "  $pub"
 Write-Host "`n把整個 publish 資料夾壓成 zip 就能散布。對方解壓後雙擊 KTISV.exe 即可,"

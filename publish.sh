@@ -33,6 +33,9 @@ dotnet publish "$root/KTISV/KTISV.csproj" -c Release -r "$rid" --self-contained 
 
 pub="$root/KTISV/bin/Release/net10.0/$rid/publish"
 chmod +x "$pub/KTISV" "$pub/engine-bin/ktisv-engine" 2>/dev/null || true
+# 授權聲明要跟著散布出去
+cp "$root/NOTICE.md" "$pub/NOTICE.md"
+cp "$root/KTISV/LICENSE" "$pub/LICENSE"
 
 echo
 echo "[3/3] 壓縮…"

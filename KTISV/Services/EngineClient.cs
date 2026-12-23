@@ -35,6 +35,7 @@ namespace KTISV.Services
         private CancellationTokenSource? _cancellation;
         private Task? _readerTask;
         private int _nextId;
+        private volatile bool _closed;
         private readonly SemaphoreSlim _writeLock = new(1, 1);
 
         public bool IsConnected => _tcp?.Connected == true;
@@ -72,10 +73,26 @@ namespace KTISV.Services
                 TaskCreationOptions.RunContinuationsAsynchronously);
             _pending[id] = tcs;
 
+            // 讀取迴圈已經結束的話不會再有人回應,這筆等下去就是永遠
+            if (_closed)
+            {
+                _pending.TryRemove(id, out _);
+                throw new IOException(L.T("引擎連線已中斷。"));
+            }
+
             var payload = JsonSerializer.Serialize(
                 new { id, cmd = command, args = args ?? new { } }, JsonOptions);
 
-            await _writeLock.WaitAsync(cancellation);
+            try
+            {
+                await _writeLock.WaitAsync(cancellation);
+            }
+            catch
+            {
+                _pending.TryRemove(id, out _);
+                throw;
+            }
+
             try
             {
                 await _writer.WriteAsync(payload.AsMemory(), cancellation);
@@ -146,6 +163,7 @@ namespace KTISV.Services
             }
             finally
             {
+                _closed = true;   // 要在清點 _pending 之前
                 foreach (var (_, tcs) in _pending)
                     tcs.TrySetException(failure ?? new IOException(L.T("引擎連線已中斷。")));
                 _pending.Clear();
@@ -197,7 +215,7 @@ namespace KTISV.Services
                 {
                     var message = root.TryGetProperty("error", out var e)
                         ? e.GetString() ?? L.T("未知的錯誤") : L.T("未知的錯誤");
-                    tcs.TrySetException(new EngineCommandException(L.T("引擎"), message));
+                    tcs.TrySetException(new EngineCommandException(L.T("引擎"), L.FromEngine(message)));
                 }
             }
         }
@@ -214,7 +232,14 @@ namespace KTISV.Services
                 // 關閉時的逾時無所謂
             }
 
-            _writer?.Dispose();
+            try
+            {
+                _writer?.Dispose();
+            }
+            catch (Exception)
+            {
+                // Dispose 會順手 flush,對方已斷線時會拋;socket 還是要關
+            }
             _stream?.Dispose();
             _tcp?.Dispose();
             _cancellation?.Dispose();

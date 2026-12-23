@@ -66,7 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         session.wait()
     except KeyboardInterrupt:
-        session.shutdown()
+        pass
+    # shutdown 指令是在 daemon 執行緒上做的:這裡再叫一次,等它收完子行程才結束
+    session.shutdown()
     return 0
 
 

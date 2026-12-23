@@ -40,9 +40,27 @@ namespace KTISV.Controls
         private static IBrush UnplayedBrush => AppTheme.Controls.Unplayed;
         private static IBrush VocalPlayedBrush => AppTheme.Controls.Vocal;
         private static IBrush VocalUnplayedBrush => AppTheme.Controls.VocalUnplayed;
-        private static IPen CenterPen => new Pen(AppTheme.Controls.Idle, 1);
-        private static IPen PlayheadPen => new Pen(AppTheme.Controls.Strong, 2);
-        private static IPen HoverPen => new Pen(new SolidColorBrush(Color.FromArgb(0x80, AppTheme.Controls.Ink.R, AppTheme.Controls.Ink.G, AppTheme.Controls.Ink.B)), 1);
+
+        // 播放中與滑鼠移動時一直重畫,畫筆依調色盤快取,換佈景才重建
+        private sealed record PenSet(ControlPalette Palette, IPen Center, IPen Playhead, IPen Hover);
+
+        private static PenSet? _pens;
+
+        private static PenSet Pens
+        {
+            get
+            {
+                var p = AppTheme.Controls;
+                if (_pens is null || !ReferenceEquals(_pens.Palette, p))
+                {
+                    _pens = new PenSet(p,
+                        new Pen(p.Idle, 1),
+                        new Pen(p.Strong, 2),
+                        new Pen(new SolidColorBrush(Color.FromArgb(0x80, p.Ink.R, p.Ink.G, p.Ink.B)), 1));
+                }
+                return _pens;
+            }
+        }
 
         private const double BarWidth = 2.0;
         private const double BarGap = 1.0;
@@ -100,7 +118,7 @@ namespace KTISV.Controls
             if (peaks is null || peaks.Count == 0)
             {
                 // 還沒有波形(沒載入):退化成一條細軌道,仍可顯示進度
-                context.DrawLine(CenterPen, new Point(0, mid), new Point(w, mid));
+                context.DrawLine(Pens.Center, new Point(0, mid), new Point(w, mid));
                 if (playX > 0)
                     context.DrawRectangle(PlayedBrush, null, new Rect(0, mid - 1.5, playX, 3), 1.5, 1.5);
             }
@@ -115,11 +133,11 @@ namespace KTISV.Controls
             }
 
             if (_hoverX is { } hover && !_dragging)
-                context.DrawLine(HoverPen, new Point(hover, 2), new Point(hover, h - 2));
+                context.DrawLine(Pens.Hover, new Point(hover, 2), new Point(hover, h - 2));
             if (Maximum > 0)
             {
                 var x = Math.Clamp(playX, 1, w - 1);
-                context.DrawLine(PlayheadPen, new Point(x, 1), new Point(x, h - 1));
+                context.DrawLine(Pens.Playhead, new Point(x, 1), new Point(x, h - 1));
             }
         }
 

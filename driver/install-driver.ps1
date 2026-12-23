@@ -137,6 +137,37 @@ function Get-HardwareIdFromInf($infPath) {
     return $null
 }
 
+# ── 找裝置節點 ──────────────────────────────────────────────────────────
+function Find-DeviceNode {
+    # 不能拿硬體 ID 去比對 InstanceId。
+    #
+    # nefconw 建立的是 root 列舉節點,InstanceId 長得像 ROOT\MEDIA\0001 ——
+    # 裡面**不含**硬體 ID 字串。舊版用 `InstanceId -like "*VirtualAudioDriver*"`
+    # 永遠比不中(而且 .Replace('Root\','') 區分大小寫,INF 給的是大寫 ROOT\,
+    # 連取代都沒發生),於是走到「找不到」那一支再落到 exit 0 ——
+    # 核心明明拒絕載入,卻回報安裝成功。
+    #
+    # 硬體 ID 是裝置的**屬性**,要從 DEVPKEY_Device_HardwareIds 讀。
+    # 只掃 root 列舉的節點。整個 MEDIA 類別在一般筆電上有四五十個裝置,
+    # 對每一個呼叫 Get-PnpDeviceProperty 要跑好幾分鐘(實測會直接卡住);
+    # 而 nefconw 建立的虛擬裝置一定掛在 ROOT\ 底下,這樣只剩個位數個候選。
+    # -PresentOnly:移除過的裝置會留下幽靈節點,那不算數。
+    $roots = Get-PnpDevice -Class $MediaClassName -PresentOnly -ErrorAction SilentlyContinue |
+             Where-Object { $_.InstanceId -like "ROOT\*" }
+    # 比對時要去掉 ROOT\ 前綴再比。裝置屬性裡列的硬體 ID **不帶**列舉器前綴 ——
+    # 實測 VB-CABLE 的 ROOT\MEDIA\0000 節點列出來是 `VBAudioVACWDM`,
+    # 而 INF 給的是 `ROOT\VBAudioVACWDM`。直接 -eq 會永遠比不中。
+    $wanted = ($HardwareId -replace '^ROOT\\', '')
+    foreach ($cand in $roots) {
+        $ids = (Get-PnpDeviceProperty -InstanceId $cand.InstanceId `
+                    -KeyName "DEVPKEY_Device_HardwareIds" -ErrorAction SilentlyContinue).Data
+        if ($ids -and ($ids | Where-Object { ($_ -replace '^ROOT\\', '') -ieq $wanted })) {
+            return $cand
+        }
+    }
+    return $null
+}
+
 # ── 前置檢查 ────────────────────────────────────────────────────────────
 Write-Host ""
 Write-Host "== Virtual Audio Driver $(if ($Uninstall) { '移除' } else { '安裝' }) ==" -ForegroundColor Cyan
@@ -199,7 +230,10 @@ Write-Ok "找到 nefconw.exe"
 if ($Uninstall) {
     Write-Host ""
     Write-Step "移除裝置節點…"
-    & $nefcon.FullName --remove-device-node --hardware-id $HardwareId --class-guid $MediaClassGuid
+    # nefconw 是視窗子系統程式:不接管線的話 PowerShell 不會等它結束,
+    # $LASTEXITCODE 拿到的是上一個指令的值。
+    & $nefcon.FullName --remove-device-node --hardware-id $HardwareId --class-guid $MediaClassGuid |
+        Write-Host
     if ($LASTEXITCODE -ne 0) { Write-Warn "移除裝置節點回傳 $LASTEXITCODE(可能本來就不存在)" }
     else { Write-Ok "裝置節點已移除" }
 
@@ -209,7 +243,9 @@ if ($Uninstall) {
     if ($published -match "(oem\d+\.inf)[^`n]*`n[^`n]*$([regex]::Escape($infOriginal))") {
         $oem = $Matches[1]
         pnputil /delete-driver $oem /uninstall /force | Out-Null
-        Write-Ok "已刪除 $oem"
+        # 3010 = 成功,但要重新開機
+        if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 3010) { Write-Ok "已刪除 $oem" }
+        else { Write-Warn "刪除 $oem 失敗(結束碼 $LASTEXITCODE)" }
     } else {
         Write-Warn "在驅動存放區找不到對應項目(可能已移除)"
     }
@@ -242,13 +278,25 @@ if ($Uninstall) {
 }
 
 # ── 測試簽章(選用,有風險)─────────────────────────────────────────────
-if ($TestSigning) {
+# 本次開機已經是測試簽章模式的話,直接往下安裝;否則啟用後就停在這裡(結束碼 10)——
+# 重開機前核心仍會拒絕載入,繼續裝只會得到誤導人的 7 / 9。
+$testSigningActive = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control" `
+                          -ErrorAction SilentlyContinue).SystemStartOptions -match "TESTSIGNING"
+if ($TestSigning -and -not $testSigningActive) {
     Write-Host ""
     Write-Warn "正在啟用 Windows 測試簽章模式。"
     Write-Warn "這會降低系統安全性,且桌面右下角會出現浮水印。重開機後生效。"
-    bcdedit /set testsigning on | Out-Null
-    if ($LASTEXITCODE -eq 0) { Write-Ok "測試簽章已啟用(需重新開機)" }
-    else { Write-Err "無法啟用測試簽章(Secure Boot 開啟時會被拒絕)" }
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    bcdedit /set testsigning on 2>&1 | Out-Null
+    $bcdExit = $LASTEXITCODE
+    $ErrorActionPreference = $previousPreference
+    if ($bcdExit -ne 0) {
+        Write-Err "無法啟用測試簽章(Secure Boot 開啟時會被拒絕)"
+        exit 11
+    }
+    Write-Ok "測試簽章已啟用。請重新開機後再安裝一次驅動。"
+    exit 10
 }
 
 # ── 安裝 ────────────────────────────────────────────────────────────────
@@ -273,7 +321,8 @@ if ($certs) {
     Write-Step "匯入驅動發行者憑證…"
     foreach ($cert in $certs) {
         certutil -addstore -f TrustedPublisher $cert.FullName | Out-Null
-        Write-Ok "已加入受信任的發行者:$($cert.Name)"
+        if ($LASTEXITCODE -eq 0) { Write-Ok "已加入受信任的發行者:$($cert.Name)" }
+        else { Write-Warn "無法匯入 $($cert.Name)(結束碼 $LASTEXITCODE)" }
 
         if ($TrustRootCertificate) {
             Write-Host ""
@@ -310,7 +359,8 @@ finally {
 $lastLine = @($addOutput.Trim() -split "`n")[-1]
 if ($lastLine) { Write-Host $lastLine.Trim() -ForegroundColor DarkGray }
 
-if ($addExit -ne 0) {
+# 259 = 沒有需要更新的裝置(重裝時常見),3010 = 成功但要重新開機
+if ($addExit -notin 0, 259, 3010) {
     Write-Err "pnputil 失敗(結束碼 $addExit)"
     if ($addOutput -match "0x800B0109|signature|簽章") {
         Write-Host ""
@@ -325,47 +375,28 @@ if ($addExit -ne 0) {
 Write-Ok "驅動已加入存放區"
 
 # 3. 建立裝置節點
-Write-Step "建立裝置節點…"
-& $nefcon.FullName --create-device-node `
-    --hardware-id $HardwareId `
-    --class-name $MediaClassName `
-    --class-guid $MediaClassGuid
-if ($LASTEXITCODE -ne 0) {
-    Write-Err "建立裝置節點失敗(結束碼 $LASTEXITCODE)"
-    exit 8
+# 重裝時節點已經在了,再建一次會多出一張一模一樣的虛擬音效卡
+if (Find-DeviceNode) {
+    Write-Ok "裝置節點已存在,不重複建立"
+} else {
+    Write-Step "建立裝置節點…"
+    & $nefcon.FullName --create-device-node `
+        --hardware-id $HardwareId `
+        --class-name $MediaClassName `
+        --class-guid $MediaClassGuid |
+        Write-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Err "建立裝置節點失敗(結束碼 $LASTEXITCODE)"
+        exit 8
+    }
+    Write-Ok "裝置節點已建立"
 }
-Write-Ok "裝置節點已建立"
 
 # 4. 驗證
 Write-Step "驗證裝置是否出現…"
 Start-Sleep -Seconds 3
 
-# 不能拿硬體 ID 去比對 InstanceId。
-#
-# nefconw 建立的是 root 列舉節點,InstanceId 長得像 ROOT\MEDIA\0001 ——
-# 裡面**不含**硬體 ID 字串。舊版用 `InstanceId -like "*VirtualAudioDriver*"`
-# 永遠比不中(而且 .Replace('Root\','') 區分大小寫,INF 給的是大寫 ROOT\,
-# 連取代都沒發生),於是走到「找不到」那一支再落到 exit 0 ——
-# 核心明明拒絕載入,卻回報安裝成功。
-#
-# 硬體 ID 是裝置的**屬性**,要從 DEVPKEY_Device_HardwareIds 讀。
-# 只掃 root 列舉的節點。整個 MEDIA 類別在一般筆電上有四五十個裝置,
-# 對每一個呼叫 Get-PnpDeviceProperty 要跑好幾分鐘(實測會直接卡住);
-# 而 nefconw 建立的虛擬裝置一定掛在 ROOT\ 底下,這樣只剩個位數個候選。
-$device = $null
-$roots = Get-PnpDevice -Class $MediaClassName -ErrorAction SilentlyContinue |
-         Where-Object { $_.InstanceId -like "ROOT\*" }
-# 比對時要去掉 ROOT\ 前綴再比。裝置屬性裡列的硬體 ID **不帶**列舉器前綴 ——
-# 實測 VB-CABLE 的 ROOT\MEDIA\0000 節點列出來是 `VBAudioVACWDM`,
-# 而 INF 給的是 `ROOT\VBAudioVACWDM`。直接 -eq 會永遠比不中。
-$wanted = ($HardwareId -replace '^ROOT\\', '')
-foreach ($cand in $roots) {
-    $ids = (Get-PnpDeviceProperty -InstanceId $cand.InstanceId `
-                -KeyName "DEVPKEY_Device_HardwareIds" -ErrorAction SilentlyContinue).Data
-    if ($ids -and ($ids | Where-Object { ($_ -replace '^ROOT\\', '') -ieq $wanted })) {
-        $device = $cand; break
-    }
-}
+$device = Find-DeviceNode
 
 if (-not $device) {
     Write-Err "驅動已加入存放區,但系統中找不到對應的裝置節點。"

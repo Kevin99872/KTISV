@@ -51,7 +51,7 @@ from typing import Callable
 import numpy as np
 
 from ..paths import app_data_dir
-from . import ffmpeg
+from . import ffmpeg, procs
 from .separator import Stems
 
 
@@ -88,7 +88,8 @@ def list_models() -> list[dict]:
             full = os.path.join(folder, name)
             # 同資料夾的 Mel-Band 主體(melband_core.onnx + .npz)不是「混音 → 人聲 / 伴奏」模型,
             # 輸入輸出完全不同;列進來的話,它一旦是最新的檔案就會變成預設、分離直接失敗
-            if os.path.isfile(os.path.splitext(full)[0] + ".npz"):
+            if (os.path.isfile(os.path.splitext(full)[0] + ".npz")
+                    or name.lower() == "melband_core.onnx"):
                 continue
             try:
                 size = os.path.getsize(full)
@@ -192,11 +193,9 @@ def _gpu_probe(model_path: str, provider: str) -> bool:
         return True
     cmd, env = _probe_command(model_path, provider)
     try:
-        code = subprocess.run(
-            cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=_PROBE_TIMEOUT, check=False,
-            creationflags=0x08000000 if os.name == "nt" else 0,     # 不跳主控台視窗
-        ).returncode
+        with procs.child(cmd, env=env, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL) as proc:
+            code = proc.wait(timeout=_PROBE_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return False
     if code != 0:
@@ -410,7 +409,7 @@ def separate(path: str,
     # 模型是用某個取樣率訓練的,而 export.py 預設 44100。先照模型的取樣率
     # 推論,最後再轉成引擎要的取樣率 —— 不能拿 48k 的資料餵給 44.1k 訓的模型。
     model_sr = _model_samplerate(session)
-    audio = ffmpeg.decode_to_array(path, model_sr, channels)   # (n, ch)
+    audio = ffmpeg.decode_to_array(path, model_sr, channels, cancel=cancel)   # (n, ch)
     total = len(audio)
     if total == 0:
         raise OnnxSeparatorError("解碼後沒有音訊。")

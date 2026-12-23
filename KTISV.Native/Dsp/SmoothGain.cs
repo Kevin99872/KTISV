@@ -29,7 +29,8 @@ public sealed class SmoothGain
     {
         var frames = buffer.Length / channels;
         var start = _current;
-        if (start == Target)
+        var target = Target;        // 只讀一次:中途被改掉會讓增益直接跳到新值
+        if (start == target)
         {
             if (start == 1.0) return;
             var g = (float)start;
@@ -38,8 +39,8 @@ public sealed class SmoothGain
         }
 
         var maxStep = frames / _rampFrames;
-        var delta = Target - start;
-        var end = Math.Abs(delta) <= maxStep ? Target : start + Math.CopySign(maxStep, delta);
+        var delta = target - start;
+        var end = Math.Abs(delta) <= maxStep ? target : start + Math.CopySign(maxStep, delta);
         _current = end;
         for (var n = 0; n < frames; n++)
         {

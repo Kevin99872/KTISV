@@ -66,6 +66,10 @@ jobs:
         shell: pwsh
         run: |
           $pub = "KTISV/bin/Release/net10.0/win-x64/publish"
+          # publish.ps1 會放進去;少了就不該出貨
+          foreach ($name in "LICENSE.txt", "NOTICE.md") {
+            if (-not (Test-Path "$pub/$name")) { throw "portable zip is missing $name" }
+          }
           Compress-Archive -Path "$pub/*" -DestinationPath installer/Output/KTISV-win-x64-portable.zip
 
       - uses: actions/upload-artifact@v4
@@ -82,8 +86,8 @@ jobs:
         include:
           # 用較舊的 Ubuntu 打包:PyInstaller 的產物需要不低於打包機的 glibc
           - { name: linux-x64, os: ubuntu-22.04, rid: linux-x64 }
-          - { name: osx-arm64, os: macos-14, rid: osx-arm64 }
-          - { name: osx-x64, os: macos-13, rid: osx-x64 }
+          - { name: osx-arm64, os: macos-15, rid: osx-arm64 }
+          - { name: osx-x64, os: macos-15-intel, rid: osx-x64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -127,8 +131,44 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: dotnet workload install android
-      # 沒有簽章金鑰時產出的是 debug 簽章的 APK,可側載安裝,但不能上架
-      - run: dotnet publish KTISV.Android/KTISV.Android.csproj -c Release -o out
+      # 版本號由 tag 推出:v1.2.3 → 版本名稱 1.2.3、versionCode 1002003。
+      # versionCode 不遞增,Android 就不讓新版蓋掉舊版。手動執行(沒有 tag)時
+      # 沿用 csproj 裡的值。
+      #
+      # 簽章讀 repo secrets:ANDROID_KEYSTORE_BASE64、ANDROID_KEYSTORE_PASSWORD、
+      # ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD(沒給就同 keystore 密碼)。
+      # 沒設時用建置機臨時產生的 debug 金鑰:可側載,但每次都不同,
+      # 使用者要先解除安裝舊版才裝得上新版,也不能上架。
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})(-.*)?$ ]]; then
+              echo "::error::tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1
+            fi
+            code=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]}))
+            args+=("-p:ApplicationDisplayVersion=${GITHUB_REF_NAME#v}" "-p:ApplicationVersion=$code")
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            : "${KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD is not set}" "${KEY_ALIAS:?ANDROID_KEY_ALIAS is not set}"
+            export KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            # env: 前綴讓密碼不出現在命令列與建置紀錄裡
+            args+=("-p:AndroidKeyStore=true"
+                   "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore"
+                   "-p:AndroidSigningKeyAlias=$KEY_ALIAS"
+                   "-p:AndroidSigningStorePass=env:KEYSTORE_PASSWORD"
+                   "-p:AndroidSigningKeyPass=env:KEY_PASSWORD")
+          else
+            echo "::warning::no ANDROID_KEYSTORE_BASE64 secret - APK is debug-signed and cannot update a previous install"
+          fi
+          dotnet publish KTISV.Android/KTISV.Android.csproj -c Release -o out "${args[@]}"
       - run: cp out/*-Signed.apk KTISV-android.apk || cp "$(ls out/*.apk | head -1)" KTISV-android.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -137,7 +177,8 @@ jobs:
 
   ios:
     needs: native-tests
-    runs-on: macos-14
+    # .NET 10 的 iOS workload 需要 Xcode 26 以上
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

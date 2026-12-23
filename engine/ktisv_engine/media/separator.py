@@ -13,18 +13,23 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
+import shutil
+import struct
 import subprocess
 import sys
+import threading
+import time
 from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
 
 from ..paths import cache_dir
-from . import ffmpeg
+from . import ffmpeg, procs
 
 _CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 _PROGRESS_RE = re.compile(r"(\d+)%")
@@ -239,9 +244,20 @@ def separate(path: str,
 
     vocals_path, other_path = _locate_stems(out_root, model, path)
 
-    if not (vocals_path and other_path):
-        _run_demucs(path, out_root, model, exe, device, shifts, overlap,
-                    progress, cancel)
+    # 舊版直接寫進快取資料夾,中斷過的會留下「兩個檔案都在、但沒寫完」的結果
+    if not (vocals_path and other_path and _stems_intact(vocals_path, other_path)):
+        # 先輸出到暫存資料夾,整批完成才改名:快取只認「兩個檔案都在」,
+        # 寫到一半被中斷的半截音軌之後每次都會被當成分離好了
+        partial = out_root + ".partial"
+        shutil.rmtree(partial, ignore_errors=True)
+        try:
+            _run_demucs(path, partial, model, exe, device, shifts, overlap,
+                        progress, cancel)
+            if all(_locate_stems(partial, model, path)):
+                shutil.rmtree(out_root, ignore_errors=True)
+                os.replace(partial, out_root)
+        finally:
+            shutil.rmtree(partial, ignore_errors=True)
         vocals_path, other_path = _locate_stems(out_root, model, path)
 
     if not (vocals_path and other_path):
@@ -251,8 +267,8 @@ def separate(path: str,
     if progress:
         progress("載入分離結果", 0.95)
 
-    vocals = ffmpeg.decode_to_array(vocals_path, samplerate, 2)
-    instrumental = ffmpeg.decode_to_array(other_path, samplerate, 2)
+    vocals = ffmpeg.decode_to_array(vocals_path, samplerate, 2, cancel=cancel)
+    instrumental = ffmpeg.decode_to_array(other_path, samplerate, 2, cancel=cancel)
     n = min(len(vocals), len(instrumental))
 
     if progress:
@@ -322,9 +338,77 @@ class _ProgressTap:
         return False
 
 
+class _ThreadStream:
+    """``sys.stdout`` / ``sys.stderr`` 的替身:只攔 demucs 那條執行緒的輸出。
+
+    ``redirect_stderr`` 換掉的是整個行程的串流,期間 IPC、歌詞等執行緒印任何
+    東西都會落到 tap 裡 —— 取消時它們就會收到莫名其妙的「已取消分離」。
+    """
+
+    def __init__(self, original, tap: _ProgressTap) -> None:
+        self._original = original
+        self._tap = tap
+        self._owner: int | None = threading.get_ident()
+
+    def release(self) -> None:
+        self._owner = None          # 之後還握著這個物件的人一律通往原本的串流
+
+    def write(self, text: str) -> int:
+        if threading.get_ident() == self._owner:
+            return self._tap.write(text)
+        if self._original is None:          # 沒有主控台的行程
+            return len(text)
+        return self._original.write(text)
+
+    def flush(self) -> None:
+        if threading.get_ident() != self._owner and self._original is not None:
+            self._original.flush()
+
+    def isatty(self) -> bool:
+        if threading.get_ident() == self._owner or self._original is None:
+            return False
+        return self._original.isatty()
+
+    def __getattr__(self, name: str):
+        return getattr(self._original, name)
+
+
+@contextlib.contextmanager
+def _capture_output(tap: _ProgressTap):
+    previous = sys.stdout, sys.stderr
+    out, err = _ThreadStream(previous[0], tap), _ThreadStream(previous[1], tap)
+    sys.stdout, sys.stderr = out, err
+    try:
+        yield
+    finally:
+        out.release()
+        err.release()
+        if sys.stdout is out:
+            sys.stdout = previous[0]
+        if sys.stderr is err:
+            sys.stderr = previous[1]
+
+
+_DOWNLOAD_HINTS = ("urlopen error", "getaddrinfo", "urlerror", "name resolution",
+                   "connection refused", "network is unreachable", "timed out",
+                   "connectionerror", "maxretryerror", "certificate_verify_failed")
+
+
+def _failure_message(detail: str) -> str:
+    """把 demucs 的堆疊翻成使用者做得了事的訊息。"""
+    low = detail.lower()
+    if any(hint in low for hint in _DOWNLOAD_HINTS):
+        return ("第一次使用這個 Demucs 模型需要連網下載,目前連不上。"
+                "請檢查網路後重試,或先改用即時分離 / 其他已下載的模型。\n" + detail)
+    if "no space left" in low or "errno 28" in low:
+        return "磁碟空間不足,分離結果寫不下。請清出空間後重試。\n" + detail
+    if "out of memory" in low or "memoryerror" in low:
+        return "記憶體不足。請關閉其他程式、改選 CPU,或改用即時分離。\n" + detail
+    return "Demucs 執行失敗:\n" + detail
+
+
 def _run_demucs_inproc(path: str, args: list[str], progress, cancel) -> None:
     """在本行程直接呼叫 demucs。"""
-    import contextlib
     from demucs.separate import main as demucs_main
 
     if progress:
@@ -332,7 +416,7 @@ def _run_demucs_inproc(path: str, args: list[str], progress, cancel) -> None:
 
     tap = _ProgressTap(progress, cancel)
     try:
-        with contextlib.redirect_stderr(tap), contextlib.redirect_stdout(tap):
+        with _capture_output(tap):
             demucs_main([*args, path])
     except DemucsError:
         raise
@@ -340,12 +424,10 @@ def _run_demucs_inproc(path: str, args: list[str], progress, cancel) -> None:
         # demucs 的 CLI 進入點在參數有問題時會呼叫 sys.exit()
         if exc.code not in (0, None):
             detail = "\n".join(tap.tail[-6:]) or f"結束碼 {exc.code}"
-            raise DemucsError(f"Demucs 執行失敗:\n{detail}") from exc
+            raise DemucsError(_failure_message(detail)) from exc
     except Exception as exc:
-        detail = "\n".join(tap.tail[-6:])
-        raise DemucsError(
-            f"Demucs 執行失敗:{type(exc).__name__}: {exc}"
-            + (f"\n{detail}" if detail else "")) from exc
+        detail = "\n".join([f"{type(exc).__name__}: {exc}", *tap.tail[-6:]])
+        raise DemucsError(_failure_message(detail)) from exc
 
 
 def _run_demucs(path: str, out_root: str, model: str, exe: str, device: str,
@@ -370,30 +452,112 @@ def _run_demucs(path: str, out_root: str, model: str, exe: str, device: str,
     if progress:
         progress("啟動 Demucs", 0.0)
 
-    proc = subprocess.Popen(
-        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-        text=True, encoding="utf-8", errors="replace",
-        env=env, creationflags=_CREATE_NO_WINDOW,
-    )
-
     tail: list[str] = []
-    assert proc.stderr is not None
-    for raw in proc.stderr:
-        line = raw.rstrip()
-        if line:
-            tail.append(line)
-            del tail[:-15]
-        match = _PROGRESS_RE.search(line)
-        if match and progress:
-            progress("分離中", min(int(match.group(1)) / 100.0 * 0.9, 0.9))
-        if cancel and cancel():
-            proc.terminate()
-            raise DemucsError("已取消分離。")
-
-    code = proc.wait()
+    with procs.child(cmd, cancel, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                     text=True, encoding="utf-8", errors="replace", env=env) as proc:
+        assert proc.stderr is not None
+        for raw in proc.stderr:
+            line = raw.rstrip()
+            if line:
+                tail.append(line)
+                del tail[:-15]
+            match = _PROGRESS_RE.search(line)
+            if match and progress:
+                progress("分離中", min(int(match.group(1)) / 100.0 * 0.9, 0.9))
+            if cancel and cancel():
+                break
+        if not (cancel and cancel()):
+            code = proc.wait()
+    if cancel and cancel():
+        raise DemucsError("已取消分離。")
     if code != 0:
-        detail = "\n".join(tail[-6:]) or f"結束碼 {code}"
-        raise DemucsError(f"Demucs 執行失敗:\n{detail}")
+        raise DemucsError(_failure_message("\n".join(tail[-6:]) or f"結束碼 {code}"))
+
+
+# ── 快取檢查與清理 ──────────────────────────────────────────────────────
+def _wav_data_size(path: str) -> int | None:
+    """完整 WAV 的資料長度;沒寫完回傳 None。非 WAV 的非空檔案回傳 -1(無法判斷)。"""
+    size = os.path.getsize(path)
+    with open(path, "rb") as fh:
+        head = fh.read(12)
+        if len(head) < 12:
+            return None
+        if head[:4] != b"RIFF" or head[8:] != b"WAVE":
+            return -1 if not path.lower().endswith(".wav") or head[:4] == b"RF64" else None
+        while True:
+            chunk = fh.read(8)
+            if len(chunk) < 8:
+                return None
+            name, length = chunk[:4], struct.unpack("<I", chunk[4:])[0]
+            if name == b"data":
+                # 寫入端要到關檔才回填長度:中斷的檔案是 0、0xFFFFFFFF 或超出檔案大小
+                if length == 0 or length > size - fh.tell():
+                    return None
+                return length
+            fh.seek(length + (length & 1), os.SEEK_CUR)
+
+
+def _stems_intact(first: str, second: str) -> bool:
+    """兩條分軌是否都完整寫完、而且一樣長。讀不到(被鎖住等)時當作完整。"""
+    try:
+        a, b = _wav_data_size(first), _wav_data_size(second)
+    except OSError:
+        return True
+    if a is None or b is None:
+        return False
+    return a == -1 or b == -1 or a == b
+
+
+STALE_SECONDS = 24 * 3600
+_CACHE_NAMES = {stem + ext for stem in ("vocals", "no_vocals", "instrumental")
+                for ext in (".wav", ".wav.part")}
+
+
+def clean_stem_cache(max_age: float = STALE_SECONDS) -> list[str]:
+    """刪掉中斷留下的分離快取,回傳刪掉的資料夾。
+
+    刻意保守 —— 三個條件都成立才刪:超過一天沒動過(別的引擎可能正在寫)、
+    裡面只有我們認得的分軌檔、而且找不到任何一組完整的分軌。
+    ``.partial`` 資料夾本來就是暫存的,過期即刪。
+    """
+    root = cache_dir("stems")
+    removed: list[str] = []
+    for name in os.listdir(root):
+        folder = os.path.join(root, name)
+        try:
+            if not os.path.isdir(folder) or os.path.islink(folder):
+                continue
+            files: list[str] = []
+            newest = os.path.getmtime(folder)
+            for where, _dirs, names in os.walk(folder):
+                for entry in names:
+                    full = os.path.join(where, entry)
+                    files.append(full)
+                    newest = max(newest, os.path.getmtime(full))
+            if time.time() - newest < max_age:
+                continue
+            if not name.endswith(".partial"):
+                if any(os.path.basename(p).lower() not in _CACHE_NAMES for p in files):
+                    continue
+                if _has_complete_pair(files):
+                    continue
+            shutil.rmtree(folder)
+            removed.append(folder)
+        except OSError:
+            continue
+    return removed
+
+
+def _has_complete_pair(files: list[str]) -> bool:
+    present = set(files)
+    for path in files:
+        if os.path.basename(path) != "vocals.wav":
+            continue
+        for other in ("no_vocals.wav", "instrumental.wav"):
+            partner = os.path.join(os.path.dirname(path), other)
+            if partner in present and _stems_intact(path, partner):
+                return True
+    return False
 
 
 def _locate_stems(out_root: str, model: str, source: str) -> tuple[str | None, str | None]:
