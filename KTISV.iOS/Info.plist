@@ -5,8 +5,8 @@
   <key>CFBundleDisplayName</key><string>KTISV</string>
   <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundleIdentifier</key><string>com.ktisv.app</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>CFBundleVersion</key><string>2000000</string>
   <key>LSRequiresIPhoneOS</key><true/>
   <!-- 沒有啟動畫面宣告時,iOS 會用舊機型尺寸的相容模式跑(上下黑邊) -->
   <key>UILaunchScreen</key><dict/>

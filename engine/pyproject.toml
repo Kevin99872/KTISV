@@ -1,6 +1,6 @@
 [project]
 name = "ktisv-engine"
-version = "0.1.0"
+version = "2.0.0"
 description = "KTISV 音訊引擎 —— 即時人聲分離與雙路輸出後端"
 # 不要指到 ../README.md:hatchling 規定 readme 必須在專案目錄內,指到外面
 # 會讓 `uv sync` 直接失敗。而 build.ps1 對 uv sync 失敗有退路(沿用現有

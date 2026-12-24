@@ -14,7 +14,7 @@ public sealed class UnsupportedCommandException(string message) : Exception(mess
 /// </summary>
 public sealed class NativeSession : IDisposable
 {
-    public const string Version = "mobile-0.1.0";
+    public const string Version = "mobile-2.0.0";
 
     /// <summary>
     /// 「系統預設裝置」對前端用的編號。後端用 -1,但前端把負數當成「(不使用)」,

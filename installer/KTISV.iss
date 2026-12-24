@@ -7,7 +7,7 @@
 ; 產物:installer\Output\KTISV-Setup.exe
 
 #define AppName "KTISV"
-#define AppVersion "0.1.0"
+#define AppVersion "2.0.0"
 #define AppPublisher "KTISV"
 #define AppExeName "KTISV.exe"
 #define PublishDir "..\KTISV\bin\Release\net10.0\win-x64\publish"

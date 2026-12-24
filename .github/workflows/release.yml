@@ -5,7 +5,7 @@
 #
 # 觸發:
 #   * 手動:Actions 分頁 → Release packages → Run workflow
-#   * 推送 v* 標籤(例如 v0.1.0):打包完會建立一個 GitHub Release 並附上全部產物
+#   * 推送 v* 標籤(例如 v2.0.0):打包完會建立一個 GitHub Release 並附上全部產物
 #
 # 產物(都會出現在該次執行的 Artifacts):
 #   KTISV-Setup.exe               Windows 安裝檔(不需管理員權限)

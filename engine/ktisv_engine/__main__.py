@@ -2,7 +2,7 @@
 
 啟動後會在 stdout 印出一行讓前端解析的握手資訊:
 
-    KTISV_ENGINE port=52341 token=... version=0.1.0
+    KTISV_ENGINE port=52341 token=... version=2.0.0
 
 之後 stdout 只會有除錯訊息,正式的通訊都走 TCP。
 """

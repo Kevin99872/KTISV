@@ -10,7 +10,7 @@
 ![平台](https://img.shields.io/badge/Windows-10%20%2F%2011-7C3AED?style=flat-square)
 ![前端](https://img.shields.io/badge/前端-Avalonia%2012%20%C2%B7%20net10.0-5331D0?style=flat-square)
 ![引擎](https://img.shields.io/badge/引擎-Python%203.12-22C7EE?style=flat-square&labelColor=5331D0)
-![版本](https://img.shields.io/badge/版本-0.1.0-F4557E?style=flat-square&labelColor=5331D0)
+![版本](https://img.shields.io/badge/版本-2.0.0-F4557E?style=flat-square&labelColor=5331D0)
 ![授權](https://img.shields.io/badge/授權-MIT-7C3AED?style=flat-square)
 
 </div>
@@ -222,7 +222,7 @@ powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1   # 安�
 
 Python 引擎用 PyInstaller 打包,**不能跨平台**,所以 Linux 與 macOS 的版本只能在各自的
 系統上產出。[`.github/workflows/release.yml`](.github/workflows/release.yml) 會在 GitHub
-Actions 上同時打出全部版本:到 Actions 分頁手動執行,或推送 `v*` 標籤(例如 `v0.1.0`)
+Actions 上同時打出全部版本:到 Actions 分頁手動執行,或推送 `v*` 標籤(例如 `v2.0.0`)
 就會打包並建立 Release。這個流程還沒實際跑過。
 CI 打包的引擎**不含**自訓模型(`engine/models/*.onnx` 不在版本庫裡);本機打包會帶上。
 
