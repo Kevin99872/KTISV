@@ -284,6 +284,17 @@ def _vocal_gain(session) -> float:
         return 1.0
 
 
+def _meta_float(session, key: str, default: float) -> float:
+    """ONNX metadata 裡的數值參數;模型沒寫就用引擎預設。
+
+    精修的 ``refine_gain``、``decorrelate_beta`` 每個模型調出來的最佳值不同,所以跟著模型檔走。
+    """
+    try:
+        return float(session.get_modelmeta().custom_metadata_map.get(key, default))
+    except Exception:
+        return default
+
+
 def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
                 cancel: Callable[[], bool] | None,
                 progress: Callable[[float], None] | None,
@@ -432,7 +443,9 @@ def separate(path: str,
                 audio, vocals / gain,
                 lambda x: _run_chunks(holder, x, seg, channels, cancel,
                                       stage(1, "精修"), cpu_fallback_model)[0] / gain,
-                final_gain=REFINE_GAIN, cancel=cancel, samplerate=model_sr)
+                final_gain=_meta_float(holder[0], "refine_gain", REFINE_GAIN),
+                beta=_meta_float(holder[0], "decorrelate_beta", _DEC_BETA),
+                cancel=cancel, samplerate=model_sr)
     except _CpuFallback:
         return separate(path, cpu_fallback_model, samplerate, suppression, progress, cancel,
                         refine=False)
@@ -608,7 +621,8 @@ def refine_vocals(audio: np.ndarray, vocals_raw: np.ndarray,
                   second_pass: Callable[[np.ndarray], np.ndarray],
                   final_gain: float = REFINE_GAIN,
                   cancel: Callable[[], bool] | None = None,
-                  samplerate: int = 44100) -> tuple[np.ndarray, np.ndarray]:
+                  samplerate: int = 44100,
+                  beta: float = _DEC_BETA) -> tuple[np.ndarray, np.ndarray]:
     """人聲放大再推論 + 區段去相關。回傳 (伴奏, 人聲)。
 
     ``vocals_raw``:第一輪的人聲估計(不含增益)。``second_pass(x)``:對 x 再分離一次、回傳人聲估計(不含增益)。
@@ -620,7 +634,7 @@ def refine_vocals(audio: np.ndarray, vocals_raw: np.ndarray,
     boosted = audio + REFINE_BOOST * vocals_raw
     vocals_new = second_pass(boosted) / (1.0 + REFINE_BOOST)
     instrumental = (audio - final_gain * vocals_new).astype(np.float32)
-    instrumental = decorrelate_vocal_leak(instrumental, vocals_new, cancel=cancel, samplerate=samplerate)
+    instrumental = decorrelate_vocal_leak(instrumental, vocals_new, beta=beta, cancel=cancel, samplerate=samplerate)
     return instrumental, (audio - instrumental).astype(np.float32)
 
 
