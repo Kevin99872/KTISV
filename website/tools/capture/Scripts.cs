@@ -79,7 +79,7 @@ namespace KTISV.Capture
         // ── 1. 總覽 ─────────────────────────────────────────────────────
         private static async Task Overview(Recorder r, DemoData demo, string poster)
         {
-            await r.Say("輸入歌名,按「搜尋 / 載入」", "Type a song name and press Search / load", "搜尋歌曲", "Search for a song");
+            await r.Say("輸入歌名,按「搜尋 / 載入」", "Type a song name and press Search / Load", "搜尋歌曲", "Search for a song");
             await r.Wait(.8);
             await Search(r, demo);
 
@@ -93,7 +93,7 @@ namespace KTISV.Capture
             await r.Wait(4);
             r.Poster(poster);
 
-            await r.Say("在「卡拉 OK 設定」勾「剝離人聲」,只留伴奏", "In Karaoke settings, tick Remove vocals to keep only the backing",
+            await r.Say("在「卡拉 OK 設定」勾「剝離人聲」,只留伴奏", "On the Karaoke tab, tick Remove vocals to keep only the backing",
                         "剝離人聲", "Remove the vocals");
             await GoTab(r, "卡拉 OK 設定");
             var remove = r.Check("剝離人聲(留伴奏 · 卡拉 OK)");
@@ -114,12 +114,12 @@ namespace KTISV.Capture
             await r.MoveTo(VirtualMic(r), .5, 1.6);
             await r.Wait(2.6);
 
-            await r.Say("「EQ 調整」裡,音樂和麥克風各有一組 EQ", "The EQ tab has separate EQs for music and mic", "EQ 調整", "Tune the EQ");
+            await r.Say("「EQ 調整」裡,音樂和麥克風各有一組 EQ", "The Equalizer tab has separate EQs for music and mic", "EQ 調整", "Tune the EQ");
             await GoTab(r, "EQ 調整");
             await r.Click(r.Button("微笑曲線"));
             await r.Wait(1.4);
 
-            await r.Say("語言、外觀和延遲,都在「其他設定」", "Language, look and latency live in Other settings", "其他設定", "Other settings");
+            await r.Say("語言、外觀和延遲,都在「其他設定」", "Language, appearance and latency are under Settings", "其他設定", "Other settings");
             await GoTab(r, "其他設定");
             await r.Wait(1.6);
         }
@@ -134,11 +134,11 @@ namespace KTISV.Capture
             r.Look(760, 0, 170, title);
             await r.Wait(1.6);
 
-            await r.Say("按「開啟下載頁」,安裝免費的 VB-CABLE", "Open the download page and install the free VB-CABLE", "安裝 VB-CABLE", "Install VB-CABLE");
+            await r.Say("按「開啟下載頁」,安裝免費的 VB-CABLE", "Press Open download page and install the free VB-CABLE", "安裝 VB-CABLE", "Install VB-CABLE");
             await r.MoveTo(r.Button("開啟下載頁"));
             await r.Wait(1.6);
 
-            await r.Say("裝好後按「重新偵測」;沒找到就先重新開機", "Then press re-detect. If it isn't found, reboot first", "重新偵測", "Detect again");
+            await r.Say("裝好後重新開機,回來按「重新偵測」", "Reboot after installing, then press Installed, detect again", "重新偵測", "Detect again");
             await r.MoveTo(r.Button("我裝好了,重新偵測"));
             await r.Wait(.8);
             r.Engine.HasCable = true;
@@ -147,7 +147,7 @@ namespace KTISV.Capture
             r.LookWide();
             await r.Wait(.8);
 
-            await r.Say("到「卡拉 OK 設定」,選你自己聽的耳機", "In Karaoke settings, choose the headphones you listen on", "選耳機", "Pick headphones");
+            await r.Say("到「卡拉 OK 設定」,選你自己聽的耳機", "On the Karaoke tab, choose the headphones you listen on", "選耳機", "Pick headphones");
             await GoTab(r, "卡拉 OK 設定");
             var headphones = r.Combo(r.Vm.OutputDevices);
             var virtualMic = VirtualMic(r);
@@ -167,11 +167,12 @@ namespace KTISV.Capture
 
             await r.Say("按「啟動音訊」,狀態列亮綠燈就完成了", "Press Start audio. A green light in the status bar means you're set", "啟動音訊", "Start audio");
             await r.Click(r.All<Button>().First(b => b.Content as string == r.Vm.AudioButtonText));
-            await r.Wait(.6);
-            r.LookWide();
-            await r.Wait(1.6);
+            await r.Wait(.4);
+            r.Look(760, -900, 0, r.Text("音訊執行中"));
+            await r.Wait(2.6);
 
             await r.Say("最後,把 Windows 的預設播放裝置改回耳機", "Last, set the Windows default output back to your headphones");
+            r.LookWide();
             await r.Wait(2);
         }
 
@@ -185,11 +186,11 @@ namespace KTISV.Capture
         // ── 3. 選歌與歌詞 ───────────────────────────────────────────────
         private static async Task SongVideo(Recorder r, DemoData demo, string poster)
         {
-            await r.Say("輸入歌名,按「搜尋 / 載入」", "Type a song name and press Search / load", "用關鍵字搜尋", "Search by keyword");
+            await r.Say("輸入歌名,按「搜尋 / 載入」", "Type a song name and press Search / Load", "用關鍵字搜尋", "Search by keyword");
             await r.Wait(.6);
             await Search(r, demo);
 
-            await r.Say("按「＋ 歌單」,把想唱的排進去", "Press + Playlist to queue the ones you want to sing", "加入歌單", "Add to the playlist");
+            await r.Say("按「＋ 歌單」,把想唱的排進去", "Press + Queue to line up the ones you want to sing", "加入歌單", "Add to the playlist");
             await r.Click(r.Button("＋ 歌單", 0));
             await r.Click(r.Button("＋ 歌單", 4), seconds: .6);
             r.LookWide();
@@ -236,7 +237,7 @@ namespace KTISV.Capture
             await r.Tick(remove);
             await r.Wait(.8);
 
-            await r.Say("預設是即時分離,邊播邊處理", "The default engine works live while the song plays", "選分離引擎", "Choose an engine");
+            await r.Say("預設是即時分離,邊播邊處理", "The default engine works live, while the song plays", "選分離引擎", "Choose an engine");
             var engines = r.Combo(r.Vm.SeparationEngines);
             await r.Click(engines, .8);
             await r.Wait(1.2);
@@ -273,7 +274,7 @@ namespace KTISV.Capture
         {
             await GoTab(r, "卡拉 OK 設定");
             var virtualMic = VirtualMic(r);
-            await r.Say("KTISV 的「虛擬麥克風」選 CABLE Input", "In KTISV, set the virtual mic to CABLE Input", "選 CABLE Input", "Pick CABLE Input");
+            await r.Say("KTISV 的「虛擬麥克風」選 CABLE Input", "In KTISV, set Virtual mic to CABLE Input", "選 CABLE Input", "Pick CABLE Input");
             r.Look(760, 0, 60, r.Combo(r.Vm.OutputDevices), virtualMic);
             await r.Choose(virtualMic, IndexOf(r.Vm.OutputDevices, DemoData.Cable), .9);
 
@@ -284,7 +285,7 @@ namespace KTISV.Capture
 
             r.Card = DiscordCard;
             r.ShowCard();
-            await r.Say("Discord 的輸入裝置選 CABLE Output,是線的另一頭", "In Discord, set the input device to CABLE Output, the other end", "設定 Discord", "Set up Discord");
+            await r.Say("Discord 的輸入裝置選 CABLE Output,是線的另一頭", "In Discord, set the input device to CABLE Output, the other end of the cable", "設定 Discord", "Set up Discord");
             await r.Wait(3);
             await r.Say("再關掉回音消除和雜訊抑制,否則歌會被當成噪音削掉", "Turn off echo cancellation and noise suppression, or they'll cut the music");
             await r.Wait(4);
@@ -300,7 +301,7 @@ namespace KTISV.Capture
             var suggest = r.Button("套用建議起點");
             r.Look(760, 0, 20, sync);
             await r.Wait(.4);
-            await r.Say("按「套用建議起點」", "Press the suggested starting point");
+            await r.Say("按「套用建議起點」", "Press Use suggestion");
             await r.Click(suggest);
             await r.Wait(.8);
 
@@ -355,6 +356,7 @@ namespace KTISV.Capture
 
             var music = r.CardOf(r.Text("影片 / 音樂 EQ"));
             await r.Say("先按「微笑曲線」,套一條現成的", "Start with a preset: press Smile", "套用預設曲線", "Apply a preset");
+            r.Look(860, 0, 170, r.Button("微笑曲線"));
             await r.Click(r.Button("微笑曲線"));
             await r.Wait(1.4);
 
@@ -367,21 +369,22 @@ namespace KTISV.Capture
             await r.Drag(faders[5], 2.5);
             await r.Wait(.4);
 
-            await r.Say("麥克風那組可以套「人聲」,咬字會更清楚", "For your mic, the Voice preset brings out the words", "麥克風 EQ", "Microphone EQ");
+            await r.Say("麥克風那組可以套「人聲」,咬字會更清楚", "For your mic, the Vocal preset makes words clearer", "麥克風 EQ", "Microphone EQ");
             r.LookWide();
             var mic = r.CardOf(r.Text("麥克風 EQ"));
             await r.ScrollTo(mic, .04);
+            r.Look(860, 0, 170, r.Button("人聲", 1));
             await r.Click(r.Button("人聲", 1));
             await r.Wait(1.2);
 
-            await r.Say("回音在「卡拉 OK 設定」的麥克風欄,勾起來就有", "Echo is in Karaoke settings, under Microphone. Tick to enable", "開啟回音", "Turn on echo");
+            await r.Say("回音在「卡拉 OK 設定」的麥克風欄,勾起來就有", "Echo is on the Karaoke tab, under Microphone. Tick to turn it on", "開啟回音", "Turn on echo");
             await GoTab(r, "卡拉 OK 設定");
             var echo = r.Check("回音(ECHO)");
             r.Look(760, 0, 20, r.PanelOf(echo));
             await r.Tick(echo);
             await r.Wait(.6);
 
-            await r.Say("「回音量」是混進去多少,「回音時間」是間隔多久", "Echo level sets how much, echo time sets the gap", "調整回音", "Shape the echo");
+            await r.Say("「回音量」是混進去多少,「回音時間」是間隔多久", "Echo level sets how much you hear, Delay sets the gap", "調整回音", "Shape the echo");
             await r.Drag(r.SliderOf("回音量"), 40, 1.2);
             await r.Drag(r.SliderOf("回音時間"), 320, 1.2);
             await r.Wait(.4);
@@ -392,35 +395,49 @@ namespace KTISV.Capture
         {
             await GoTab(r, "其他設定");
             var status = r.CardOf(r.Text("耳返延遲"));
-            await r.Say("先看「耳返延遲」:超過 30 ms 唱起來會卡卡的", "Check your monitor latency. Above 30 ms gets in the way of singing",
+            var reading = r.Text("耳返延遲");
+            await r.Say("先看「耳返延遲」:超過 30 ms 唱起來會卡卡的", "Check Monitor latency. Above 30 ms gets in the way of singing",
                         "看目前延遲", "Check the latency");
             r.Look(760, status);
-            await r.MoveTo(r.Text("耳返延遲"), 1.1, .9);
+            await r.MoveTo(reading, .3, 1.3);
             await r.Wait(2);
 
-            await r.Say("勾「WASAPI 獨佔模式」,延遲會大幅下降", "Tick WASAPI exclusive mode to cut it sharply", "獨佔模式", "Exclusive mode");
-            r.LookWide();
+            await r.Say("往下捲到「低延遲」,勾「WASAPI 獨佔模式」", "Scroll to Low latency and tick WASAPI exclusive mode", "獨佔模式", "Exclusive mode");
+            r.LookWide(.8);
             var exclusive = r.Check("WASAPI 獨佔模式");
-            await r.ScrollTo(exclusive, .2);
+            var card = r.CardOf(exclusive);
+            await r.ScrollTo(card, .42);
+            r.Look(760, card);
             await r.Tick(exclusive);
-            await r.Wait(1);
+            await r.Wait(.8);
+
+            await r.Say("這台示範電腦從 51.5 ms 降到 13.2 ms", "On this demo setup it drops from 51.5 ms to 13.2 ms");
+            r.LookWide(.8);
+            await r.ScrollTo(status, 0);
+            r.Look(760, status);
+            await r.MoveTo(reading, .3, 1.3);
+            await r.Wait(1.4);
+            r.Poster(poster);
             await r.Say("代價:其他程式會沒聲音,包括 Discord 對方的語音", "The catch: other apps go silent, including voices in Discord");
-            await r.Wait(1.5);
+            await r.Wait(1);
 
             await r.Say("緩衝越小延遲越低,但太小會掉幀、爆音", "Smaller buffers cut latency, but too small will crackle", "緩衝大小", "Buffer size");
+            r.LookWide(.8);
+            await r.ScrollTo(card, .42);
+            r.Look(760, card);
             await r.Choose(r.Combo(r.Vm.BlockSizes), 1, .8);
+            await r.Wait(1);
+
+            await r.Say("不確定就按「開始自動調校」,約半分鐘(這裡縮短了)", "Not sure? Press Start auto-tune. It takes about 30 seconds (shortened here)", "自動調校", "Auto-tune");
+            await r.Click(r.Button("開始自動調校"));
+            await r.Wait(4.6);
+            r.Look(760, card);
             await r.Wait(1.6);
 
-            await r.Say("不確定就按「開始自動調校」,約半分鐘(這裡縮短了)", "Not sure? Start auto-tune. It takes about 30 seconds (shortened here)", "自動調校", "Auto-tune");
-            await r.Click(r.Button("開始自動調校"));
-            r.Look(860, 60, 0, r.CardOf(exclusive));
-            await r.Wait(5.4);
-            r.Poster(poster);
-
             await r.Say("獨佔和緩衝會自動記住", "Exclusive mode and buffer size are remembered", "儲存設定", "Save settings");
-            r.LookWide();
+            r.LookWide(.8);
             await r.ScrollTo(status, 0);
-            await r.Wait(.6);
+            await r.Wait(.4);
             await r.Say("其他調整要按「儲存目前設定」,下次才會載回", "For everything else, press Save current settings");
             r.Look(760, status);
             await r.Click(r.Button("儲存目前設定"));
@@ -439,7 +456,7 @@ namespace KTISV.Capture
             vm.PlayItemCommand.Execute(vm.Playlist[0]);
             await r.Settle(4.5);
             vm.SourceInput = demo.Query;
-            r.Engine.Position = 27.2;
+            r.Engine.Position = 15;
             await r.Settle(1.4);
 
             foreach (var (name, tab) in new[] { ("search", "YouTube 搜尋"), ("karaoke", "卡拉 OK 設定"),

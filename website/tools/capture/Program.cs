@@ -154,7 +154,7 @@ namespace KTISV.Capture
                 "-y", "-hide_banner", "-loglevel", "error",
                 "-f", "rawvideo", "-pix_fmt", "bgra", "-s", $"{Recorder.Width}x{Recorder.Height}", "-r", $"{Recorder.Fps}", "-i", "-",
                 "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-                "-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "30", "-b:v", "0", "-maxrate", "2M", "-bufsize", "4M",
+                "-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "32", "-b:v", "0", "-maxrate", "2M", "-bufsize", "4M",
                 "-g", "60", "-bf", "2", "-spatial-aq", "1",
                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                 "-an", "-movflags", "+faststart", path,

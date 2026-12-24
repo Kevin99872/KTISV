@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:01.600 --> 00:00:06.833
+Check Monitor latency. Above 30 ms gets in the way of singing
+
+00:00:06.833 --> 00:00:11.900
+Scroll to Low latency and tick WASAPI exclusive mode
+
+00:00:11.900 --> 00:00:17.333
+On this demo setup it drops from 51.5 ms to 13.2 ms
+
+00:00:17.333 --> 00:00:23.100
+The catch: other apps go silent, including voices in Discord
+
+00:00:23.100 --> 00:00:28.600
+Smaller buffers cut latency, but too small will crackle
+
+00:00:28.600 --> 00:00:36.200
+Not sure? Press Start auto-tune. It takes about 30 seconds (shortened here)
+
+00:00:36.200 --> 00:00:39.666
+Exclusive mode and buffer size are remembered
+
+00:00:39.666 --> 00:00:43.266
+For everything else, press Save current settings

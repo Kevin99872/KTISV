@@ -36,7 +36,7 @@ namespace KTISV.Capture
             new { code = "en", label = "英文", auto = false },
         ];
 
-        public const double FirstLine = 2.0, LineSeconds = 3.0;
+        public const double FirstLine = 1.0, LineSeconds = 2.4;
 
         private string[] LyricText => english
             ?
