@@ -1,0 +1,29 @@
+{
+  "name": "ktisv-website",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
+    "check": "node scripts/check.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-tc": "^5.3.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

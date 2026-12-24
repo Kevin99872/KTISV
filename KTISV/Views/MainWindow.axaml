@@ -130,6 +130,9 @@
                 <TabItem Header="{l:Tr '  卡拉 OK 設定'}">
                     <views:KaraokeTab/>
                 </TabItem>
+                <TabItem Header="{l:Tr '  分離模型'}">
+                    <views:ModelsTab/>
+                </TabItem>
                 <TabItem Header="{l:Tr '  EQ 調整'}">
                     <views:EqTab/>
                 </TabItem>

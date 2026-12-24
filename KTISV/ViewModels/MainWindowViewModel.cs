@@ -539,7 +539,8 @@ namespace KTISV.ViewModels
             OnPropertyChanged(nameof(IsCustomSeparation));
             if (_suppressPush) return;
             var mode = SeparationModes[Math.Clamp(value, 0, SeparationModes.Length - 1)];
-            _ = SafeCallAsync("set_separation_engine", new { mode });
+            _ = SafeCallAsync("set_separation_engine",
+                              value == 1 ? new { mode, model = "htdemucs" } : (object)new { mode });
             NeedsReload = DurationSeconds > 0;
             if (value == 1) _ = ProbeDemucsAsync();
             if (value == 2) _ = RefreshCustomModelsAsync();

@@ -1,0 +1,273 @@
+[
+  {
+    "id": "overview",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "搜尋歌曲",
+        "en": "Search for a song"
+      },
+      {
+        "t": 8,
+        "zh": "載入並播放",
+        "en": "Load and play"
+      },
+      {
+        "t": 14,
+        "zh": "歌詞同步",
+        "en": "Follow the lyrics"
+      },
+      {
+        "t": 19,
+        "zh": "剝離人聲",
+        "en": "Remove the vocals"
+      },
+      {
+        "t": 24,
+        "zh": "升降 key",
+        "en": "Change the key"
+      },
+      {
+        "t": 29,
+        "zh": "兩路輸出",
+        "en": "Two outputs"
+      },
+      {
+        "t": 33,
+        "zh": "EQ 調整",
+        "en": "Tune the EQ"
+      },
+      {
+        "t": 38,
+        "zh": "其他設定",
+        "en": "Other settings"
+      }
+    ]
+  },
+  {
+    "id": "setup",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "設定精靈",
+        "en": "Setup wizard"
+      },
+      {
+        "t": 6,
+        "zh": "安裝 VB-CABLE",
+        "en": "Install VB-CABLE"
+      },
+      {
+        "t": 11,
+        "zh": "重新偵測",
+        "en": "Detect again"
+      },
+      {
+        "t": 16,
+        "zh": "選耳機",
+        "en": "Pick headphones"
+      },
+      {
+        "t": 22,
+        "zh": "選麥克風",
+        "en": "Pick a microphone"
+      },
+      {
+        "t": 28,
+        "zh": "確認虛擬麥克風",
+        "en": "Check the virtual mic"
+      },
+      {
+        "t": 33,
+        "zh": "啟動音訊",
+        "en": "Start audio"
+      }
+    ]
+  },
+  {
+    "id": "song",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "用關鍵字搜尋",
+        "en": "Search by keyword"
+      },
+      {
+        "t": 8,
+        "zh": "加入歌單",
+        "en": "Add to the playlist"
+      },
+      {
+        "t": 14,
+        "zh": "貼上網址",
+        "en": "Paste a link"
+      },
+      {
+        "t": 24,
+        "zh": "歌詞捲動",
+        "en": "Scrolling lyrics"
+      },
+      {
+        "t": 33,
+        "zh": "播放歌單",
+        "en": "Play the playlist"
+      }
+    ]
+  },
+  {
+    "id": "vocal",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "剝離人聲",
+        "en": "Remove the vocals"
+      },
+      {
+        "t": 6,
+        "zh": "選分離引擎",
+        "en": "Choose an engine"
+      },
+      {
+        "t": 13,
+        "zh": "保留低頻",
+        "en": "Keep the lows"
+      },
+      {
+        "t": 20,
+        "zh": "保留高頻",
+        "en": "Keep the highs"
+      },
+      {
+        "t": 27,
+        "zh": "降 key",
+        "en": "Lower the key"
+      },
+      {
+        "t": 36,
+        "zh": "回到原調",
+        "en": "Back to the original key"
+      }
+    ]
+  },
+  {
+    "id": "discord",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "選 CABLE Input",
+        "en": "Pick CABLE Input"
+      },
+      {
+        "t": 8,
+        "zh": "看電平表",
+        "en": "Watch the meter"
+      },
+      {
+        "t": 13,
+        "zh": "設定 Discord",
+        "en": "Set up Discord"
+      },
+      {
+        "t": 23,
+        "zh": "套用建議起點",
+        "en": "Apply the suggested start"
+      },
+      {
+        "t": 31,
+        "zh": "微調對時",
+        "en": "Fine-tune the sync"
+      },
+      {
+        "t": 37,
+        "zh": "儲存設定",
+        "en": "Save settings"
+      }
+    ]
+  },
+  {
+    "id": "eq",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "兩組 EQ",
+        "en": "Two EQs"
+      },
+      {
+        "t": 5,
+        "zh": "套用微笑曲線",
+        "en": "Apply the smile curve"
+      },
+      {
+        "t": 11,
+        "zh": "拖動推桿",
+        "en": "Drag a fader"
+      },
+      {
+        "t": 18,
+        "zh": "麥克風 EQ",
+        "en": "Microphone EQ"
+      },
+      {
+        "t": 26,
+        "zh": "開啟回音",
+        "en": "Turn on echo"
+      },
+      {
+        "t": 33,
+        "zh": "調整回音",
+        "en": "Shape the echo"
+      }
+    ]
+  },
+  {
+    "id": "latency",
+    "width": 1600,
+    "height": 1000,
+    "duration": 42,
+    "chapters": [
+      {
+        "t": 0,
+        "zh": "看目前延遲",
+        "en": "Check the latency"
+      },
+      {
+        "t": 6,
+        "zh": "獨佔模式",
+        "en": "Exclusive mode"
+      },
+      {
+        "t": 16,
+        "zh": "緩衝大小",
+        "en": "Buffer size"
+      },
+      {
+        "t": 24,
+        "zh": "自動調校",
+        "en": "Auto-tune"
+      },
+      {
+        "t": 36,
+        "zh": "儲存設定",
+        "en": "Save settings"
+      }
+    ]
+  }
+]

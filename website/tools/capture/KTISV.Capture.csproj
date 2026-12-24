@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    把 KTISV 真正的介面(XAML、ViewModel、自訂控制項)拿來離線算圖,產出網站的操作影片與截圖。
+    跟手機專案一樣用 KTISV.Mobile.Shared.props 連結原始碼,而不是 ProjectReference,
+    理由是 Services/AppPaths.cs 必須換掉:Windows 的 LocalApplicationData 不受環境變數影響,
+    直接引用桌面版的話,錄影會讀寫你自己的 %LOCALAPPDATA%\KTISV\ui-settings.json。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+    <!-- 要錄哪一份原始碼。預設就是這個 repo;原始碼正在改的時候可以指到別處匯出的快照 -->
+    <KtisvSource Condition="'$(KtisvSource)' == ''">$(MSBuildThisFileDirectory)..\..\..</KtisvSource>
+  </PropertyGroup>
+
+  <Import Project="$(KtisvSource)\KTISV.Mobile.Shared.props" />
+
+  <ItemGroup>
+    <Compile Remove="$(SharedRoot)Services\AppPaths.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.0.2" />
+    <PackageReference Include="Avalonia.Skia" Version="12.0.2" />
+    <PackageReference Include="Avalonia.HarfBuzz" Version="12.0.2" />
+  </ItemGroup>
+</Project>

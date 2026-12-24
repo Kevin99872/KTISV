@@ -1040,6 +1040,7 @@ class Session:
                 0.5, min(6.0, float(separator["sharpness"])))
 
         self.cmd_set_demucs_params(data.get("demucs") or {})
+        self.demucs_model = (data.get("demucs") or {}).get("model") or self.demucs_model
         custom = data.get("custom") or {}
         model = custom.get("model") or ""
         if not model or os.path.isfile(model):    # 模型檔被移走就維持「用最新的」
@@ -1091,7 +1092,8 @@ class Session:
             "separator": {"quality": info["quality"], "strength": info["strength"],
                           "low_cut": info["low_cut"], "high_cut": info["high_cut"],
                           "sharpness": engine._separators["quality"].sharpness},
-            "demucs": {"shifts": self.demucs_shifts, "overlap": self.demucs_overlap},
+            "demucs": {"shifts": self.demucs_shifts, "overlap": self.demucs_overlap,
+                       "model": self.demucs_model},
             "custom": {"model": self.custom_model,
                        "suppression": self.custom_suppression,
                        "refine": self.custom_refine},

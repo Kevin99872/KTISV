@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="KTISV">
+  <title>KTISV</title>
+  <!--
+    單色圖示:一個 K。
+    左邊的直柱是唯一的混音;兩條斜臂把它分成兩路,各通向一個點 ——
+    一個是你的耳機,一個是虛擬音效卡(Discord / OBS 聽到的那一路)。
+    兩個點分開,但拿到的是同一份混音,所以圖形上下對稱。
+    Android 的 res/drawable/ic_launcher_foreground.xml 與 iOS 的 AppIcon 都由同一個設計產生。
+  -->
+  <rect width="256" height="256" rx="56" ry="56" fill="#0E0E11"/>
+  <g stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" fill="none">
+    <path d="M68 58 V198"/>
+    <path d="M68 128 L138 86"/>
+    <path d="M68 128 L138 170"/>
+  </g>
+  <circle cx="190" cy="58"  r="17" fill="#FFFFFF"/>
+  <circle cx="190" cy="198" r="17" fill="#FFFFFF"/>
+</svg>

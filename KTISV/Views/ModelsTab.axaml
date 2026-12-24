@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:KTISV.Localizing"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KTISV.ViewModels"
+             x:Class="KTISV.Views.ModelsTab"
+             x:DataType="vm:MainWindowViewModel">
+
+    <ScrollViewer>
+        <Border Margin="14" Classes="card">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="heading" Text="{l:Tr '分離模型'}"/>
+                    <Button Grid.Column="1" Classes="tiny" Content="{l:Tr '重新整理'}"
+                            Command="{Binding RefreshModelChoicesCommand}"/>
+                </Grid>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="{l:Tr '選一個用來把歌曲分成人聲和伴奏。換模型後要重新載入歌曲才會套用。分數是 50 首公開測試歌的中位數,越高越好。'}"/>
+
+                <ItemsControl ItemsSource="{Binding ModelChoices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ModelChoice">
+                            <Border Classes="panel" Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock FontWeight="Bold" Text="{Binding Title}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                                        <TextBlock Classes="hint" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Text="{l:Tr '使用中'}" IsVisible="{Binding IsCurrent}"
+                                                   HorizontalAlignment="Center"/>
+                                        <Button Content="{l:Tr '使用'}" IsVisible="{Binding !IsCurrent}"
+                                                IsEnabled="{Binding CanUse}"
+                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).UseModelCommand}"
+                                                CommandParameter="{Binding}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>
