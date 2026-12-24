@@ -24,18 +24,22 @@ dependencies = [
     # 95 MB 暴增到 2.8 GB。分離是離線工作而且結果有快取,慢一點可以接受。
     # 要 GPU 加速的人仍可用 KTISV_DEMUCS_PYTHON 指向自己的 CUDA 環境
     # (見 media/separator.py)。
-    "torch>=2.1",
-    "torchaudio>=2.1",
-    "demucs>=4.0.1",
+    # Intel Mac 例外:PyTorch 已不出 macOS x86_64 的 wheel,不排除的話
+    # `uv sync` 直接失敗。那個平台沒有 Demucs / Mel-Band,其他分離照常。
+    "torch>=2.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "torchaudio>=2.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "demucs>=4.0.1; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     # Mel-Band RoFormer(離線模式的模型選單)的兩個純 Python 相依,合計不到 2 MB。
     "beartype>=0.18",
-    "rotary-embedding-torch>=0.6",
+    "rotary-embedding-torch>=0.6; sys_platform != 'darwin' or platform_machine != 'x86_64'",
     # 自訓模型的推論。只要 ONNX Runtime,不需要 torch —— 38.7 MB,
     # 相對 torch 的 454 MB 很便宜,而且以後若拿掉 demucs 也還留得住這條路。
     # Windows 用 DirectML 版:同一個套件同時帶 CPU 與 GPU(任何 DX12 顯卡)執行裝置,
     # 約 25 MB;推論優先跑 GPU,沒有就退回 CPU(media/onnx_separator.py)。
     "onnxruntime-directml>=1.17; sys_platform == 'win32'",
-    "onnxruntime>=1.17; sys_platform != 'win32'",
+    # 1.24 起沒有 macOS x86_64 的 wheel
+    "onnxruntime>=1.17; sys_platform != 'win32' and (sys_platform != 'darwin' or platform_machine != 'x86_64')",
+    "onnxruntime>=1.17,<1.24; sys_platform == 'darwin' and platform_machine == 'x86_64'",
 ]
 
 [tool.uv.sources]

@@ -17,6 +17,12 @@ from . import __version__
 
 
 def main(argv: list[str] | None = None) -> int:
+    # 英文版 Windows 的管線編碼是 cp1252,印中文會直接丟 UnicodeEncodeError;
+    # 打包後的 exe 又不理 PYTHONIOENCODING,只能在程式裡指定(前端本來就用 UTF-8 讀)。
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     argv = sys.argv[1:] if argv is None else argv
     # 分離器開的 GPU 自檢子行程:只載分離器,不要把整個音訊引擎拉起來
     from .media.onnx_separator import GPU_PROBE_FLAG, run_gpu_probe
