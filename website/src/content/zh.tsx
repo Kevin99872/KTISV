@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { REPO } from '../site'
+import { REPO, type FileKey } from '../site'
 
 const blob = (path: string) => `${REPO}/blob/main/${path}`
 
@@ -48,7 +48,7 @@ export const zh = {
     monitor: '聆聽自己的聲音',
     echo: '回音',
     where: '選擇要聽哪一路',
-    note: '示範音是瀏覽器即時合成的，「剝離人聲」用的是和 KTISV 即時模式相同的中央消除算法。',
+    note: '示範音是瀏覽器即時合成的，「剝離人聲」用的是 KTISV 即時模式裡的零延遲中央消除算法。',
     error: '這個瀏覽器無法播放示範音。',
     states: {
       idle: '按下試聽，再切換兩個出口，比較自己和對方聽到什麼。',
@@ -61,26 +61,27 @@ export const zh = {
   },
   tour: {
     title: '從選歌到開唱，看一遍就懂',
-    text: '畫面是 KTISV 的實際介面，歌曲與裝置是示範資料。影片沒有聲音，步驟寫在字幕裡。',
+    text: '畫面是 KTISV 的實際介面，歌曲與裝置是示範資料。點任一個步驟，就從那裡開始播放。',
     more: '每個步驟的詳細影片',
   },
   video: {
     chapters: '步驟',
     play: '播放影片',
+    hint: '影片沒有聲音，播放後說明會顯示在這裡。',
     subtitles: '中文',
     fallback: '你的瀏覽器無法播放這支影片。',
   },
   separation: {
-    title: '三種方式拿掉原唱',
-    text: '想馬上唱就用即時模式。願意等它跑完整首，換來更乾淨的伴奏。處理過的歌有快取，第二次直接開。',
+    title: '先唱再說，要更乾淨再慢慢處理',
+    text: '即時模式載入就能唱。願意等，就讓模型跑完整首，換來更乾淨的伴奏。處理過的歌有快取，第二次直接開。',
     cols: ['', '即時中央消除', 'Demucs', '自訓 RoFormer'],
     rows: [
       ['要等多久', '不用等，邊播邊調', 'CPU 約數分鐘一首', '有顯示卡時約 5 到 10 倍即時'],
-      ['去人聲效果', '好。置中人聲壓下 27 dB', '很好', '很好。伴奏 SI-SDR 18.08 dB'],
-      ['留下人聲', '普通', '很好', '未評估，模型只針對伴奏'],
-      ['適合', '先試唱、電腦較舊', '沒有獨立顯示卡', '有支援 DirectX 12 的顯示卡'],
+      ['去人聲效果', '好。置中人聲壓下 27 dB', '很好，15.3 分', '很好，13.9 分'],
+      ['只留人聲', '普通', '很好', '不支援，模型只做伴奏'],
+      ['怎麼取得', '內建', '內建，第一次使用時下載權重', '下載檔不含，要自備模型檔'],
     ],
-    note: (<>數字為開發機實測，自訓模型以 65 首未參與訓練的歌評估。測試方法與限制見<a href={blob('docs/research/RESULTS.md')}>研究報告</a>。</>) as ReactNode,
+    note: (<>分數是 50 首公開測試歌的伴奏 SI-SDR 中位數，越高越好。速度為開發機實測。自訓模型的來龍去脈見<a href={blob('docs/research/RESULTS.md')}>研究報告</a>。</>) as ReactNode,
   },
   tune: {
     title: '把歌調成你唱得上去的樣子',
@@ -129,11 +130,11 @@ export const zh = {
       { name: '技術文件', text: '每個功能的原理、取捨與測試方式', href: blob('KTISV/README.md') },
       { name: '研究報告', text: '自訓分離模型的過程與數據', href: blob('docs/research/RESULTS.md') },
     ],
-    license: (<>KTISV 的程式碼採 <a href={blob('KTISV/LICENSE')}>MIT 授權</a>。內附的自訓分離模型僅限學術與非商業使用，FFmpeg 為 GPL v3，其餘見<a href={blob('NOTICE.md')}>第三方授權說明</a>。</>) as ReactNode,
+    license: (<>KTISV 的程式碼採 <a href={blob('KTISV/LICENSE')}>MIT 授權</a>。下載檔內含的 FFmpeg 為 GPL v3，自訓分離模型的權重僅限學術與非商業使用，其餘見<a href={blob('NOTICE.md')}>第三方授權說明</a>。</>) as ReactNode,
   },
   guide: {
     title: '操作指引',
-    lead: '第一次用，照順序看前四段就能開唱。影片沒有聲音，步驟在字幕與右側清單，點一下就跳到那一步。',
+    lead: '第一次用，照順序看前四段就能開唱。影片沒有聲音，說明顯示在影片下方。點步驟清單就會跳到那一步。',
     toc: '本頁內容',
     faqLink: '常見問題',
     lessons: {
@@ -163,8 +164,8 @@ export const zh = {
         text: '先拿掉原唱，再把歌搬到你的音域。',
         steps: [
           '在「卡拉 OK 設定」勾選「剝離人聲」。預設的即時模式立刻生效。',
-          '鼓或貝斯跟著變薄時，調整「保留低頻」與「保留高頻」。',
-          '想要更乾淨，把分離引擎換成 Demucs 或自訓模型，再重新載入歌曲。',
+          '鼓或貝斯跟著變薄時，展開「進階調整」，調「保留低頻」與「保留高頻」。',
+          '想要更乾淨，把分離引擎換成 Demucs，再重新載入歌曲。「分離模型」分頁可以比較各模型的分數。',
           '唱不上去按 ♭ 降半音，太低按 ♯ 升半音。按「原調」還原。',
         ],
         tip: '升降超過 5 個半音後，鼓和鈸會開始聽得出處理痕跡。',
@@ -221,7 +222,7 @@ export const zh = {
     title: '下載 KTISV',
     lead: 'Windows 是主要開發平台。不需要另外安裝 .NET 或 Python。',
     versionLabel: '版本',
-    dateLabel: '發佈日期',
+    dateLabel: '檔案更新',
     notes: '版本說明與所有檔案',
     files: {
       setup: { name: 'Windows 安裝檔', text: '裝在自己的帳號下，不需要系統管理員權限。' },
@@ -236,7 +237,8 @@ export const zh = {
     copied: '已複製',
     platforms: [
       {
-        id: 'windows', name: 'Windows', status: '主要開發與測試平台',
+        id: 'windows', name: 'Windows', status: '主要開發平台。這次的安裝檔由自動流程打包，尚未逐一實機安裝',
+        files: [] as FileKey[],
         steps: [
           '執行 KTISV-Setup.exe，或把免安裝版解壓縮到可寫入的資料夾。',
           '出現「Windows 已保護您的電腦」時，按「其他資訊」再按「仍要執行」。',
@@ -246,6 +248,7 @@ export const zh = {
       },
       {
         id: 'android', name: 'Android', status: '只在模擬器測試過，尚未在實體手機驗證',
+        files: [] as FileKey[],
         steps: [
           '在手機上開啟 APK，依提示允許安裝未知的應用程式。',
           '允許麥克風權限，戴上耳機使用。',
@@ -254,23 +257,27 @@ export const zh = {
         code: '',
       },
       {
-        id: 'linux', name: 'Linux', status: '程式已完成，尚未在實機驗證，需自行打包',
+        id: 'linux', name: 'Linux', status: '程式已完成，尚未在實機驗證',
+        files: ['linux'] as FileKey[],
         steps: [
           '需要 PipeWire 或 PulseAudio。不需要驅動，KTISV 會自動建立虛擬麥克風。',
-          (<>安裝 .NET 10 SDK 與 <a href="https://docs.astral.sh/uv/">uv</a>，取得原始碼後打包。</>),
+          '下載後在同一個資料夾執行下面的指令。這是 Debian 與 Ubuntu 的寫法，其他發行版的套件名稱可能不同。',
         ] as ReactNode[],
-        code: `sudo apt install libportaudio2 pulseaudio-utils\ngit clone ${REPO}.git\ncd KTISV\nbash publish.sh`,
+        code: 'sudo apt install libportaudio2 pulseaudio-utils\nmkdir ktisv && tar -xzf KTISV-linux-x64.tar.gz -C ktisv\n./ktisv/KTISV',
       },
       {
-        id: 'macos', name: 'macOS', status: '程式已完成，尚未在實機驗證，需自行打包',
+        id: 'macos', name: 'macOS', status: '程式已完成，尚未在實機驗證',
+        files: ['macArm', 'macIntel'] as FileKey[],
         steps: [
-          (<>送聲音到 Discord 需要 <a href="https://existential.audio/blackhole/">BlackHole</a>。</>),
-          (<>安裝 .NET 10 SDK 與 <a href="https://docs.astral.sh/uv/">uv</a>，取得原始碼後打包。第一次啟動要允許麥克風。</>),
+          'Apple Silicon 選 arm64，Intel 選 x64。Intel 版沒有 Demucs，即時模式照常可用。',
+          (<>送聲音到 Discord 需要 <a href="https://existential.audio/blackhole/">BlackHole</a>，也就是指令的第一行。</>),
+          'App 沒有 Apple 簽章，第三行會解除 macOS 對這個資料夾的隔離標記。第一次啟動要允許麥克風。',
         ] as ReactNode[],
-        code: `brew install blackhole-2ch\ngit clone ${REPO}.git\ncd KTISV\nbash publish.sh`,
+        code: 'brew install blackhole-2ch\nmkdir ktisv && tar -xzf KTISV-osx-arm64.tar.gz -C ktisv\nxattr -dr com.apple.quarantine ktisv\n./ktisv/KTISV',
       },
       {
         id: 'ios', name: 'iOS / iPadOS', status: '程式已寫好，沒有可直接安裝的檔案',
+        files: [] as FileKey[],
         steps: [
           (<>需要 Mac、Xcode 與你自己的 Apple 開發者帳號來簽章，步驟見<a href={`${REPO}#readme`}>專案說明</a>。</>),
         ] as ReactNode[],

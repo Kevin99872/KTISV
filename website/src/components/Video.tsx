@@ -16,14 +16,39 @@ export function Video({ id, title }: { id: string; title: string }) {
   const player = useRef<HTMLVideoElement>(null)
   const [time, setTime] = useState(0)
   const [started, setStarted] = useState(false)
+  const [cue, setCue] = useState('')
   const file = asset(`media/${id}.${lang}`)
   const current = info.chapters.findLastIndex((c) => c.t <= time + 0.05)
 
-  // 字幕是影片唯一的說明,預設打開。React 不會把 default 屬性帶進已建立的字幕軌
+  // 字幕疊在畫面上會蓋住正在操作的按鈕,所以平常顯示在影片下方;
+  // 全螢幕時看不到下方,才交給瀏覽器疊在畫面上(iOS 的全螢幕走 webkit 事件)
   useEffect(() => {
-    const track = player.current?.textTracks[0]
-    if (track) track.mode = 'showing'
+    const video = player.current!
+    const track = video.textTracks[0]
+    if (!track) return
+    const place = (full: boolean) => { track.mode = full ? 'showing' : 'hidden' }
+    const onFull = () => place(document.fullscreenElement === video)
+    const enter = () => place(true)
+    const leave = () => place(false)
+    place(false)
+    document.addEventListener('fullscreenchange', onFull)
+    video.addEventListener('webkitbeginfullscreen', enter)
+    video.addEventListener('webkitendfullscreen', leave)
+    return () => {
+      document.removeEventListener('fullscreenchange', onFull)
+      video.removeEventListener('webkitbeginfullscreen', enter)
+      video.removeEventListener('webkitendfullscreen', leave)
+    }
   }, [])
+
+  // 直接用時間查當下那句。跳到兩句的交界時,cuechange 事件不一定會再觸發
+  const tick = () => {
+    const video = player.current!
+    const now = video.currentTime + 0.05
+    const cues = [...(video.textTracks[0]?.cues ?? [])] as VTTCue[]
+    setTime(video.currentTime)
+    setCue(cues.findLast((c) => c.startTime <= now && now < c.endTime + 0.05)?.text ?? '')
+  }
 
   // 同一頁有好幾支影片,播這支就暫停別支
   const start = () => {
@@ -44,19 +69,22 @@ export function Video({ id, title }: { id: string; title: string }) {
 
   return (
     <div className="video">
-      <div className="screen" style={{ aspectRatio: `${info.width} / ${info.height}` }}>
-        <video ref={player} controls playsInline preload="none" aria-label={title}
-          width={info.width} height={info.height} poster={`${file}.webp`}
-          onPlay={start} onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}>
-          <source src={`${file}.mp4`} type="video/mp4" />
-          <track kind="captions" src={`${file}.vtt`} srcLang={HTML_LANG[lang]} label={t.subtitles} default />
-          {t.fallback}
-        </video>
-        {!started && (
-          <button type="button" className="big-play" onClick={play} aria-label={`${t.play}: ${title}`}>
-            <PlayIcon /><span>{clock(info.duration)}</span>
-          </button>
-        )}
+      <div>
+        <div className="screen" style={{ aspectRatio: `${info.width} / ${info.height}` }}>
+          <video ref={player} controls playsInline preload="none" aria-label={title}
+            width={info.width} height={info.height} poster={`${file}.webp`}
+            onPlay={start} onTimeUpdate={tick}>
+            <source src={`${file}.mp4`} type="video/mp4" />
+            <track kind="captions" src={`${file}.vtt`} srcLang={HTML_LANG[lang]} label={t.subtitles} default />
+            {t.fallback}
+          </video>
+          {!started && (
+            <button type="button" className="big-play" onClick={play} aria-label={`${t.play}: ${title}`}>
+              <PlayIcon /><span>{clock(info.duration)}</span>
+            </button>
+          )}
+        </div>
+        <p className="cue">{started ? cue : t.hint}</p>
       </div>
       <ol className="chapters" aria-label={t.chapters}>
         {info.chapters.map((chapter, i) => (

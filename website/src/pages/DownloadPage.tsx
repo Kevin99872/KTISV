@@ -24,13 +24,14 @@ export function DownloadPage() {
   const t = useContent().download
   const { to } = useRoute()
   const keys = Object.keys(RELEASE.files) as FileKey[]
+  const featured = ['setup', 'portable', 'android'] as const
   return (
     <>
       <div className="band violet page-head">
         <h1>{t.title}</h1>
         <p className="lead">{t.lead}</p>
         <ul className="files">
-          {keys.map((key) => {
+          {featured.map((key) => {
             const file = RELEASE.files[key]
             return (
               <li key={key} className={key === 'setup' ? 'main' : undefined}>
@@ -56,6 +57,13 @@ export function DownloadPage() {
               <div><h3 id={`${p.id}-name`}>{p.name}</h3><p className="status">{p.status}</p></div>
               <div>
                 <ol className="steps">{p.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+                {p.files.length > 0 && (
+                  <div className="actions">
+                    {p.files.map((key) => (
+                      <a key={key} className="button line" href={fileUrl(key)}>{RELEASE.files[key].name} · {RELEASE.files[key].mb} MB</a>
+                    ))}
+                  </div>
+                )}
                 {p.code && <Code text={p.code} />}
               </div>
             </section>

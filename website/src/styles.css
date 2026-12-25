@@ -135,6 +135,8 @@ a:hover { text-decoration-thickness: 2px; }
 @media (min-width: 1000px) { .video { grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; } }
 @media (max-width: 999px) and (min-width: 560px) { .chapters { grid-template-columns: 1fr 1fr; } }
 
+.cue { min-height: 3.4em; padding-top: 14px; font-size: clamp(17px, 1.6vw, 20px); font-weight: 700; line-height: 1.5; }
+
 /* 比較表 */
 .compare { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
 .compare th, .compare td { padding: 18px 20px 18px 0; text-align: start; vertical-align: top; border-bottom: 1px solid var(--rule); }
@@ -208,12 +210,14 @@ a:hover { text-decoration-thickness: 2px; }
 .files .fine { overflow-wrap: anywhere; }
 .platforms > section { display: grid; gap: 16px 40px; padding-block: 32px; border-top: 1px solid var(--rule); }
 .platforms h3 { font-size: 24px; margin-bottom: 6px; }
+.platforms .actions { margin-top: 18px; }
+.platforms .button { font-size: 15px; padding-inline: 20px; overflow-wrap: anywhere; }
 .status { color: var(--quiet); font-size: 15px; }
 @media (min-width: 860px) { .platforms > section { grid-template-columns: 300px minmax(0, 1fr); } }
-.code { position: relative; margin-top: 18px; border-radius: 10px; background: #1a1a20; color: #f3f3f5; }
+.code { display: flex; align-items: start; margin-top: 18px; border-radius: 10px; background: #1a1a20; color: #f3f3f5; }
 .ink .code { background: #26262e; margin-top: 0; }
-.code pre { margin: 0; padding: 18px 92px 18px 20px; overflow-x: auto; font: 15px/1.7 ui-monospace, Consolas, monospace; }
-.code button { position: absolute; top: 9px; right: 9px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: #3a3a46; color: #fff; font: 14px/1 system-ui, sans-serif; cursor: pointer; }
+.code pre { flex: 1; margin: 0; padding: 18px 20px; overflow-x: auto; font: 15px/1.7 ui-monospace, Consolas, monospace; }
+.code button { flex: none; margin: 9px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: #3a3a46; color: #fff; font: 14px/1 system-ui, sans-serif; cursor: pointer; }
 .sums { display: grid; gap: 16px; margin-block: 28px; }
 .sums code { font: 14px/1.6 ui-monospace, Consolas, monospace; color: var(--quiet); overflow-wrap: anywhere; }
 .sums dt { font: 700 16px/1.6 system-ui, sans-serif; }
@@ -231,6 +235,9 @@ a:hover { text-decoration-thickness: 2px; }
   .wide { display: none !important; }
   .actions .button { flex: 1 1 100%; }
   .desk .button { flex-basis: 100%; }
+  .code { flex-direction: column; }
+  .code pre { width: 100%; }
+  .code button { align-self: end; margin-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media print { .big-play, .top nav, .desk { display: none; } }

@@ -49,7 +49,7 @@ export const en: Content = {
     monitor: 'Hear yourself',
     echo: 'Echo',
     where: 'Choose which output to hear',
-    note: 'The demo is synthesised in your browser. “Remove vocals” uses the same centre-cancelling method as KTISV’s real-time mode.',
+    note: 'The demo is synthesised in your browser. “Remove vocals” uses the zero-latency centre cancelling from KTISV’s real-time mode.',
     error: 'This browser cannot play the demo.',
     states: {
       idle: 'Press play, then switch outputs to compare what you and your friends hear.',
@@ -62,26 +62,27 @@ export const en: Content = {
   },
   tour: {
     title: 'From picking a song to singing it',
-    text: 'This is the real KTISV interface with sample songs and devices. The video is silent, and the captions carry the steps.',
+    text: 'This is the real KTISV interface with sample songs and devices. Click any step to start from there.',
     more: 'Watch each step in detail',
   },
   video: {
     chapters: 'Steps',
     play: 'Play video',
+    hint: 'The video is silent. Instructions appear here as it plays.',
     subtitles: 'English',
     fallback: 'Your browser cannot play this video.',
   },
   separation: {
-    title: 'Three ways to remove the singer',
-    text: 'Use real-time mode to start singing right away. Let a model process the whole song when you want a cleaner backing track. Results are cached, so the second time is instant.',
+    title: 'Sing now, or wait for a cleaner track',
+    text: 'Real-time mode works as soon as a song loads. If you can wait, a model can process the whole song for a cleaner backing track. Results are cached, so the second time is instant.',
     cols: ['', 'Real-time centre cancel', 'Demucs', 'Custom RoFormer'],
     rows: [
       ['Waiting time', 'None, adjust while it plays', 'A few minutes per song on CPU', 'About 5 to 10× real time with a GPU'],
-      ['Vocal removal', 'Good. Centred vocals drop 27 dB', 'Very good', 'Very good. Backing SI-SDR 18.08 dB'],
-      ['Keeping vocals', 'Fair', 'Very good', 'Not evaluated, trained for backing only'],
-      ['Best for', 'Trying a song, older PCs', 'PCs without a dedicated GPU', 'PCs with a DirectX 12 GPU'],
+      ['Vocal removal', 'Good. Centred vocals drop 27 dB', 'Very good, scores 15.3', 'Very good, scores 13.9'],
+      ['Vocals only', 'Fair', 'Very good', 'Not supported, backing only'],
+      ['How to get it', 'Built in', 'Built in, downloads weights on first use', 'Not in the download, bring your own model file'],
     ],
-    note: (<>Measured on the developer’s machine. The custom model was scored on 65 songs it never trained on. See the <a href={blob('docs/research/RESULTS.md')}>research report</a> (in Chinese) for methods and limits.</>) as ReactNode,
+    note: (<>Scores are the median backing SI-SDR over 50 public test songs, and higher is better. Speeds were measured on the developer’s machine. The <a href={blob('docs/research/RESULTS.md')}>research report</a> (in Chinese) covers how the custom model was made.</>) as ReactNode,
   },
   tune: {
     title: 'Fit the song to your voice',
@@ -130,11 +131,11 @@ export const en: Content = {
       { name: 'Technical docs', text: 'How each feature works and is tested (in Chinese)', href: blob('KTISV/README.md') },
       { name: 'Research report', text: 'How the custom model was trained and scored (in Chinese)', href: blob('docs/research/RESULTS.md') },
     ],
-    license: (<>KTISV’s code is under the <a href={blob('KTISV/LICENSE')}>MIT licence</a>. The bundled custom model is for academic and non-commercial use only, and FFmpeg is GPL v3. See the <a href={blob('NOTICE.md')}>third-party notices</a> (in Chinese).</>) as ReactNode,
+    license: (<>KTISV’s code is under the <a href={blob('KTISV/LICENSE')}>MIT licence</a>. The FFmpeg included in the downloads is GPL v3, and the custom model’s weights are for academic and non-commercial use only. See the <a href={blob('NOTICE.md')}>third-party notices</a> (in Chinese).</>) as ReactNode,
   },
   guide: {
     title: 'Guide',
-    lead: 'New here? The first four parts are enough to start singing. The videos are silent: follow the captions, or click a step in the list to jump to it.',
+    lead: 'New here? The first four parts are enough to start singing. The videos are silent, with instructions shown below each one. Click a step in the list to jump to it.',
     toc: 'On this page',
     faqLink: 'Common problems',
     lessons: {
@@ -164,8 +165,8 @@ export const en: Content = {
         text: 'Take the singer out, then move the song into your range.',
         steps: [
           'On the Karaoke tab, tick “Remove vocals”. The default real-time mode works at once.',
-          'If drums or bass get thin, adjust “Keep lows” and “Keep highs”.',
-          'For a cleaner result, switch the separation engine to Demucs or the custom model and reload the song.',
+          'If drums or bass get thin, open “Advanced” and adjust “Keep lows” and “Keep highs”.',
+          'For a cleaner result, switch the separation engine to Demucs and reload the song. The Models tab compares the scores.',
           'Too high? Press ♭ to go down a semitone. Too low? Press ♯. “Original” resets it.',
         ],
         tip: 'Beyond 5 semitones, drums and cymbals start to sound processed.',
@@ -222,7 +223,7 @@ export const en: Content = {
     title: 'Download KTISV',
     lead: 'Windows is the main platform. You do not need to install .NET or Python.',
     versionLabel: 'Version',
-    dateLabel: 'Released',
+    dateLabel: 'Files updated',
     notes: 'Release notes and all files',
     files: {
       setup: { name: 'Windows installer', text: 'Installs for your account only. No administrator rights needed.' },
@@ -237,7 +238,8 @@ export const en: Content = {
     copied: 'Copied',
     platforms: [
       {
-        id: 'windows', name: 'Windows', status: 'Main development and test platform',
+        id: 'windows', name: 'Windows', status: 'Main development platform. These builds were packaged automatically and have not each been installed by hand',
+        files: [],
         steps: [
           'Run KTISV-Setup.exe, or unzip the portable build into a folder you can write to.',
           'When “Windows protected your PC” appears, choose “More info”, then “Run anyway”.',
@@ -247,6 +249,7 @@ export const en: Content = {
       },
       {
         id: 'android', name: 'Android', status: 'Tested in an emulator only, not yet on a real phone',
+        files: [],
         steps: [
           'Open the APK on your phone and allow installs from unknown sources.',
           'Allow microphone access and wear headphones.',
@@ -255,23 +258,27 @@ export const en: Content = {
         code: '',
       },
       {
-        id: 'linux', name: 'Linux', status: 'Written but not yet tested on real hardware. Build it yourself',
+        id: 'linux', name: 'Linux', status: 'Written but not yet tested on real hardware',
+        files: ['linux'],
         steps: [
           'Needs PipeWire or PulseAudio. No driver required: KTISV creates the virtual microphone itself.',
-          (<>Install the .NET 10 SDK and <a href="https://docs.astral.sh/uv/">uv</a>, then build from source.</>),
+          'Download it, then run these commands in the same folder. They are for Debian and Ubuntu, so package names may differ elsewhere.',
         ],
-        code: `sudo apt install libportaudio2 pulseaudio-utils\ngit clone ${REPO}.git\ncd KTISV\nbash publish.sh`,
+        code: 'sudo apt install libportaudio2 pulseaudio-utils\nmkdir ktisv && tar -xzf KTISV-linux-x64.tar.gz -C ktisv\n./ktisv/KTISV',
       },
       {
-        id: 'macos', name: 'macOS', status: 'Written but not yet tested on real hardware. Build it yourself',
+        id: 'macos', name: 'macOS', status: 'Written but not yet tested on real hardware',
+        files: ['macArm', 'macIntel'],
         steps: [
-          (<>Sending sound to Discord needs <a href="https://existential.audio/blackhole/">BlackHole</a>.</>),
-          (<>Install the .NET 10 SDK and <a href="https://docs.astral.sh/uv/">uv</a>, then build from source. Allow the microphone on first launch.</>),
+          'Choose arm64 for Apple Silicon or x64 for Intel. The Intel build has no Demucs, but real-time mode works as usual.',
+          (<>Sending sound to Discord needs <a href="https://existential.audio/blackhole/">BlackHole</a>, installed by the first command.</>),
+          'The app is not signed by Apple, so the third command removes the macOS quarantine flag from this folder. Allow the microphone on first launch.',
         ],
-        code: `brew install blackhole-2ch\ngit clone ${REPO}.git\ncd KTISV\nbash publish.sh`,
+        code: 'brew install blackhole-2ch\nmkdir ktisv && tar -xzf KTISV-osx-arm64.tar.gz -C ktisv\nxattr -dr com.apple.quarantine ktisv\n./ktisv/KTISV',
       },
       {
         id: 'ios', name: 'iOS / iPadOS', status: 'Written, with no ready-to-install file',
+        files: [],
         steps: [
           (<>You need a Mac, Xcode and your own Apple developer account to sign it. See the <a href={`${REPO}#readme`}>project readme</a> (in Chinese).</>),
         ],
