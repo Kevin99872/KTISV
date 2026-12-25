@@ -13,6 +13,8 @@ import subprocess
 import sys
 import time
 
+from ktisv_engine.audio import usbmic
+
 FAILURES: list[str] = []
 
 
@@ -156,10 +158,18 @@ def main() -> int:
             sys.platform, "linux" if sys.platform.startswith("linux") else "other")
         check("虛擬麥克風指令回報目前平台", virtual["platform"] == expected,
               virtual["platform"])
-        if expected != "linux":
-            # 非 Linux 不能假裝建得起來,也不能動到任何東西
+        if expected == "windows" and usbmic.installed():
+            # 裝了 usbip-win2:拔除後裝置要真的不見,再建立要真的回來
+            removed = client.call("virtual_device", {"action": "remove"})
+            gone = client.call("virtual_device", {"action": "status"})
+            check("可以拔除虛擬麥克風", removed["ok"] is True and gone["ready"] is False)
             created = client.call("virtual_device", {"action": "create"})
-            check("非 Linux 不會建立虛擬裝置", created["ok"] is False)
+            check("可以再建立虛擬麥克風", created["ok"] is True and created["ready"] is True,
+                  created["message"])
+        elif expected != "linux":
+            # 沒有元件可用時不能假裝建得起來,也不能動到任何東西
+            created = client.call("virtual_device", {"action": "create"})
+            check("沒有元件時不會假裝建立虛擬裝置", created["ok"] is False)
         print()
 
         # --- 混音參數 ---

@@ -22,22 +22,33 @@
                     <TextBlock Classes="hint" FontSize="12.5"
                                Text="{l:Tr 'KTISV 現在就能用 —— 耳機那一路完全正常。但要把混音送進 Discord,需要一個「虛擬麥克風」。'}"/>
 
-                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Foreground="{DynamicResource Ktisv.Text}"
-                                       Text="{l:Tr '為什麼需要安裝東西?'}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr 'Windows 上「其他程式能選的麥克風」是由驅動程式提供的。任何應用程式都沒辦法在執行時自己生出一個讓 Discord 看得到的錄音裝置 —— 所以每個方案(VB-CABLE、VoiceMeeter、VAC)都附帶一個驅動。'}"/>
-                        </StackPanel>
-                    </Border>
-
                     <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
                             CornerRadius="6" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
                         <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr '建議做法:安裝 VB-CABLE'}" FontSize="13"
+                            <TextBlock Text="{l:Tr '內建的虛擬麥克風(建議)'}" FontSize="13"
                                        FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
                             <TextBlock Classes="hint"
-                                       Text="{l:Tr '個人使用免費、正式簽章、最不容易出問題。安裝後重開機,回來按「重新偵測」即可。'}"/>
+                                       Text="{l:Tr '裝一次就好,之後 KTISV 開著時電腦就會多一支「KTISV Virtual Mic」,Discord 的輸入裝置選它。使用 Microsoft 簽章的開源元件 usbip-win2,不必關閉 Secure Boot。'}"/>
+                            <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
+                                       IsVisible="{Binding CanInstallBundledDriver}"
+                                       Text="{l:Tr '安裝時 USB 裝置(滑鼠、鍵盤、隨身碟)會斷線一兩秒,請先停止複製檔案;裝完可能需要重新開機。'}"/>
+                            <Button Classes="accent" Content="{l:Tr '安裝虛擬麥克風(需要系統管理員權限)'}"
+                                    HorizontalAlignment="Left"
+                                    IsVisible="{Binding CanInstallBundledDriver}"
+                                    Command="{Binding InstallDriverCommand}"
+                                    IsEnabled="{Binding !IsInstallingDriver}"/>
+                            <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
+                                       IsVisible="{Binding !CanInstallBundledDriver}"
+                                       Text="{l:Tr '這個版本沒有附元件,請改用下面的 VB-CABLE。(從原始碼建置的開發者:執行 driver\\fetch-driver.ps1 後重新開啟這個精靈。)'}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="{l:Tr '或者:自行安裝 VB-CABLE'}" FontSize="13"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Text}"/>
+                            <TextBlock Classes="hint"
+                                       Text="{l:Tr '另一家的虛擬音效卡,個人使用免費。安裝後重開機,回來按「重新偵測」;Discord 的輸入裝置選 CABLE Output。'}"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Content="{l:Tr '開啟下載頁'}"
                                         Command="{Binding OpenUrlCommand}"
@@ -45,29 +56,6 @@
                                 <Button Content="{l:Tr '我裝好了,重新偵測'}"
                                         Command="{Binding RecheckDevicesCommand}"/>
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr '進階:內建的開源驅動(Virtual Audio Driver)'}"
-                                       FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Text}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr 'MIT 授權、可自由散布。但它的憑證不是 Microsoft 核心驅動認證,在開啟 Secure Boot 的系統(尤其 Windows 11 24H2)上可能裝了卻無法啟動。'}"/>
-
-                            <Button Content="{l:Tr '安裝內建驅動(需要系統管理員權限)'}"
-                                    HorizontalAlignment="Left"
-                                    IsVisible="{Binding CanInstallBundledDriver}"
-                                    Command="{Binding InstallDriverCommand}"
-                                    IsEnabled="{Binding !IsInstallingDriver}"/>
-
-                            <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
-                                       IsVisible="{Binding !CanInstallBundledDriver}"
-                                       Text="{l:Tr '這個版本沒有附完整的內建驅動,請改用上面的 VB-CABLE。(從原始碼建置的開發者:執行 driver\fetch-driver.ps1 後重新開啟這個精靈。)'}"/>
-                            <Button Content="{l:Tr '開啟專案頁面'}" HorizontalAlignment="Left"
-                                    IsVisible="{Binding !CanInstallBundledDriver}"
-                                    Command="{Binding OpenUrlCommand}"
-                                    CommandParameter="https://github.com/VirtualDrivers/Virtual-Audio-Driver/releases"/>
                         </StackPanel>
                     </Border>
 
@@ -114,14 +102,7 @@
                     <Border Classes="panel" Padding="10,8"
                             IsVisible="{Binding SetupMessage,
                                 Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Classes="hint" Text="{Binding SetupMessage}"/>
-                            <Button Content="{l:Tr '改用測試簽章模式重試(會降低系統安全性)'}"
-                                    HorizontalAlignment="Left"
-                                    IsVisible="{Binding OfferTestSigning}"
-                                    Command="{Binding InstallDriverTestSigningCommand}"
-                                    IsEnabled="{Binding !IsInstallingDriver}"/>
-                        </StackPanel>
+                        <TextBlock Classes="hint" Text="{Binding SetupMessage}"/>
                     </Border>
 
                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">

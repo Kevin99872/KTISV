@@ -8,3 +8,7 @@ obj/
 
 # 程式碼簽章憑證(含私鑰)絕不進版本庫
 *.pfx
+
+# 虛擬麥克風元件:打包前由 driver/fetch-driver.ps1 下載
+driver/USBip-*.exe
+driver/*.part

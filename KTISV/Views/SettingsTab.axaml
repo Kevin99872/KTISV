@@ -141,27 +141,19 @@
                                 IsVisible="{Binding !HasVirtualInput}">
                             <StackPanel Spacing="6">
                                 <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Bad}"
-                                           Text="{l:Tr '沒有偵測到虛擬麥克風。要讓 Discord 聽到混音,需要安裝一張虛擬音效卡。'}"/>
+                                           Text="{l:Tr '沒有偵測到虛擬麥克風。要讓 Discord 聽到混音,請按下面的按鈕設定。'}"/>
                                 <controls:HelpButton Text="{l:Tr '建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}" IsVisible="{Binding IsMacPlatform}"/>
                                 <controls:HelpButton Text="{l:Tr 'KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。'}" IsVisible="{Binding IsLinuxPlatform}"/>
-                                <controls:HelpButton Text="{l:Tr '建議 VB-CABLE(免費):安裝後把這裡的「虛擬麥克風」選 CABLE Input,Discord 的輸入選 CABLE Output。'}" IsVisible="{Binding IsWindowsPlatform}"/>
+                                <controls:HelpButton Text="{l:Tr '裝一次內建元件之後,KTISV 開著時就會有「KTISV Virtual Mic」,Discord 的輸入裝置選它。也可以改用 VB-CABLE。'}" IsVisible="{Binding IsWindowsPlatform}"/>
                             </StackPanel>
                         </Border>
 
                         <Button Content="{l:Tr '重新偵測裝置'}" HorizontalAlignment="Stretch"
                                 Command="{Binding RefreshDevicesCommand}"/>
 
-                        <StackPanel Spacing="6" IsVisible="{Binding CanInstallBundledDriver}">
-                            <Separator Background="{DynamicResource Ktisv.Border}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Classes="label" Text="{l:Tr '內建驅動(進階)'}"/>
-                                <controls:HelpButton Text="{l:Tr '需要系統管理員權限。部分 Windows 版本會因驅動簽章而失敗,失敗時請改用 VB-CABLE。'}"/>
-                            </StackPanel>
-                            <Button Content="{l:Tr '安裝虛擬音訊驅動'}"
-                                    HorizontalAlignment="Stretch"
-                                    Command="{Binding InstallDriverCommand}"
-                                    IsEnabled="{Binding !IsInstallingDriver}"/>
-                        </StackPanel>
+                        <Button Content="{l:Tr '設定虛擬麥克風'}" HorizontalAlignment="Stretch"
+                                IsVisible="{Binding !HasVirtualInput}"
+                                Command="{Binding OpenSetupWizardCommand}"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

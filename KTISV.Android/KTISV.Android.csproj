@@ -4,8 +4,8 @@
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <OutputType>Exe</OutputType>
     <ApplicationId>com.ktisv.app</ApplicationId>
-    <ApplicationVersion>2000000</ApplicationVersion>
-    <ApplicationDisplayVersion>2.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2001000</ApplicationVersion>
+    <ApplicationDisplayVersion>2.1.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <!-- .NET 預設只打 arm64 與 x64;minSdk 24 的機器裡還有 32 位元 ARM 的,少了這份會「無法安裝應用程式」 -->

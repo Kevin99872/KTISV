@@ -1303,6 +1303,52 @@ def test_drift() -> None:
           f"{(corrector.ratio - 1.0) * 1e6:+.1f} ppm")
 
 
+def test_drift_start() -> None:
+    print("跨時脈緩衝的起點")
+    from ktisv_engine.dsp.drift import DriftCorrector
+
+    target = BLOCK_SIZE * 4 + 448
+
+    def run(stall_at: int | None = None, seconds: float = 3.0):
+        """兩邊都每 10 ms 成串呼叫;取用端早 30 ms 開始,而且一開始多抓一輪。"""
+        corrector = DriftCorrector(SAMPLE_RATE, 2, target_fill=target)
+        corrector.prime()
+        block = np.full((BLOCK_SIZE, 2), 0.5, dtype=np.float32)
+        owed_write = owed_read = 0
+        fills, silent = [], []
+        for tick in range(int(seconds * 100)):
+            if tick >= 3 and not (stall_at and stall_at <= tick < stall_at + 5):
+                owed_write += SAMPLE_RATE // 100
+            owed_read += SAMPLE_RATE // 100 * (3 if tick in (0, 4) else 1)
+            while owed_write >= BLOCK_SIZE:
+                corrector.write(block)
+                owed_write -= BLOCK_SIZE
+            while owed_read >= BLOCK_SIZE:
+                silent.append(not corrector.read(BLOCK_SIZE)[-1, 0])
+                owed_read -= BLOCK_SIZE
+                fills.append(corrector.available())
+        return corrector, fills, silent
+
+    corrector, fills, silent = run()
+    settled = fills[len(fills) // 3:len(fills) // 3 * 2]
+    average = sum(settled) / len(settled)
+    check("啟動一秒後平均存量就在目標上", abs(average - target) < target * 0.15,
+          f"{average:.0f} / 目標 {target}")
+    check("啟動過程不斷音", corrector.underflows == 0, f"欠載 {corrector.underflows}")
+    first = silent.index(False)
+    check("開始出聲後不再出現靜音", not any(silent[first:]))
+    check("0.3 秒內開始出聲", first * BLOCK_SIZE < SAMPLE_RATE * 0.3,
+          f"{first * BLOCK_SIZE / SAMPLE_RATE * 1000:.0f} ms")
+
+    # 產生端卡住 50 ms:斷一次就好,不能接下來一直斷
+    corrector, fills, silent = run(stall_at=150)
+    check("卡頓之後只斷一次", corrector.underflows == 1, f"欠載 {corrector.underflows}")
+    tail = fills[-len(fills) // 4:]
+    average = sum(tail) / len(tail)
+    check("卡頓之後存量回到目標", abs(average - target) < target * 0.2,
+          f"{average:.0f} / 目標 {target}")
+
+
 def test_vocal_leak_suppression() -> None:
     print("自訓模型 —— 殘留人聲抑制")
     from ktisv_engine.media.onnx_separator import suppress_vocal_leak
@@ -1361,7 +1407,7 @@ def test_waveform() -> None:
 def main() -> int:
     for fn in (test_ring, test_smooth_gain, test_eq, test_eq_bands, test_eq_smoothing, test_pitch,
                test_echo, test_separation, test_delay, test_vc_sync,
-               test_monitor_send, test_denoise, test_limiter, test_drift,
+               test_monitor_send, test_denoise, test_limiter, test_drift, test_drift_start,
                test_calibration,
                test_calibration_in_engine, test_engine_mix,
                test_engine_pitch, test_vocal_leak_suppression, test_waveform):

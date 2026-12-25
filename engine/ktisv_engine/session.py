@@ -17,7 +17,7 @@ import numpy as np
 
 from . import BLOCK_SIZE, SAMPLE_RATE, __version__
 from .audio import devices as devices_mod
-from .audio import virtual_device
+from .audio import usbmic, virtual_device
 from .audio.engine import AudioEngine, EngineError
 from .dsp.eq import DEFAULT_BANDS
 from .ipc import IpcServer
@@ -130,6 +130,7 @@ class Session:
                 self.engine.stop()
             except Exception:
                 pass
+            usbmic.stop()
             self.server.stop()
 
     def _cancel_tuning(self, timeout: float = 10.0) -> bool:

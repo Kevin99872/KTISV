@@ -41,7 +41,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.signal import sosfilt, sosfreqz
+
+from .sos import frequency_response, sosfilt
 
 DEFAULT_BANDS: tuple[float, ...] = (
     31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
@@ -482,7 +483,7 @@ class GraphicEQ:
         # 列數比對:控制執行緒剛換了結構、還沒來得及把 _settled 放倒的那一瞬間,
         # 這裡可能拿到新的 zi 配舊的係數。對不上就走平滑路徑,它會從頻段重算。
         if self._settled and len(sos) == len(bands):
-            y, zi = sosfilt(sos, data, axis=0, zi=zi)
+            y, zi = sosfilt(sos, data, zi=zi)
             if self._makeup != 1.0:
                 y *= self._makeup
         else:
@@ -492,7 +493,7 @@ class GraphicEQ:
             while start < n:
                 if self._settled and len(self._sos) == len(bands):
                     # 中途收斂了,剩下的整段一次濾完
-                    y[start:], zi = sosfilt(self._sos, data[start:], axis=0, zi=zi)
+                    y[start:], zi = sosfilt(self._sos, data[start:], zi=zi)
                     if self._makeup != 1.0:
                         y[start:] *= self._makeup
                     break
@@ -501,8 +502,7 @@ class GraphicEQ:
                 version = self._version         # 要在讀目標值之前取
                 done = self._advance(bands, stop - start)
                 self._sos = self._current_sos(bands)
-                y[start:stop], zi = sosfilt(self._sos, data[start:stop],
-                                            axis=0, zi=zi)
+                y[start:stop], zi = sosfilt(self._sos, data[start:stop], zi=zi)
                 # 整體增益在小段內線性內插,連一個小段的階梯都不留
                 if before != 1.0 or self._makeup != 1.0:
                     y[start:stop] *= np.linspace(
@@ -529,5 +529,5 @@ class GraphicEQ:
         if len(sos) == 0:
             return np.zeros_like(freqs)
         w = 2.0 * np.pi * freqs / self.samplerate
-        _, h = sosfreqz(sos, worN=w)
+        h = frequency_response(sos, w)
         return 20.0 * np.log10(np.maximum(np.abs(h), 1e-9))

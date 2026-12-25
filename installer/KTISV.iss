@@ -7,10 +7,15 @@
 ; 產物:installer\Output\KTISV-Setup.exe
 
 #define AppName "KTISV"
-#define AppVersion "2.0.0"
+#define AppVersion "2.1.0"
 #define AppPublisher "KTISV"
 #define AppExeName "KTISV.exe"
 #define PublishDir "..\KTISV\bin\Release\net10.0\win-x64\publish"
+; 虛擬麥克風元件(driver\fetch-driver.ps1 抓的)。沒有也編得出安裝檔,只是少了那個選項
+#define MicSetup "USBip-0.9.8.1-x64.exe"
+#if FileExists(AddBackslash(SourcePath) + "..\driver\" + MicSetup)
+  #define HasMic
+#endif
 
 [Setup]
 AppId={{0BE1CED2-811A-4EA2-BE0F-AABA01FB356F}
@@ -48,6 +53,10 @@ Name: "chinesetrad"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "附加工作:"
+#ifdef HasMic
+Name: "virtualmic"; Description: "安裝虛擬麥克風,讓 Discord 聽得到混音(會要求系統管理員權限,USB 裝置會斷線一兩秒)"; \
+    GroupDescription: "Discord:"; Check: NeedsMic
+#endif
 
 [Files]
 ; 整個發佈資料夾(自包含,不需要目標電腦裝 .NET / Python)。
@@ -59,31 +68,29 @@ Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "附�
 Source: "{#PublishDir}\*"; DestDir: "{app}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 
-; 虛擬音訊驅動(Virtual Audio Driver,MIT)。
+; 虛擬麥克風元件 usbip-win2(BSD-2-Clause,Microsoft 簽章)與安裝腳本。
 ;
-; 只把檔案放進去,安裝檔本身**不會**去裝驅動。這是刻意的:
+; KTISV 本身維持 PrivilegesRequired=lowest,不跳 UAC。元件要動核心驅動,所以是
+; 獨立的勾選項目,只有那一步單獨提權(見 [Code] 的 InstallMic);沒勾的人之後
+; 也能從 App 的設定精靈安裝(Services\DriverInstaller.cs)。
 ;
-;   * 整個安裝維持 PrivilegesRequired=lowest,不跳 UAC。未簽章的安裝檔
-;     一旦要求提權,SmartScreen 與防毒的檢查會嚴格很多。
-;   * 裝核心驅動要動系統憑證存放區,那是使用者該自己點頭的事,
-;     不該藏在「下一步、下一步」裡。
-;
-; 實際安裝由 App 內的設定精靈觸發,那時才單獨提權(見
-; Services\DriverInstaller.cs)。它會從 exe 旁邊往上找 driver\install-driver.ps1,
-; 所以放在 {app}\driver\ 剛好會被找到,精靈也才會顯示「安裝內建驅動」按鈕。
-;
-; skipifsourcedoesntexist:沒跑過 driver\fetch-driver.ps1 時 driver\ 裡只有
-; README 與腳本,那時仍要編得出安裝檔 —— 功能退化成引導使用者自己裝
-; VB-CABLE,而不是整個 build 失敗。
-; Excludes fetch-driver.ps1:那是建置時用來抓驅動的下載腳本,對使用者沒有用途,
-; 而且它會覆寫 driver\ 裡的檔案 —— 不該出現在安裝好的目錄裡。
+; skipifsourcedoesntexist:沒跑過 driver\fetch-driver.ps1 時仍要編得出安裝檔。
+; Excludes fetch-driver.ps1:那是建置時用的下載腳本,對使用者沒有用途。
 Source: "..\driver\*"; DestDir: "{app}\driver"; \
-    Excludes: "fetch-driver.ps1"; \
+    Excludes: "fetch-driver.ps1,*.part"; \
     Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 ; 授權聲明跟著安裝檔走(驅動的授權檔在上面的 driver\* 裡)
 Source: "..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\KTISV\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+
+[InstallDelete]
+; 2.0.0 附的舊驅動(Virtual Audio Driver)沒有 Microsoft 簽章,裝了也載不起來
+Type: files; Name: "{app}\driver\VirtualAudioDriver.*"
+Type: files; Name: "{app}\driver\nefconw.exe"
+Type: files; Name: "{app}\driver\LICENSE-MS-PL.txt"
+Type: files; Name: "{app}\driver\LICENSE-Virtual-Audio-Driver.txt"
+Type: files; Name: "{app}\driver\LICENSE-nefcon.txt"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
@@ -98,68 +105,77 @@ Filename: "{app}\{#AppExeName}"; Description: "立即啟動 {#AppName}"; \
 ; 改在 [Code] 裡問過使用者再單獨提權,見 CurUninstallStepChanged。
 
 [Code]
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  Hint: String;
+function MicInstalled: Boolean;
 begin
-  // 靜默安裝時不跳對話框,否則自動化安裝會卡在這裡
-  if (CurStep = ssPostInstall) and not WizardSilent then
-  begin
-    // 沒跑過 fetch-driver.ps1 打出來的安裝檔裝不了內建驅動,別亂承諾
-    if FileExists(ExpandConstant('{app}\driver\nefconw.exe')) then
-      Hint := '幫你安裝內建的虛擬音效卡驅動(需要系統管理員權限)。'
-    else
-      Hint := '引導你安裝 VB-CABLE。';
+  Result := FileExists(ExpandConstant('{commonpf64}\USBip\usbip.exe'));
+end;
 
-    MsgBox('安裝完成。' + #13#10 + #13#10 +
-           'KTISV 現在就能使用 —— 耳機那一路完全正常。' + #13#10 + #13#10 +
-           '若要把混音送進 Discord,還需要一個「虛擬麥克風」。' + #13#10 +
-           '第一次開啟 KTISV 時會自動偵測,沒有的話會跳出設定精靈' + #13#10 +
-           Hint,
-           mbInformation, MB_OK);
+// 已經裝過就不必再問;靜默安裝時沒有人能回應 UAC
+function NeedsMic: Boolean;
+begin
+  Result := (not MicInstalled) and (not WizardSilent);
+end;
+
+// 以系統管理員執行 install-driver.ps1,回傳它的結束碼(-1 = 使用者沒同意提權)
+function RunDriverScript(ExtraArgs: String): Integer;
+var
+  ResultCode: Integer;
+begin
+  if ShellExec('runas', ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+               '-NoProfile -ExecutionPolicy Bypass -File "' +
+               ExpandConstant('{app}\driver\install-driver.ps1') + '"' + ExtraArgs,
+               '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := ResultCode
+  else
+    Result := -1;
+end;
+
+#ifdef HasMic
+procedure InstallMic;
+var
+  ResultCode: Integer;
+begin
+  WizardForm.StatusLabel.Caption := '正在安裝虛擬麥克風元件,約需一分鐘…';
+  ResultCode := RunDriverScript('');
+  case ResultCode of
+    0: MsgBox('虛擬麥克風裝好了。' + #13#10 + #13#10 +
+              'KTISV 開著的時候,Discord 的輸入裝置請選「KTISV Virtual Mic」。',
+              mbInformation, MB_OK);
+    10: MsgBox('虛擬麥克風裝好了,但要重新開機才能用。' + #13#10 + #13#10 +
+               '重開機後開啟 KTISV,Discord 的輸入裝置請選「KTISV Virtual Mic」。',
+               mbInformation, MB_OK);
+    -1: MsgBox('沒有安裝虛擬麥克風(未同意系統管理員權限)。' + #13#10 + #13#10 +
+               'KTISV 仍然可以用耳機唱。之後可從「設定 → 設定虛擬麥克風」再安裝。',
+               mbInformation, MB_OK);
+  else
+    MsgBox('虛擬麥克風沒有安裝成功(結束碼 ' + IntToStr(ResultCode) + ')。' + #13#10 + #13#10 +
+           'KTISV 仍然可以用耳機唱。可從「設定 → 設定虛擬麥克風」再試一次,或改用 VB-CABLE。',
+           mbError, MB_OK);
   end;
 end;
 
-// 解除安裝時把驅動一併移除 —— 但要先問。
-//
-// 使用者可能是為了別的軟體才留著這張虛擬音效卡,而且移除驅動需要提權,
-// 不該無聲進行。靜默解除安裝時保留驅動;沒打包驅動的版本(只有腳本、
-// 沒有 .inf)時整段跳過。
-function HasDriverInf: Boolean;
-var
-  FindRec: TFindRec;
+procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  Result := FindFirst(ExpandConstant('{app}\driver\*.inf'), FindRec);
-  if Result then
-    FindClose(FindRec);
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('virtualmic') then
+    InstallMic;
 end;
+#endif
 
+// 解除安裝時問要不要一併移除元件:別的軟體可能也在用 USB/IP,而且移除要提權,
+// 不該無聲進行。靜默解除安裝時保留。
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  ScriptPath: String;
-  ResultCode: Integer;
 begin
-  if (CurUninstallStep = usUninstall) and not UninstallSilent then
+  if (CurUninstallStep = usUninstall) and (not UninstallSilent) and MicInstalled
+     and FileExists(ExpandConstant('{app}\driver\install-driver.ps1')) then
   begin
-    ScriptPath := ExpandConstant('{app}\driver\install-driver.ps1');
-    if FileExists(ScriptPath) and HasDriverInf then
-    begin
-      if MsgBox('要一併移除 KTISV 安裝的虛擬音效卡驅動嗎?' + #13#10 + #13#10 +
-                '若其他軟體也在用這張虛擬音效卡,請選「否」保留。' + #13#10 +
-                '移除需要系統管理員權限。',
-                mbConfirmation, MB_YESNO) = IDYES then
-      begin
-        // runas:解除安裝程式本身是 lowest 權限,這一步要單獨提權。
-        // 拒絕 UAC 或腳本失敗要讓使用者知道:腳本馬上就要跟著被刪掉了。
-        if (not ShellExec('runas', 'powershell.exe',
-                  '-NoProfile -ExecutionPolicy Bypass -File "' + ScriptPath +
-                  '" -DriverPath "' + ExpandConstant('{app}\driver') + '" -Uninstall',
-                  '', SW_HIDE, ewWaitUntilTerminated, ResultCode))
-           or (ResultCode <> 0) then
-          MsgBox('虛擬音效卡驅動沒有移除成功。' + #13#10 + #13#10 +
-                 '需要的話請到「裝置管理員 → 音效、視訊及遊戲控制器」手動解除安裝。',
-                 mbError, MB_OK);
-      end;
-    end;
+    if MsgBox('要一併移除虛擬麥克風元件(usbip-win2)嗎?' + #13#10 + #13#10 +
+              '若其他軟體也在用 USB/IP,請選「否」保留。' + #13#10 +
+              '移除需要系統管理員權限,USB 裝置會斷線一兩秒。',
+              mbConfirmation, MB_YESNO) = IDYES then
+      // 失敗要讓使用者知道:腳本馬上就要跟著被刪掉了
+      if RunDriverScript(' -Uninstall') <> 0 then
+        MsgBox('虛擬麥克風元件沒有移除成功。' + #13#10 + #13#10 +
+               '需要的話請到「設定 → 應用程式 → 已安裝的應用程式」移除 USBip。',
+               mbError, MB_OK);
   end;
 end;

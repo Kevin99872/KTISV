@@ -3,23 +3,20 @@ WEBVTT
 00:00:00.000 --> 00:00:04.066
 On first launch, a wizard helps you set up a virtual mic
 
-00:00:04.066 --> 00:00:08.966
-Press Open download page and install the free VB-CABLE
+00:00:04.066 --> 00:00:09.066
+If you skipped it in the installer, press Install virtual microphone here
 
-00:00:08.966 --> 00:00:13.266
-Reboot after installing, then press Installed, detect again
+00:00:09.066 --> 00:00:15.166
+Choose Yes when Windows asks. USB devices drop out for a second or two
 
-00:00:13.266 --> 00:00:18.566
+00:00:15.166 --> 00:00:20.466
 On the Karaoke tab, choose the headphones you listen on
 
-00:00:18.566 --> 00:00:22.266
+00:00:20.466 --> 00:00:24.166
 Choose the microphone you sing into
 
-00:00:22.266 --> 00:00:28.200
-The virtual mic is set to CABLE Input for you. Just check it
+00:00:24.166 --> 00:00:31.133
+The virtual mic is set to KTISV Virtual Mic for you. Just check it
 
-00:00:28.200 --> 00:00:32.900
+00:00:31.133 --> 00:00:37.133
 Press Start audio. A green light in the status bar means you're set
-
-00:00:32.900 --> 00:00:36.500
-Last, set the Windows default output back to your headphones

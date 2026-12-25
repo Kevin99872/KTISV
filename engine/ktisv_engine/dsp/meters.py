@@ -43,7 +43,8 @@ class Meter:
             return
         dt = frames / self.samplerate
 
-        peak_lin = float(np.max(np.abs(block))) if block.size else 0.0
+        flat = block.ravel()
+        peak_lin = max(float(flat.max()), -float(flat.min())) if flat.size else 0.0
         if peak_lin >= 0.999:
             self.clipped = True
         peak_db = _to_db(peak_lin)
@@ -53,7 +54,8 @@ class Meter:
         else:
             self.peak_db = max(FLOOR_DB, self.peak_db - self._peak_release * dt)
 
-        mean_sq = float(np.mean(np.square(block, dtype=np.float64))) if block.size else 0.0
+        # 內積一次算完平方和,不必另外配置平方後的陣列
+        mean_sq = float(np.dot(flat, flat)) / flat.size if flat.size else 0.0
         alpha = 1.0 - math.exp(-dt / max(self._rms_coef_time, 1e-4))
         self._rms_sq += alpha * (mean_sq - self._rms_sq)
         self.rms_db = _to_db(math.sqrt(max(self._rms_sq, 0.0)))

@@ -23,7 +23,8 @@ from __future__ import annotations
 import threading
 
 import numpy as np
-from scipy.signal import lfilter
+
+from .sos import sosfilt
 
 MIN_ECHO_MS = 20.0
 MAX_ECHO_MS = 1000.0
@@ -56,7 +57,7 @@ class Echo:
 
         self._delay = self._samples_for(self._delay_ms)   # 目前生效的延遲
         self._target = self._delay                        # 下一個 block 淡接過去
-        self._lp_zi = np.zeros((1, self.channels), dtype=np.float64)
+        self._lp_zi = np.zeros((1, 2, self.channels), dtype=np.float64)
 
     # ── 參數 ────────────────────────────────────────────────────────────
     def _samples_for(self, ms: float) -> int:
@@ -145,9 +146,8 @@ class Echo:
         if self._damping <= 1e-4:
             return tail
         a = self._damping
-        y, self._lp_zi = lfilter([1.0 - a], [1.0, -a],
-                                 tail.astype(np.float64, copy=False),
-                                 axis=0, zi=self._lp_zi)
+        one_pole = np.array([[1.0 - a, 0.0, 0.0, 1.0, -a, 0.0]])
+        y, self._lp_zi = sosfilt(one_pole, tail, zi=self._lp_zi)
         return y.astype(np.float32, copy=False)
 
     def process(self, x: np.ndarray) -> np.ndarray:

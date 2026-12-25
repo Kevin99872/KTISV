@@ -6,7 +6,7 @@ import sys
 
 import sounddevice as sd
 
-from . import pulse
+from . import pulse, usbmic
 
 PREFERRED_HOSTAPIS = ("Windows WASAPI", "Core Audio", "PulseAudio",
                       "Windows DirectSound", "MME", "ALSA")
@@ -75,6 +75,7 @@ KNOWN_FAMILIES = (
 # KTISV 要寫入的那一端(虛擬「喇叭」)的名稱關鍵字,依偏好排序。
 _OUTPUT_PRIORITY = (
     "ktisv virtual speaker",  # Linux:KTISV 自己建立的
+    "ktisv virtual mic",      # Windows:KTISV 自己的 USB 麥克風
     "cable input",            # VB-CABLE
     "blackhole",              # macOS
     "voicemeeter input",
@@ -107,6 +108,7 @@ def list_devices() -> dict:
     """回傳所有輸入 / 輸出裝置,附上 host API 與虛擬音效卡標記。"""
     inputs: list[dict] = []
     outputs: list[dict] = []
+    usbmic.wait_started()
 
     try:
         default_in, default_out = sd.default.device
@@ -140,6 +142,16 @@ def list_devices() -> dict:
     # 家族偵測在過濾之前做:被濾掉的重複項目不影響「裝了哪些驅動」的判斷。
     inputs = _primary_only(inputs)
     outputs = _primary_only(outputs)
+    own_mic = usbmic.ready()
+    if sys.platform == "win32":
+        # 自己的虛擬麥克風不能再當輸入:選了就是把輸出接回輸入。Windows 又常把
+        # 新接上的麥克風設成預設,留在清單裡會被自動選中。
+        inputs = [d for d in inputs if d["hostapi"] == pulse.HOSTAPI
+                  or usbmic.DEVICE_NAME not in d["name"]]
+    if own_mic:
+        outputs.append(_usb_mic_entry())
+        if "KTISV Virtual Devices" not in families:
+            families.insert(0, "KTISV Virtual Devices")
     return {
         "inputs": _sorted(inputs),
         "outputs": _sorted(outputs),
@@ -148,9 +160,16 @@ def list_devices() -> dict:
         "has_virtual_output": any(d["virtual"] for d in outputs),
         # 輸入端 = Discord 要選的虛擬麥克風。兩者都有才算真的可用,
         # 所以引導畫面看的是這個。
-        "has_virtual_input": any(d["virtual"] for d in inputs),
+        "has_virtual_input": own_mic or any(d["virtual"] for d in inputs),
         "virtual_families": families,
     }
+
+
+def _usb_mic_entry() -> dict:
+    return {"index": usbmic.DEVICE_INDEX, "name": usbmic.DEVICE_NAME,
+            "hostapi": usbmic.HOSTAPI, "samplerate": usbmic.SAMPLERATE,
+            "virtual": True, "label": usbmic.DEVICE_NAME,
+            "channels": usbmic.CHANNELS, "default": False}
 
 
 def _pulse_devices() -> tuple[list[dict], list[dict]]:
@@ -183,6 +202,8 @@ def hostapi_name(index: int | None) -> str:
     """裝置所屬的 host API 名稱;查不到回傳空字串。"""
     if index is None:
         return ""
+    if index == usbmic.DEVICE_INDEX:
+        return usbmic.HOSTAPI
     if pulse.is_route(index):
         return pulse.HOSTAPI if pulse.get_route(index) else ""
     try:
@@ -266,6 +287,8 @@ def suggest_virtual_output(devices: dict | None = None) -> int | None:
 
 
 def describe(index: int) -> str:
+    if index == usbmic.DEVICE_INDEX:
+        return usbmic.DEVICE_NAME
     route = pulse.get_route(index)
     if route is not None:
         return f"{route.label} ({pulse.HOSTAPI})"

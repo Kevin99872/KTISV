@@ -118,6 +118,10 @@ def main(argv: list[str] | None = None) -> int:
         check("三條串流同時開啟", False, str(exc))
 
     if started:
+        # 啟動那一瞬間錄音串流還沒交出第一批資料,空讀幾次是正常的;
+        # 要抓的是之後還會不會斷,所以從穩定下來開始算,而且一次都不准。
+        time.sleep(1.0)
+        settled = engine._mic_ring.underflows, engine._vc_ring.underflows
         time.sleep(args.seconds)
         status = engine.status()
 
@@ -128,12 +132,15 @@ def main(argv: list[str] | None = None) -> int:
 
         if mic is not None:
             mic_level = engine.meters["mic_in"].peak_db
-            check("麥克風有取得資料", engine._mic_ring.underflows < 5,
-                  f"underflow {engine._mic_ring.underflows} 次,輸入峰值 {mic_level:.1f} dBFS")
+            missed = engine._mic_ring.underflows - settled[0]
+            check("麥克風有取得資料", missed == 0 and engine._mic_ring.available() > 0,
+                  f"穩定後 underflow {missed} 次,輸入峰值 {mic_level:.1f} dBFS")
 
         # 虛擬音效卡那一路靠環形緩衝跨時脈,檢查它沒有失控
         vc_fill = status["vc_ring"]
-        check("虛擬音效卡緩衝穩定", 0 <= vc_fill <= engine.blocksize * 8,
+        missed = engine._vc_ring.underflows - settled[1]
+        check("虛擬音效卡那一路沒有斷音", missed == 0, f"{missed} 次")
+        check("虛擬音效卡緩衝穩定", 0 < vc_fill <= engine._vc_ring.target_fill * 2,
               f"{vc_fill} frames(約 {vc_fill / 48000 * 1000:.1f} ms)")
         check("緩衝沒有大量溢位", status["ring_overflows"] < 10,
               f"{status['ring_overflows']} 次")

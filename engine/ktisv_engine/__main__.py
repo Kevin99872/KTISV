@@ -2,7 +2,7 @@
 
 啟動後會在 stdout 印出一行讓前端解析的握手資訊:
 
-    KTISV_ENGINE port=52341 token=... version=2.0.0
+    KTISV_ENGINE port=52341 token=... version=2.1.0
 
 之後 stdout 只會有除錯訊息,正式的通訊都走 TCP。
 """
@@ -12,6 +12,8 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+import threading
+import time
 
 from . import __version__
 
@@ -60,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"KTISV_ENGINE port={port} token={session.token} version={__version__}",
           flush=True)
 
+    threading.Thread(target=_preload, args=(session,), name="ktisv-preload",
+                     daemon=True).start()
+
     def _bye(*_):
         session.shutdown()
 
@@ -76,6 +81,21 @@ def main(argv: list[str] | None = None) -> int:
     # shutdown 指令是在 daemon 執行緒上做的:這裡再叫一次,等它收完子行程才結束
     session.shutdown()
     return 0
+
+
+def _preload(session) -> None:
+    """趁還沒出聲,先把離線分離要用的 scipy.signal 載好。
+
+    它要載兩三秒,啟動時不等它;但拖到使用者邊播邊分離下一首時才載,載入 DLL
+    的那幾十毫秒會卡住音訊回呼。
+    """
+    time.sleep(1.5)
+    if session.engine.running:
+        return
+    try:
+        import scipy.signal  # noqa: F401
+    except Exception:
+        pass
 
 
 def _prepare_realtime() -> None:

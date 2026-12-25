@@ -12,7 +12,8 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.signal import butter, sosfilt
+
+from .sos import butter2, sosfilt
 
 MODE_OFF = "off"
 MODE_REMOVE_VOCALS = "remove_vocals"
@@ -58,9 +59,8 @@ class CenterSeparator:
             self._build()
 
     def _build(self) -> None:
-        nyq = self.samplerate * 0.5
-        self._sos_low = butter(2, self._low_cut / nyq, btype="low", output="sos")
-        self._sos_high = butter(2, self._high_cut / nyq, btype="high", output="sos")
+        self._sos_low = butter2(self._low_cut, self.samplerate, "low")
+        self._sos_high = butter2(self._high_cut, self.samplerate, "high")
         self._zi_low = np.zeros((self._sos_low.shape[0], 2), dtype=np.float64)
         self._zi_high = np.zeros((self._sos_high.shape[0], 2), dtype=np.float64)
 

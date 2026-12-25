@@ -4,7 +4,7 @@
 localhost TCP (JSON-lines) 驅動,也可以單獨當函式庫使用。
 """
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 SAMPLE_RATE = 48000
 

@@ -38,10 +38,9 @@ jobs:
           dotnet-version: 10.0.x
       - uses: astral-sh/setup-uv@v5
 
-      # 虛擬音訊驅動是選用的:抓不到就照樣出安裝檔,只是不含驅動
-      - name: Fetch virtual audio driver (optional)
+      # 抓不到就讓打包失敗:安裝檔少了虛擬麥克風,Discord 那一半功能就沒了
+      - name: Fetch virtual microphone component
         shell: pwsh
-        continue-on-error: true
         run: ./driver/fetch-driver.ps1
 
       # 選用:設了 repo secrets WINDOWS_PFX_BASE64 / WINDOWS_PFX_PASSWORD 才簽章

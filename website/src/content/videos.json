@@ -51,7 +51,7 @@
     "id": "setup",
     "width": 1600,
     "height": 1000,
-    "duration": 36.5,
+    "duration": 37.13,
     "chapters": [
       {
         "t": 0,
@@ -60,31 +60,31 @@
       },
       {
         "t": 4.07,
-        "zh": "安裝 VB-CABLE",
-        "en": "Install VB-CABLE"
+        "zh": "安裝虛擬麥克風",
+        "en": "Install the virtual mic"
       },
       {
-        "t": 8.97,
-        "zh": "重新偵測",
-        "en": "Detect again"
+        "t": 9.07,
+        "zh": "同意權限",
+        "en": "Allow it"
       },
       {
-        "t": 13.27,
+        "t": 15.17,
         "zh": "選耳機",
         "en": "Pick headphones"
       },
       {
-        "t": 18.57,
+        "t": 20.47,
         "zh": "選麥克風",
         "en": "Pick a microphone"
       },
       {
-        "t": 22.27,
+        "t": 24.17,
         "zh": "確認虛擬麥克風",
         "en": "Check the virtual mic"
       },
       {
-        "t": 28.2,
+        "t": 31.13,
         "zh": "啟動音訊",
         "en": "Start audio"
       }
@@ -160,35 +160,35 @@
     "id": "discord",
     "width": 1600,
     "height": 1000,
-    "duration": 37.9,
+    "duration": 40.43,
     "chapters": [
       {
         "t": 1.6,
-        "zh": "選 CABLE Input",
-        "en": "Pick CABLE Input"
+        "zh": "選虛擬麥克風",
+        "en": "Pick the virtual mic"
       },
       {
-        "t": 7.2,
+        "t": 8.2,
         "zh": "看電平表",
         "en": "Watch the meter"
       },
       {
-        "t": 11.27,
+        "t": 12.27,
         "zh": "設定 Discord",
         "en": "Set up Discord"
       },
       {
-        "t": 23.1,
+        "t": 25.63,
         "zh": "套用建議起點",
         "en": "Apply the suggested start"
       },
       {
-        "t": 29.53,
+        "t": 32.07,
         "zh": "微調對時",
         "en": "Fine-tune the sync"
       },
       {
-        "t": 33,
+        "t": 35.53,
         "zh": "儲存設定",
         "en": "Save settings"
       }

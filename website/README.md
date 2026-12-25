@@ -32,9 +32,10 @@ npm run preview    # 本機看建置結果
 
 ### 接上自訂子網域(Cloudflare)
 
-1. Cloudflare 的 DNS 新增一筆 `CNAME`:名稱填子網域(例如 `ktisv`),目標填 `kevin99872.github.io`,
-   Proxy status 先選 **DNS only**(灰色雲)。
-2. GitHub 的 **Settings → Pages → Custom domain** 填完整網域,等 DNS 檢查通過與憑證簽發後,勾選 **Enforce HTTPS**。
+1. **先在 GitHub 登記**:**Settings → Pages → Custom domain** 填完整網域(例如 `ktisv.example.com`)後按 Save。
+   順序不能反:DNS 先指過去、GitHub 還沒登記的空檔,別人可以搶先用你的子網域架站。
+2. Cloudflare 的 DNS 新增一筆 `CNAME`:名稱填子網域(例如 `ktisv`),目標填 `kevin99872.github.io`(不含 `/KTISV`),
+   Proxy status 選 **DNS only**(灰色雲)。等 GitHub 的 DNS 檢查通過、憑證簽發後,勾選 **Enforce HTTPS**。
 3. 到 Actions 重跑一次 **Website**,讓 canonical、sitemap 與分享圖換成新網域。
 
 站內連結都是相對路徑,所以換網域不必改程式,也不需要 `CNAME` 檔。

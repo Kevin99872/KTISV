@@ -18,7 +18,7 @@ namespace KTISV.Capture
             switch (id)
             {
                 case "setup":
-                    e.HasCable = false;
+                    e.HasVirtualMic = false;
                     e.Saved = null;
                     break;
                 case "discord":
@@ -134,16 +134,21 @@ namespace KTISV.Capture
             r.Look(760, 0, 170, title);
             await r.Wait(1.6);
 
-            await r.Say("按「開啟下載頁」,安裝免費的 VB-CABLE", "Press Open download page and install the free VB-CABLE", "安裝 VB-CABLE", "Install VB-CABLE");
-            await r.MoveTo(r.Button("開啟下載頁"));
+            await r.Say("安裝時沒勾到的話,在這裡按「安裝虛擬麥克風」", "If you skipped it in the installer, press Install virtual microphone here", "安裝虛擬麥克風", "Install the virtual mic");
+            // 只移過去、不按下去:真的按會在錄影的電腦上執行安裝程式。底下照實際流程演出畫面
+            r.Vm.CanInstallBundledDriver = true;
+            await r.Wait(.2);
+            await r.MoveTo(r.Button("安裝虛擬麥克風(需要系統管理員權限)"));
             await r.Wait(1.6);
 
-            await r.Say("裝好後重新開機,回來按「重新偵測」", "Reboot after installing, then press Installed, detect again", "重新偵測", "Detect again");
-            await r.MoveTo(r.Button("我裝好了,重新偵測"));
-            await r.Wait(.8);
-            r.Engine.HasCable = true;
-            await r.Click(r.Button("我裝好了,重新偵測"), seconds: .1);
-            await r.Wait(1.2);
+            await r.Say("Windows 詢問權限時按「是」,USB 裝置會斷線一兩秒", "Choose Yes when Windows asks. USB devices drop out for a second or two", "同意權限", "Allow it");
+            r.Vm.IsInstallingDriver = true;
+            r.Vm.SetupMessage = L.T("正在安裝虛擬麥克風元件,約需一分鐘…請在 UAC 對話框按「是」。");
+            await r.Wait(2.6);
+            r.Vm.IsInstallingDriver = false;
+            r.Engine.HasVirtualMic = true;
+            r.Vm.RecheckDevicesCommand.Execute(null);
+            await r.Wait(1.4);
             r.LookWide();
             await r.Wait(.8);
 
@@ -159,7 +164,7 @@ namespace KTISV.Capture
             r.Look(760, 0, 60, mic);
             await r.Choose(mic, IndexOf(r.Vm.InputDevices, DemoData.Microphone), .9);
 
-            await r.Say("「虛擬麥克風」會自動選好 CABLE Input,確認一下", "The virtual mic is set to CABLE Input for you. Just check it",
+            await r.Say("「虛擬麥克風」會自動選好 KTISV Virtual Mic,確認一下", "The virtual mic is set to KTISV Virtual Mic for you. Just check it",
                         "確認虛擬麥克風", "Check the virtual mic");
             r.Look(760, 0, 60, headphones, virtualMic);
             await r.MoveTo(virtualMic, .6, .6);
@@ -170,10 +175,6 @@ namespace KTISV.Capture
             await r.Wait(.4);
             r.Look(760, -900, 0, r.Text("音訊執行中"));
             await r.Wait(2.6);
-
-            await r.Say("最後,把 Windows 的預設播放裝置改回耳機", "Last, set the Windows default output back to your headphones");
-            r.LookWide();
-            await r.Wait(2);
         }
 
         /// <summary>「兩路輸出」有兩個裝置選單,第二個是虛擬麥克風。</summary>
@@ -274,9 +275,9 @@ namespace KTISV.Capture
         {
             await GoTab(r, "卡拉 OK 設定");
             var virtualMic = VirtualMic(r);
-            await r.Say("KTISV 的「虛擬麥克風」選 CABLE Input", "In KTISV, set Virtual mic to CABLE Input", "選 CABLE Input", "Pick CABLE Input");
+            await r.Say("KTISV 的「虛擬麥克風」選 KTISV Virtual Mic", "In KTISV, set Virtual mic to KTISV Virtual Mic", "選虛擬麥克風", "Pick the virtual mic");
             r.Look(760, 0, 60, r.Combo(r.Vm.OutputDevices), virtualMic);
-            await r.Choose(virtualMic, IndexOf(r.Vm.OutputDevices, DemoData.Cable), .9);
+            await r.Choose(virtualMic, IndexOf(r.Vm.OutputDevices, DemoData.VirtualMic), .9);
 
             await r.Say("底下的電平表會動,就代表聲音送出去了", "If the meter below it moves, sound is going out", "看電平表", "Watch the meter");
             await r.MoveTo(virtualMic, .5, 1.7);
@@ -285,7 +286,7 @@ namespace KTISV.Capture
 
             r.Card = DiscordCard;
             r.ShowCard();
-            await r.Say("Discord 的輸入裝置選 CABLE Output,是線的另一頭", "In Discord, set the input device to CABLE Output, the other end of the cable", "設定 Discord", "Set up Discord");
+            await r.Say("KTISV 開著時,Discord 的輸入裝置也選 KTISV Virtual Mic", "With KTISV open, pick KTISV Virtual Mic as Discord's input device too", "設定 Discord", "Set up Discord");
             await r.Wait(3);
             await r.Say("再關掉回音消除和雜訊抑制,否則歌會被當成噪音削掉", "Turn off echo cancellation and noise suppression, or they'll cut the music");
             await r.Wait(4);
@@ -330,8 +331,8 @@ namespace KTISV.Capture
             using var strong = new SKPaint { IsAntialias = true, Color = new SKColor(0xee, 0xf3, 0xf9) };
             canvas.DrawText(english ? "In Discord: Voice settings" : "在 Discord 的語音設定裡", 200, 300, titleFont, strong);
             (string, string, double)[] rows = english
-                ? [("Input device", "CABLE Output", .5), ("Echo cancellation", "Off", 4.4), ("Noise suppression", "Off", 5.0)]
-                : [("輸入裝置", "CABLE Output", .5), ("回音消除", "關閉", 4.4), ("雜訊抑制", "關閉", 5.0)];
+                ? [("Input device", "Line (KTISV Virtual Mic)", .5), ("Echo cancellation", "Off", 4.4), ("Noise suppression", "Off", 5.0)]
+                : [("輸入裝置", "線路 (KTISV Virtual Mic)", .5), ("回音消除", "關閉", 4.4), ("雜訊抑制", "關閉", 5.0)];
             var y = 440f;
             foreach (var (label, value, at) in rows)
             {

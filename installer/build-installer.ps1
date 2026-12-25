@@ -79,12 +79,15 @@ if (-not (Test-Path (Join-Path $publishDir "KTISV.exe"))) {
 # 提醒:driver 資料夾是選用的
 $driverDir = Join-Path $root "driver"
 $hasDriverFiles = (Test-Path $driverDir) -and
-                  (Get-ChildItem $driverDir -Filter *.inf -Recurse -ErrorAction SilentlyContinue)
+                  (Get-ChildItem $driverDir -Filter "USBip-*-x64.exe" -ErrorAction SilentlyContinue)
 if ($hasDriverFiles) {
-    Write-Host "  將一併打包虛擬音訊驅動" -ForegroundColor DarkGray
+    # 打包前再核對一次雜湊;不是釘住的那個檔案就不能出貨
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $driverDir "install-driver.ps1") -CheckOnly
+    if ($LASTEXITCODE -ne 0) { Write-Host "虛擬麥克風元件核對失敗,中止。" -ForegroundColor Red; exit 1 }
+    Write-Host "  將一併打包虛擬麥克風元件" -ForegroundColor DarkGray
 } else {
-    Write-Host "  driver 資料夾沒有驅動檔 —— 安裝檔不含驅動" -ForegroundColor Yellow
-    Write-Host "  (使用者仍可在第一次啟動的精靈裡選擇安裝 VB-CABLE)" -ForegroundColor Yellow
+    Write-Host "  driver 資料夾沒有元件安裝檔 —— 安裝檔不含虛擬麥克風(先跑 driver\fetch-driver.ps1)" -ForegroundColor Yellow
+    Write-Host "  (使用者仍可自行安裝 VB-CABLE)" -ForegroundColor Yellow
 }
 
 # --- 2. 編譯安裝檔 ---

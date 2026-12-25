@@ -116,31 +116,28 @@ MPL 是檔案層級的弱 copyleft:只有**修改過的 MPL 檔案**需要開源
 
 ### 虛擬音訊驅動
 
-**例外:Virtual-Audio-Driver 是內附的**(見下一節)。表中其他方案不內附。
+**例外:usbip-win2 是內附的**(見下一節)。表中的方案都不內附。
 
 | 方案 | 授權 | 能否內附散布 |
 |---|---|---|
 | **VB-CABLE** | 捐贈制 | ❌ 商業散布需 VB-Audio 授權 |
 | **VoiceMeeter** | 捐贈制 | ❌ 同上 |
 | **VAC** | 商業授權 | ❌ 需 OEM 授權 |
-| **Virtual-Audio-Driver** | MIT | ✅ 可以,但簽章在部分系統上有問題 |
 
 VB-CABLE、VoiceMeeter、VAC 採「偵測 + 引導」:由使用者自行安裝。
 
-#### 內附的 Virtual-Audio-Driver
+#### 內附的 usbip-win2
 
-`driver/` 資料夾**包含**上游的二進位檔(`VirtualAudioDriver.inf` / `.sys` /
-`virtualaudiodriver.cat`),`installer/KTISV.iss` 會把整個資料夾打包進安裝檔
-(安裝時只放檔案,使用者在設定精靈按下按鈕才會安裝驅動)。
+Windows 安裝檔內附 [usbip-win2](https://github.com/vadimgrn/usbip-win2) 0.9.8.1 的**原廠安裝檔**,
+未經修改;使用者勾選後才會執行。版本庫不含這個檔案,由 `driver/fetch-driver.ps1` 在打包前下載並核對
+SHA256。
 
 | 元件 | 授權與著作權 | 全文 |
 |---|---|---|
-| [Virtual-Audio-Driver](https://github.com/VirtualDrivers/Virtual-Audio-Driver) 原創程式碼 | MIT,Copyright (c) 2025 MikeTheTech | [driver/LICENSE-Virtual-Audio-Driver.txt](driver/LICENSE-Virtual-Audio-Driver.txt) |
-| 其中衍生自 Microsoft Windows Driver Samples(Sysvad)的部分 | MS-PL,Copyright (c) 2015 Microsoft | [driver/LICENSE-MS-PL.txt](driver/LICENSE-MS-PL.txt) |
-| [nefcon](https://github.com/nefarius/nefcon) 的 `nefconw.exe`(跑過 `fetch-driver.ps1` 才會有) | MIT,Copyright (c) 2022-2026 Nefarius Software Solutions e.U. | [driver/LICENSE-nefcon.txt](driver/LICENSE-nefcon.txt) |
+| usbip-win2 | BSD-2-Clause,Copyright (c) 2021-2026 Vadym Hrynchyshyn | [driver/LICENSE-usbip-win2.txt](driver/LICENSE-usbip-win2.txt) |
 
-授權文字取自上游儲存庫的預設分支。散布任何含這些二進位檔的套件時,
-上述授權檔要一起帶著。
+BSD-2-Clause 要求散布二進位檔時附上著作權聲明與免責聲明,安裝檔已把上述授權檔一起放進 `driver\`。
+它的安裝檔另含 Microsoft Visual C++ 可轉散發套件。
 
 ### Linux / macOS 的虛擬麥克風
 
@@ -218,9 +215,9 @@ KTISV 可以從影片網站下載音訊供本機使用。這些檔案:
 | 散布方式 | 需要處理的義務 |
 |---|---|
 | **只開源程式碼** | 保留各元件的著作權聲明即可(本文件) |
-| 開源 + 提供安裝檔 | 內附驅動的授權檔(安裝檔已帶上),加上 FFmpeg 的 GPL 義務、lameenc 的 LGPL 義務 |
+| 開源 + 提供安裝檔 | usbip-win2 的授權檔(安裝檔已帶上),加上 FFmpeg 的 GPL 義務、lameenc 的 LGPL 義務 |
 | 開源模型權重 | 追加訓練資料的授權檢視 |
 | 商業使用 | 上述全部重新確認,特別是模型權重 |
 
-**最單純的路線是只開源程式碼、不散布任何 binary**(目前版本庫的 `driver/` 仍含上游驅動檔),讓使用者自行安裝
+**最單純的路線是只開源程式碼、不散布任何 binary**(版本庫的 `driver/` 只有腳本與授權檔),讓使用者自行安裝
 ffmpeg 與虛擬音訊驅動。KTISV 現有的偵測與引導設計已經支援這個模式。

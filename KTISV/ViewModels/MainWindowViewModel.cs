@@ -685,9 +685,8 @@ namespace KTISV.ViewModels
         [ObservableProperty] private bool _isInstallingDriver;
         [ObservableProperty] private string _setupMessage = "";
         [ObservableProperty] private bool _setupFailed;
-        [ObservableProperty] private bool _offerTestSigning;
 
-        /// <summary>driver 資料夾裡是否已備妥驅動檔,決定要不要顯示「安裝」按鈕。</summary>
+        /// <summary>有沒有附虛擬麥克風元件,決定要不要顯示「安裝」按鈕。</summary>
         [ObservableProperty] private bool _canInstallBundledDriver;
 
         public string VirtualStatusText => HasVirtualInput && HasVirtualOutput
@@ -1682,7 +1681,7 @@ namespace KTISV.ViewModels
                 if (notes.Length > 0)
                     lines.AddRange(notes.Select(L.FromEngine));
                 else if (active.Length > 0)
-                    lines.Add(L.F("獨佔生效:{0}", string.Join("、", active)));
+                    lines.Add(L.F("獨佔生效:{0}", L.List(active.Select(L.FromEngine))));
             }
             // 取樣率轉換跟獨佔模式無關,開不開都要講 —— 這是「聽起來怪」
             // 的時候第一個要看的線索。
@@ -1724,7 +1723,7 @@ namespace KTISV.ViewModels
 
             HostApiWarning = parts.Count == 0
                 ? ""
-                : L.F("{0} —— 這是高延遲路徑。請在裝置清單裡改選同名的 WASAPI 版本,那一項就能省下數十毫秒。", string.Join("、", parts));
+                : L.F("{0} —— 這是高延遲路徑。請在裝置清單裡改選同名的 WASAPI 版本,那一項就能省下數十毫秒。", L.List(parts));
         }
 
         [ObservableProperty] private string _hostApiWarning = "";
@@ -2132,7 +2131,7 @@ namespace KTISV.ViewModels
                 HasVirtualOutput = devices.HasVirtualOutput;
                 HasVirtualInput = devices.HasVirtualInput;
                 VirtualFamilies = devices.VirtualFamilies is { Length: > 0 } f
-                    ? string.Join("、", f) : "";
+                    ? L.List(f) : "";
                 OnPropertyChanged(nameof(VirtualStatusText));
 
                 HeadphoneDevice = (keepNoHeadphone ? AudioDevice.None : null)
@@ -2204,7 +2203,6 @@ namespace KTISV.ViewModels
         {
             SetupFailed = false;
             SetupMessage = "";
-            OfferTestSigning = false;
             _driverInstaller.Refresh();
             CanInstallBundledDriver = _driverInstaller.CanInstall;
             ShowSetupWizard = true;
@@ -2228,6 +2226,7 @@ namespace KTISV.ViewModels
         {
             SetupMessage = L.T("重新掃描裝置…");
             SetupFailed = false;
+            var reason = await AttachVirtualMicAsync();
             await RefreshDevicesAsync();
 
             if (HasVirtualInput && HasVirtualOutput)
@@ -2241,13 +2240,14 @@ namespace KTISV.ViewModels
             else
             {
                 SetupFailed = true;
-                SetupMessage = L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
+                SetupMessage = reason
+                    ?? L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
             }
         }
 
         // ── 平台 ────────────────────────────────────────────────────────
         // 虛擬麥克風在三個平台的取得方式完全不同(見 engine 的 virtual_device.py):
-        // Windows 裝驅動、Linux 由引擎在執行時建立、macOS 安裝 BlackHole。
+        // Windows 裝一次元件之後由引擎接上、Linux 由引擎在執行時建立、macOS 安裝 BlackHole。
 
         public bool IsWindowsPlatform => OperatingSystem.IsWindows();
         public bool IsLinuxPlatform => OperatingSystem.IsLinux();
@@ -2287,24 +2287,39 @@ namespace KTISV.ViewModels
             await RecheckDevicesAsync();
         }
 
-        [RelayCommand]
-        private Task InstallDriverAsync() => RunDriverInstallAsync(testSigning: false);
+        /// <summary>
+        /// Windows:元件裝好後請引擎接上虛擬麥克風。
+        /// 回傳失敗原因;已接上、沒裝元件或不是 Windows 都回傳 null。
+        /// </summary>
+        private async Task<string?> AttachVirtualMicAsync()
+        {
+            if (!IsWindowsPlatform) return null;
+            try
+            {
+                var result = await _client.CallAsync("virtual_device", new { action = "create" });
+                if (result.TryGetProperty("ok", out var ok) && ok.GetBoolean()) return null;
+                var installed = result.TryGetProperty("driver_installed", out var flag)
+                    && flag.GetBoolean();
+                return installed && result.TryGetProperty("message", out var text)
+                    ? L.FromEngine(text.GetString()) : null;
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"virtual_device: {ex.Message}");
+                return null;
+            }
+        }
 
         [RelayCommand]
-        private Task InstallDriverTestSigningAsync() => RunDriverInstallAsync(testSigning: true);
-
-        private async Task RunDriverInstallAsync(bool testSigning)
+        private async Task InstallDriverAsync()
         {
             IsInstallingDriver = true;
             SetupFailed = false;
-            OfferTestSigning = false;
-            SetupMessage = testSigning
-                ? L.T("正在以測試簽章模式安裝驅動…請在 UAC 對話框按「是」。")
-                : L.T("正在安裝驅動…請在 UAC 對話框按「是」。");
+            SetupMessage = L.T("正在安裝虛擬麥克風元件,約需一分鐘…請在 UAC 對話框按「是」。");
 
             try
             {
-                var result = await _driverInstaller.InstallAsync(testSigning);
+                var result = await _driverInstaller.InstallAsync();
                 if (!string.IsNullOrWhiteSpace(result.Log))
                     foreach (var line in result.Log.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                         AppendLog($"[driver] {line.TrimEnd()}");
@@ -2313,23 +2328,20 @@ namespace KTISV.ViewModels
                 // 「要重開機」不是失敗,只是還沒做完
                 SetupFailed = !result.Success
                     && result.ExitCode != DriverInstaller.ExitRebootRequired;
-                OfferTestSigning = result.SignatureRejected && !testSigning;
+                if (!result.Success) return;
 
-                if (result.Success)
+                var reason = await AttachVirtualMicAsync();
+                await RefreshDevicesAsync();
+                if (reason is null && HasVirtualInput && HasVirtualOutput)
                 {
-                    await RefreshDevicesAsync();
-                    if (HasVirtualInput && HasVirtualOutput)
-                    {
-                        _uiSettings.SetupCompleted = true;
-                        _uiSettings.Save();
-                        SetupMessage = L.F("完成!已選好虛擬裝置:{0}", VirtualFamilies);
-                        await Task.Delay(1200);
-                        ShowSetupWizard = false;
-                    }
-                    else
-                    {
-                        SetupMessage = L.T("驅動已安裝,但裝置還沒出現 —— 通常重新開機後就會好。");
-                    }
+                    _uiSettings.SetupCompleted = true;
+                    _uiSettings.Save();
+                    SetupMessage = L.T("完成!Discord 的輸入裝置請選「KTISV Virtual Mic」。");
+                }
+                else
+                {
+                    SetupMessage = reason
+                        ?? L.T("元件已安裝,但麥克風還沒出現 —— 通常重新開機後就會好。");
                 }
             }
             catch (Exception ex)

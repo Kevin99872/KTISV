@@ -112,7 +112,13 @@ KTISV\bin\Release\net10.0\win-x64\publish\
 
 ### 2. 虛擬音效卡(要送給 Discord 的話必要)
 
-Windows 沒有內建「把程式輸出變成麥克風」的功能,需要一張虛擬音效卡。
+Windows 沒有內建「把程式輸出變成麥克風」的功能。安裝檔可以一併裝好內建的虛擬麥克風(也可以事後從
+「設定虛擬麥克風」精靈安裝),之後 KTISV 開著時就有「KTISV Virtual Mic」,KTISV 的「虛擬麥克風」與
+Discord 的輸入裝置都選它即可。原理與限制見 [driver/README.md](../driver/README.md)。
+
+#### 改用 VB-CABLE
+
+免安裝版沒有附元件,或你已經在用 VB-CABLE 的話:
 安裝 [VB-CABLE](https://vb-audio.com/Cable/)(免費)後重開機,裝置清單裡會出現
 `CABLE Input` 與 `CABLE Output`。
 
@@ -435,10 +441,14 @@ XAML 用編譯期繫結(`AvaloniaUseCompiledBindingsByDefault`),所以繫結路�
 建虛擬環境(會被自動偵測)。詳細錯誤在「記錄」分頁。
 
 **Discord 那邊沒聲音**
-確認 KTISV 的「虛擬麥克風」選的是 `CABLE Input`(不是 Output),Discord 的輸入選的是
-`CABLE Output`。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
-問題在 Discord 的設定。要更明確的話跑 `python -m tests.test_loopback`,它會直接告訴你
+確認 KTISV 的「虛擬麥克風」與 Discord 的輸入裝置都選 `KTISV Virtual Mic`(用 VB-CABLE 的話,
+KTISV 選 `CABLE Input`、Discord 選 `CABLE Output`)。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
+問題在 Discord 的設定。要更明確的話跑 `python -m tests.test_usbmic_live`(VB-CABLE 則是 `tests.test_loopback`),它會直接告訴你
 對端到底收到什麼。
+
+**Discord 裡找不到 KTISV Virtual Mic**
+它只在 KTISV 開著時存在。KTISV 開著仍然沒有的話,重新開機一次,或從「其他設定」開啟虛擬麥克風的
+設定精靈重裝。免安裝版沒有附這個元件。
 
 **自己的耳機突然什麼都聽不到 / 對方聽得到我的瀏覽器聲音**
 Windows 預設播放裝置被 VB-CABLE 搶走了。設定 → 系統 → 音效 → 輸出,改回你的耳機。

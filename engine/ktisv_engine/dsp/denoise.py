@@ -26,7 +26,8 @@ from __future__ import annotations
 import threading
 
 import numpy as np
-from scipy.signal import butter, iirnotch, sosfilt, tf2sos
+
+from .sos import butter2, notch, sosfilt
 
 # 哼聲的諧波要切到第幾階。切太多階會開始吃到人聲基頻(男聲約 85–180 Hz),
 # 4 階在 50 Hz 下是 200 Hz —— 已經夠涵蓋實務上聽得到的哼聲。
@@ -201,8 +202,7 @@ class MicDenoiser:
         """
         sections = []
         if self._highpass_hz > 0:
-            sections.append(butter(2, self._highpass_hz, "highpass",
-                                   fs=self.samplerate, output="sos"))
+            sections.append(butter2(self._highpass_hz, self.samplerate, "high"))
 
         # 自動模式優先:量到什麼就切什麼。量不到就不切 —— 沒有偵測到
         # 突起卻硬切,只會平白在頻譜上挖洞。
@@ -218,8 +218,7 @@ class MicDenoiser:
         for freq in notch_freqs:
             if freq <= 0 or freq >= self.samplerate * 0.45:
                 continue
-            b, a = iirnotch(freq, q, fs=self.samplerate)
-            sections.append(tf2sos(b, a))
+            sections.append(notch(freq, q, self.samplerate))
 
         sos = np.concatenate(sections, axis=0) if sections else None
         with self._lock:                # 係數在鎖外算好,鎖裡只做交換
@@ -374,7 +373,7 @@ class MicDenoiser:
 
         with self._lock:
             if self._sos is not None:
-                out, self._zi = sosfilt(self._sos, out, axis=0, zi=self._zi)
+                out, self._zi = sosfilt(self._sos, out, zi=self._zi)
                 out = out.astype(np.float32, copy=False)
 
         level = float(np.sqrt(np.mean(np.square(out)))) if frames else 0.0

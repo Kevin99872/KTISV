@@ -63,6 +63,13 @@ RATIO_SMOOTHING = 0.01
 # 高點也砍掉,反而讓下一串呼叫讀到見底。
 MAX_FILL_MULTIPLE = 5.0
 
+# 開始送出之前,先觀察多久雙方的節奏(秒)。兩邊的回呼都是成串來的(共享模式
+# 每 10 ms 一串),瞬時存量上下差好幾個 block,要看平均才知道該從哪裡開始。
+# 剛啟動時虛擬卡還會先多抓幾個 block 填滿自己的緩衝,那一段略過不算。
+START_SKIP_S = 0.10
+START_WINDOW_S = 0.10
+REFILL_WINDOW_S = 0.04
+
 
 class DriftCorrector:
     """單生產者 / 單消費者的跨時脈緩衝,用重取樣補速率差。
@@ -88,6 +95,9 @@ class DriftCorrector:
 
         self._ratio = 1.0
         self._fill_avg = float(self.target_fill)
+        self._waiting = False       # 還在存,先送靜音
+        self._begin_wait(0.0, 0.0)
+        self._waiting = False
         self.underflows = 0
         self.overflows = 0
         self._lock = threading.Lock()
@@ -107,17 +117,52 @@ class DriftCorrector:
             return int(self._filled)
 
     def prime(self) -> None:
-        """清空並預先填入一個目標存量的靜音。
+        """清空,並等存量到達目標才開始送出(之前送靜音)。
 
-        啟動時產生端(耳機回呼)會比取用端(虛擬卡回呼)早跑,不預填的話
-        存量會先衝高,而重取樣環路每秒只排得掉二十幾個取樣 —— 實機量到
-        對方的延遲因此卡在 130 ms 好幾分鐘。預填之後存量從一開始就在
-        目標上,環路只需要處理真正的時脈漂移。
+        存量一定要從目標開始:重取樣環路每秒只補得了二十幾個取樣,起點偏高
+        對方的延遲會卡在 130 ms 好幾分鐘,起點偏低則會斷斷續續半分鐘。
+
+        原本的做法是預填一段靜音,但虛擬卡比耳機早啟動,耳機那邊還沒開始產生,
+        預填的 20 ms 就被吃光了(實測每次啟動後存量都從見底開始爬)。
         """
         self.clear()
         with self._lock:
-            self._filled = float(self.target_fill)
-            self._write = self.target_fill % self._capacity
+            self._begin_wait(START_SKIP_S, START_WINDOW_S)
+
+    def _begin_wait(self, skip_s: float, window_s: float) -> None:
+        """開始「先存再送」。呼叫者必須持有 ``_lock``(建構時除外)。"""
+        self._waiting = True
+        self._skip = int(skip_s * self.samplerate)
+        self._window = int(window_s * self.samplerate)
+        self._producing = False     # 等待期間產生端寫過東西了沒
+        self._elapsed = 0           # 產生端開始之後,取用端要走了多少
+        self._balance = 0           # 假設一直正常讀取的話,存量的相對變化
+        self._balance_sum = 0.0
+        self._balance_count = 0
+
+    def _keep_waiting(self, frames: int) -> bool:
+        """這次讀取還要不要送靜音。放行時把存量對到「平均 = 目標」的位置。"""
+        if not self._producing:
+            return True
+        self._balance -= frames
+        self._elapsed += frames
+        if self._elapsed <= self._skip:
+            return True
+        self._balance_sum += self._balance
+        self._balance_count += 1
+        if self._elapsed < self._skip + self._window:
+            return True
+
+        # 現在正處在一串讀寫的哪個位置,就照那個位置偏離平均多少來留
+        offset = self._balance - self._balance_sum / self._balance_count
+        excess = int(self._filled - frames - self.target_fill - offset)
+        if excess < 0:
+            return True
+        self._read = (self._read + excess) % self._capacity
+        self._filled -= excess
+        self._fill_avg = float(self.target_fill)
+        self._waiting = False
+        return False
 
     def clear(self) -> None:
         with self._lock:
@@ -127,6 +172,7 @@ class DriftCorrector:
             self._filled = 0.0
             self._ratio = 1.0
             self._fill_avg = float(self.target_fill)
+            self._waiting = False
 
     # ── 寫入 ────────────────────────────────────────────────────────────
     def write(self, data: np.ndarray) -> int:
@@ -139,6 +185,10 @@ class DriftCorrector:
                 data = data[-self._capacity:]
                 frames = len(data)
                 self.overflows += 1
+
+            if self._waiting:
+                self._producing = True
+                self._balance += frames
 
             free = self._capacity - self._filled
             if frames > free:
@@ -153,7 +203,7 @@ class DriftCorrector:
             # 這是不連續,但發生在音訊還沒有意義的時候,而讓它留著的代價是
             # 對方會聽到延遲上百毫秒的舊音訊。
             limit = self.target_fill * MAX_FILL_MULTIPLE
-            if self._filled > limit:
+            if self._filled > limit and not self._waiting:
                 excess = int(self._filled - self.target_fill)
                 self._read = (self._read + excess) % self._capacity
                 self._filled -= excess
@@ -192,6 +242,9 @@ class DriftCorrector:
         with self._lock:
             needed = frames * self._ratio
 
+            if self._waiting and self._keep_waiting(frames):
+                return np.zeros((frames, self.channels), dtype=np.float32)
+
             if self._filled < needed + 2:
                 # 資料不夠。補零並記一筆 —— 這在穩態下不該發生,發生就表示
                 # 目標存量給得太小、或產生端整個停住了。
@@ -202,7 +255,10 @@ class DriftCorrector:
                     partial = self._interpolate(take, 1.0)
                     out[:min(take, frames)] = partial[:min(take, frames)]
                     self._filled -= take        # 讀了多少就要扣多少,否則
-                self._update_ratio()            # 存量與讀取位置會脫節
+                # 存量與讀取位置會脫節
+                # 見底之後先存夠再繼續:一次短暫的靜音,好過接下來半分鐘每次
+                # 稍有抖動就再斷一次。速率保留,時脈差並沒有因此改變。
+                self._begin_wait(0.0, REFILL_WINDOW_S)
                 return out
 
             out = self._interpolate(frames, self._ratio)

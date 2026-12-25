@@ -62,13 +62,13 @@ namespace KTISV.Capture
             (object)new { time = FirstLine + i * LineSeconds, text = LyricText[i % LyricText.Length] })];
 
         // ── 裝置 ────────────────────────────────────────────────────────
-        public const int Speakers = 3, Headphones = 4, Cable = 5, Webcam = 11, Microphone = 12, CableOut = 13;
+        public const int Speakers = 3, Headphones = 4, VirtualMic = 5, Webcam = 11, Microphone = 12;
         private const string Wasapi = "Windows WASAPI";
 
         private static object Device(int index, string name, bool isDefault = false, bool isVirtual = false) =>
-            new { index, name, hostapi = Wasapi, channels = 2, samplerate = 48000, @virtual = isVirtual, @default = isDefault };
+            new { index, name, hostapi = isVirtual ? "KTISV" : Wasapi, channels = 2, samplerate = 48000, @virtual = isVirtual, @default = isDefault };
 
-        public object Devices(bool hasCable)
+        public object Devices(bool hasVirtualMic)
         {
             var outputs = new List<object>
             {
@@ -80,17 +80,13 @@ namespace KTISV.Capture
                 Device(Webcam, P("麥克風 (示範視訊鏡頭)", "Microphone (Demo Webcam)"), isDefault: true),
                 Device(Microphone, P("麥克風 (示範音效介面)", "Microphone (Demo Audio Interface)")),
             };
-            if (hasCable)
-            {
-                outputs.Insert(0, Device(Cable, "CABLE Input (VB-Audio Virtual Cable)", isVirtual: true));
-                inputs.Insert(0, Device(CableOut, "CABLE Output (VB-Audio Virtual Cable)", isVirtual: true));
-            }
+            if (hasVirtualMic) outputs.Insert(0, Device(VirtualMic, "KTISV Virtual Mic", isVirtual: true));
             return new
             {
                 inputs, outputs,
-                has_virtual_output = hasCable, has_virtual_input = hasCable,
-                virtual_families = hasCable ? new[] { "VB-CABLE" } : [],
-                suggested_virtual = hasCable ? Cable : (int?)null,
+                has_virtual_output = hasVirtualMic, has_virtual_input = hasVirtualMic,
+                virtual_families = hasVirtualMic ? new[] { "KTISV Virtual Devices" } : [],
+                suggested_virtual = hasVirtualMic ? VirtualMic : (int?)null,
             };
         }
     }

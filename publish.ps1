@@ -58,4 +58,4 @@ Write-Host "`n完成。整包在:" -ForegroundColor Green
 Write-Host "  $pub"
 Write-Host "`n把整個 publish 資料夾壓成 zip 就能散布。對方解壓後雙擊 KTISV.exe 即可,"
 Write-Host "不需要另外安裝 Python 或 .NET。" -ForegroundColor Green
-Write-Host "`n提醒:要送音訊給 Discord 的電腦仍需安裝 VB-CABLE。" -ForegroundColor Yellow
+Write-Host "`n提醒:免安裝版不含虛擬麥克風元件,要送音訊給 Discord 請用安裝檔,或另外裝 VB-CABLE。" -ForegroundColor Yellow

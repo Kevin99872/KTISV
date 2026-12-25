@@ -26,19 +26,26 @@ KTISV-Setup.exe    NotSigned
 
 ### 解法
 
-**只能買一張程式碼簽章憑證。沒有任何程式技巧可以繞過。**
+**用受信任 CA 發的程式碼簽章憑證簽署。沒有任何程式技巧可以繞過。**
 
 任何宣稱能「關掉 SmartScreen」的做法,本質都是要求使用者降低自己電腦的
 安全設定 —— 那不是解法,而是把問題轉嫁給使用者。
 
-| 憑證類型 | 大約年費 | 效果 |
-|---|---|---|
-| **OV**(組織驗證) | US$200–400 | 消除「發行者:不明」,但 SmartScreen 仍需累積下載信譽,初期可能還是有警告 |
-| **EV**(延伸驗證) | US$300–600 | **立即取得 SmartScreen 信譽**,是唯一能馬上消除警告的選項。需要硬體金鑰(HSM / USB token) |
-| 自簽 | 免費 | **對別人的電腦沒有用**。除非對方主動信任你的根憑證,而那是要求別人降低系統安全性 |
+簽章**不會讓警告立刻消失**:它先把「發行者:不明」換成驗證過的名字,信譽再隨下載量累積。
+差別在於未簽章的檔案每次改版都從零開始,用同一個身分簽章的信譽可以帶到下一版。
+EV 憑證能立即略過警告的特權,微軟在 2024 年已經取消,不值得為此多付錢。
 
-常見的 CA:DigiCert、Sectigo、SSL.com、GlobalSign。
-個人開發者也能申請,但需要身分驗證文件。
+下表整理於 2026-12,價格與資格以各家網站為準:
+
+| 管道 | 費用 | 適不適合 KTISV |
+|---|---|---|
+| **[Certum Open Source(雲端)](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)** | 約 €49 / 年 | ✅ 給個人的開源專案。發行者會顯示「Open Source Developer, 真實姓名」;拿去簽商業散布的軟體會被撤銷 |
+| 一般 **OV** 憑證 | US$150–300 / 年 | 可用,效果和上面相同。私鑰必須放在硬體金鑰或雲端 HSM |
+| **EV** 憑證 | US$400 以上 / 年 | ❌ 對 SmartScreen 沒有比 OV 好 |
+| [Azure Artifact Signing](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) | 約 US$10 / 月 | ❌ 個人只開放美國與加拿大 |
+| [SignPath Foundation](https://signpath.org/terms) | 免費 | ❌ 目前不符:要求所有元件都是 OSI 開源授權,內附的自訓模型權重限非商業使用 |
+| Microsoft Store(MSIX) | 免費,而且沒有警告 | ❌ MSIX 不支援驅動程式,裝不了虛擬麥克風 |
+| 自簽 | 免費 | ❌ 對別人的電腦沒有用,除非要求對方信任你的根憑證 |
 
 ### 拿到憑證後怎麼用
 
@@ -50,18 +57,20 @@ KTISV-Setup.exe    NotSigned
 .\installer\build-installer.ps1 -PfxPath <憑證.pfx>
 ```
 
+2023 年 6 月起,新發的公開憑證私鑰必須放在硬體金鑰或雲端 HSM,拿不到 `.pfx` 檔,所以通常走 `-Thumbprint`。
+
 CI 要簽章的話,在 GitHub repo 設 secrets `WINDOWS_PFX_BASE64`(.pfx 的 Base64)與
-`WINDOWS_PFX_PASSWORD`;沒設就照常產生未簽章版本。憑證需要硬體金鑰(EV)時 CI 這條用不了。
+`WINDOWS_PFX_PASSWORD`;沒設就照常產生未簽章版本。硬體金鑰或雲端 HSM 的憑證匯不出 `.pfx`,CI 這條用不了,要在自己的電腦上簽。
 
 要單獨簽或檢查某個檔案:
 
 ```bash
 cd installer
 
-# .pfx 檔(OV 憑證常見)
+# .pfx 檔(舊式憑證)
 .\sign.ps1 -Path ..\KTISV\bin\Release\net10.0\win-x64\publish\KTISV.exe -PfxPath cert.pfx
 
-# 憑證存放區裡的憑證(EV 用硬體金鑰時)
+# 憑證存放區裡的憑證(硬體金鑰、雲端 HSM)
 .\sign.ps1 -Path Output\KTISV-Setup.exe -Thumbprint A1B2C3...
 
 # 只檢查目前狀態
@@ -97,25 +106,9 @@ TLS 憑證、任何軟體、任何驅動。
 
 ### 現在的行為
 
-| 存放區 | 預設 | 意義 |
-|---|---|---|
-| `TrustedPublisher` | ✅ 會寫入 | 「安裝這個發行者的驅動時不用再問」。範圍僅限驅動/軟體發行者,是驅動安裝真正需要的 |
-| `Root` | ❌ **不寫入** | 需要 `-TrustRootCertificate` 明確指定,且會印出多行警告 |
-
-移除程式時會把兩個存放區裡的憑證都清掉,不會留下被降低的信任基準。
-
-### 如果驅動因憑證鏈無法驗證而裝不起來
-
-那代表該驅動的憑證不是由公開受信任的 CA 簽發。此時**建議改用已正式簽章
-的方案**(VB-CABLE / VoiceMeeter),而不是降低系統的信任基準。
-
-真的要繼續的話:
-
-```bash
-.\install-driver.ps1 -TrustRootCertificate
-```
-
-腳本會先把後果講清楚再執行。這應該是使用者自己的決定,不是安裝程式偷偷做掉。
+不再碰任何憑證存放區。虛擬麥克風改用 [usbip-win2](https://github.com/vadimgrn/usbip-win2),它的驅動由
+Microsoft 簽章,Windows 直接信任,不需要匯入憑證,也不需要測試簽章模式。`install-driver.ps1` 執行前會
+核對安裝檔的 SHA256。
 
 ---
 
@@ -124,8 +117,8 @@ TLS 憑證、任何軟體、任何驅動。
 **如果只是自己和朋友用**:不必買憑證。教他們在 SmartScreen 警告上按
 「其他資訊 → 仍要執行」即可。
 
-**如果要公開散布**:EV 憑證是唯一能立即消除警告的選項。OV 便宜一些,
-但初期仍會有警告,要等下載量累積信譽。
+**如果要公開散布**:用 Certum 的開源憑證簽每一版,而且一直用同一個身分,讓信譽累積。
+剛開始仍會有警告,這是正常的。
 
 **任何情況下都不要**:叫使用者關閉 SmartScreen、或安裝你的自簽根憑證。
 那是把安全成本轉嫁給使用者。

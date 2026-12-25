@@ -45,9 +45,10 @@ from ..dsp.pitch import MAX_SEMITONES, PitchShifter
 from ..dsp.separation import CenterSeparator, mode_from_flags
 from ..dsp.spectral_separation import SpectralCenterSeparator
 from ..dsp.ring import RingBuffer
-from . import devices as devices_mod
+from . import devices as devices_mod, usbmic
 from .calibrate import BeatCalibrator, count_clips
 from .player import StemPlayer
+from .realtime import audio_priority
 
 METER_POINTS = ("music_in", "music_out", "mic_in", "mic_out", "hp_out", "vc_out")
 
@@ -173,6 +174,9 @@ class AudioEngine:
         self._mic_stream: sd.InputStream | None = None
         self._hp_stream: sd.OutputStream | None = None
         self._vc_stream: sd.OutputStream | None = None
+        # KTISV 自己的 USB 虛擬麥克風(見 usbmic.py)。不是 PortAudio 裝置,
+        # 選了它就沒有 _vc_stream,聲音由產生端直接寫過去。
+        self._usb_mic: usbmic.UsbMicServer | None = None
         self._pump_thread: threading.Thread | None = None
         self._pump_stop = threading.Event()
 
@@ -441,7 +445,12 @@ class AudioEngine:
             self._hp_stream = self._make_stream(
                 "output", self.headphone_device, 2, self._hp_callback, "耳機")
 
-        if self.virtual_device is not None:
+        if self.headphone_device == usbmic.DEVICE_INDEX:
+            raise EngineError("虛擬麥克風不能當耳機用,請改選你的耳機或喇叭。")
+
+        if self.virtual_device == usbmic.DEVICE_INDEX:
+            self._usb_mic = self._open_usb_mic()
+        elif self.virtual_device is not None:
             self._vc_stream = self._make_stream(
                 "output", self.virtual_device, 2,
                 self._vc_callback if hp_is_master else self._vc_master_callback,
@@ -453,8 +462,56 @@ class AudioEngine:
             self._vc_stream.start()
         if self._hp_stream is not None:
             self._hp_stream.start()
+        elif self._usb_mic is not None:
+            self._start_pump()
+
+    def _open_usb_mic(self) -> usbmic.UsbMicServer:
+        mic = usbmic.current()
+        if mic is None:
+            usbmic.start()                      # 失敗會丟出說明原因的例外
+            mic = usbmic.current()
+        if mic is None:
+            raise EngineError("虛擬麥克風沒有接上。")
+        mic.feed.set_blocksize(self.blocksize)
+        return mic
+
+    def _start_pump(self) -> None:
+        """沒開耳機、只送虛擬麥克風:沒有任何音效卡回呼,自己按時間產生。"""
+        self._pump_stop.clear()
+        self._pump_thread = threading.Thread(target=self._pump, name="ktisv-pump",
+                                             daemon=True)
+        self._pump_thread.start()
+
+    def _pump(self) -> None:
+        with audio_priority():
+            self._pump_loop()
+
+    def _pump_loop(self) -> None:
+        frames, mic = self.blocksize, self._usb_mic
+        period = frames / self.samplerate
+        due = time.perf_counter()
+        while not self._pump_stop.is_set():
+            started = time.perf_counter()
+            if started - due > 0.2:             # 電腦睡眠或卡住過,不要一口氣補
+                due = started
+                self.xruns += 1
+            try:
+                _, vc = self._produce(frames)
+                mic.write(vc)
+            except Exception as exc:
+                self.last_error = f"產生聲音時發生錯誤:{exc}"
+                return
+            self._track_load(started, frames)
+            due += period
+            wait = due - time.perf_counter()
+            if wait > 0:
+                time.sleep(wait)
 
     def _close_streams(self) -> None:
+        self._pump_stop.set()
+        if self._pump_thread is not None:
+            self._pump_thread.join(timeout=2)
+            self._pump_thread = None
         for stream in (self._hp_stream, self._vc_stream, self._mic_stream):
             if stream is None:
                 continue
@@ -467,6 +524,7 @@ class AudioEngine:
             except Exception:
                 pass
         self._hp_stream = self._vc_stream = self._mic_stream = None
+        self._usb_mic = None
 
     # ── 音訊回呼 ────────────────────────────────────────────────────────
     def _mic_callback(self, indata, frames, time_info, status) -> None:
@@ -491,6 +549,8 @@ class AudioEngine:
         outdata[:] = hp
         if self._vc_stream is not None:
             self._vc_ring.write(vc)
+        elif self._usb_mic is not None:
+            self._usb_mic.write(vc)
         self._track_load(started, frames)
 
     def _vc_master_callback(self, outdata, frames, time_info, status) -> None:
@@ -935,7 +995,9 @@ class AudioEngine:
         sr = float(self.samplerate)
         mic_in = self._stream_latency(self._mic_stream)
         hp_out = self._stream_latency(self._hp_stream)
-        vc_out = self._stream_latency(self._vc_stream)
+        usb_mic = self._usb_mic
+        vc_out = self._stream_latency(self._vc_stream) if usb_mic is None \
+            else usb_mic.latency_seconds()
         mic_fill = self._mic_fill_avg if self._mic_fill_avg is not None \
             else self._mic_ring.available()
         vc_fill = self._vc_fill_avg if self._vc_fill_avg is not None \
@@ -985,10 +1047,11 @@ class AudioEngine:
         report["calibrated_monitor_ms"] = self.calibrated_monitor_ms
 
         # 麥克風送到對方耳朵(不含網路);沒開耳機時虛擬那路自己就是主時脈
-        if self._mic_stream is not None and self._vc_stream is not None:
+        if self._mic_stream is not None and (self._vc_stream is not None
+                                             or usb_mic is not None):
             to_peer = (mic_in + mic_ring + vc_out
                        + self.vc_limiter.latency_samples / sr)
-            if self._hp_stream is not None:
+            if self._hp_stream is not None and usb_mic is None:
                 to_peer += vc_ring        # 虛擬那路多一層跨時脈緩衝
             report["mic_to_peer_ms"] = round(to_peer * 1000, 2)
         else:
@@ -1135,6 +1198,7 @@ class AudioEngine:
             "headphone_device": self.headphone_device,
             "virtual_device": self.virtual_device,
             "mic_device": self.mic_device,
+            "usb_mic": self._usb_mic.stats() if self._usb_mic is not None else None,
             "exclusive_mode": self.exclusive_mode,
             "exclusive_active": list(self.exclusive_active),
             "exclusive_notes": list(self.exclusive_notes),

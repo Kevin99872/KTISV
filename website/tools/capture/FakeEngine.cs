@@ -21,7 +21,7 @@ namespace KTISV.Capture
         public event Action<string, JsonElement>? EventReceived;
         public event Action<Exception?>? Disconnected { add { } remove { } }
         public event Action<Exception>? DispatchError { add { } remove { } }
-        public string EngineVersion => "2.0.0";
+        public string EngineVersion => "2.1.0";
         public string Description => @"engine-bin\ktisv-engine.exe";
         public bool IsConnected => true;
         public Task<IEngineChannel> StartAsync(CancellationToken cancellation = default) =>
@@ -30,10 +30,10 @@ namespace KTISV.Capture
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         // ── 狀態(腳本可以在啟動前直接改)───────────────────────────────
-        public bool HasCable = true;
+        public bool HasVirtualMic = true;
         public int? HeadphoneDevice, VirtualDevice, MicDevice;
         /// <summary>上次「儲存設定」存下的裝置;null = 全新安裝,由介面自己挑預設。</summary>
-        public (int? Headphone, int? Virtual, int? Mic)? Saved = (DemoData.Headphones, DemoData.Cable, DemoData.Microphone);
+        public (int? Headphone, int? Virtual, int? Mic)? Saved = (DemoData.Headphones, DemoData.VirtualMic, DemoData.Microphone);
         public bool Running, Playing, Loop, RemoveVocals, RemoveInstrumental, Exclusive, MonitorSelf;
         public double Position, Duration;
         public int BlockSize = 128;
@@ -141,7 +141,7 @@ namespace KTISV.Capture
                 ["latency"] = new { monitor_ms = measured ? MonitorMs : (double?)null },
                 ["headphone_device"] = HeadphoneDevice, ["virtual_device"] = VirtualDevice, ["mic_device"] = MicDevice,
                 ["exclusive_mode"] = Exclusive,
-                ["exclusive_active"] = Exclusive && Running ? new[] { "麥克風", "耳機", "虛擬音效卡" } : [],
+                ["exclusive_active"] = Exclusive && Running ? new[] { "麥克風", "耳機" } : [],
                 ["exclusive_notes"] = Array.Empty<string>(), ["format_notes"] = Array.Empty<string>(),
                 ["slow_roles"] = Array.Empty<string>(),
                 ["vc_sync_ms"] = SyncMs, ["vc_sync_suggested_ms"] = measured ? MonitorMs : null,
@@ -258,7 +258,7 @@ namespace KTISV.Capture
 
             switch (command)
             {
-                case "get_devices": return demo.Devices(HasCable);
+                case "get_devices": return demo.Devices(HasVirtualMic);
                 case "get_status": return Status();
                 case "restore_settings":
                     if (Saved is { } saved) (HeadphoneDevice, VirtualDevice, MicDevice) = saved;

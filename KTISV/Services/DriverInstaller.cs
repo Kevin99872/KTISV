@@ -14,27 +14,24 @@ namespace KTISV.Services
         int ExitCode,
         string Message,
         string Log,
-        bool SignatureRejected = false,
         bool Cancelled = false);
 
     /// <summary>
-    /// 安裝 / 移除選用的虛擬音訊驅動。
+    /// 安裝 / 移除虛擬麥克風元件(usbip-win2,Microsoft 簽章的虛擬 USB 控制器)。
     ///
     /// 實際工作交給 driver\install-driver.ps1(需要系統管理員權限),
     /// 這裡負責定位資料夾、以 UAC 提權執行、把結束碼翻成看得懂的訊息。
+    /// 裝好之後麥克風由引擎自己接上,不再需要管理員。
     /// </summary>
     public sealed class DriverInstaller
     {
         /// <summary>驅動資料夾;找不到時為 null。</summary>
         public string? DriverDirectory { get; private set; }
 
-        /// <summary>資料夾裡是否已備妥驅動檔(有 .inf)。</summary>
-        public bool HasDriverFiles { get; private set; }
+        /// <summary>資料夾裡有沒有元件安裝檔(跑過 fetch-driver.ps1 才會有)。</summary>
+        public bool HasSetup { get; private set; }
 
-        /// <summary>是否備妥 nefconw.exe(建立裝置節點必需)。</summary>
-        public bool HasNefcon { get; private set; }
-
-        /// <summary>腳本剛啟用測試簽章、需要重新開機(install-driver.ps1 的結束碼)。</summary>
+        /// <summary>裝好了,但要重新開機才能用(install-driver.ps1 的結束碼)。</summary>
         public const int ExitRebootRequired = 10;
 
         public DriverInstaller() => Refresh();
@@ -42,10 +39,8 @@ namespace KTISV.Services
         public void Refresh()
         {
             DriverDirectory = LocateDriverDirectory();
-            HasDriverFiles = DriverDirectory is not null
-                && Directory.EnumerateFiles(DriverDirectory, "*.inf", SearchOption.AllDirectories).Any();
-            HasNefcon = DriverDirectory is not null
-                && Directory.EnumerateFiles(DriverDirectory, "nefconw.exe", SearchOption.AllDirectories).Any();
+            HasSetup = DriverDirectory is not null
+                && Directory.EnumerateFiles(DriverDirectory, "USBip-*-x64.exe").Any();
         }
 
         public string ScriptPath =>
@@ -53,25 +48,13 @@ namespace KTISV.Services
 
         public bool IsAvailable => DriverDirectory is not null && File.Exists(ScriptPath);
 
-        /// <summary>
-        /// 驅動檔、安裝腳本、nefconw.exe 三樣都齊了,按「安裝」才有機會成功。
-        /// 少了 nefconw.exe 時腳本一定在提權之後以結束碼 6 失敗 —— 使用者白按一次 UAC。
-        /// </summary>
-        public bool CanInstall => OperatingSystem.IsWindows()
-            && IsAvailable && HasDriverFiles && HasNefcon;
+        public bool CanInstall => OperatingSystem.IsWindows() && IsAvailable && HasSetup;
 
-        /// <summary>安裝驅動。<paramref name="testSigning"/> 是簽章被拒時的最後手段。</summary>
-        public Task<DriverInstallResult> InstallAsync(bool testSigning = false) =>
-            RunScriptAsync(testSigning ? ["-TestSigning"] : []);
+        public Task<DriverInstallResult> InstallAsync() => RunScriptAsync(uninstall: false);
 
-        public Task<DriverInstallResult> UninstallAsync() => RunScriptAsync(["-Uninstall"]);
+        public Task<DriverInstallResult> UninstallAsync() => RunScriptAsync(uninstall: true);
 
-        /// <summary>只解析 INF 印出硬體 ID —— 不需提權,用來確認檔案是否備妥。</summary>
-        public Task<DriverInstallResult> ParseOnlyAsync() =>
-            RunScriptAsync(["-ParseOnly"], elevate: false);
-
-        private async Task<DriverInstallResult> RunScriptAsync(string[] extraArgs,
-                                                               bool elevate = true)
+        private async Task<DriverInstallResult> RunScriptAsync(bool uninstall)
         {
             if (!OperatingSystem.IsWindows())
             {
@@ -83,23 +66,19 @@ namespace KTISV.Services
             if (!IsAvailable)
             {
                 return new DriverInstallResult(false, -1,
-                    L.T("找不到驅動安裝腳本。請確認 driver 資料夾存在,並依其 README 放入驅動檔。"),
+                    L.T("找不到安裝腳本。請重新安裝 KTISV。"),
                     "");
             }
-            if (!HasDriverFiles)
-            {
-                return new DriverInstallResult(false, 4,
-                    L.T("driver 資料夾裡沒有 .inf 驅動檔。請先依 driver\\README.md 下載並放入檔案。"),
-                    "");
-            }
+            if (!uninstall && !HasSetup)
+                return new DriverInstallResult(false, 3, L.T("這個版本沒有附虛擬麥克風元件。"), "");
 
             var logPath = Path.Combine(Path.GetTempPath(),
                                        $"ktisv-driver-{Guid.NewGuid():N}.log");
             try
             {
-                var exitCode = await RunPowerShellAsync(extraArgs, logPath, elevate);
+                var exitCode = await RunPowerShellAsync(uninstall, logPath);
                 var log = File.Exists(logPath) ? await File.ReadAllTextAsync(logPath) : "";
-                return Interpret(exitCode, log, uninstall: extraArgs.Contains("-Uninstall"));
+                return Interpret(exitCode, log, uninstall);
             }
             catch (OperationCanceledException)
             {
@@ -117,7 +96,7 @@ namespace KTISV.Services
             }
         }
 
-        private async Task<int> RunPowerShellAsync(string[] extraArgs, string logPath, bool elevate)
+        private async Task<int> RunPowerShellAsync(bool uninstall, string logPath)
         {
             // UAC 提權(Verb=runas)必須 UseShellExecute=true,而那時就不能重導向
             // 標準輸出。所以讓 PowerShell 自己把所有輸出串流寫進暫存檔,事後再讀。
@@ -125,7 +104,7 @@ namespace KTISV.Services
             // 腳本若不是走自己的 exit N、而是被未處理的例外中斷,例外訊息不屬於任何
             // 輸出串流,*> 收不到 —— 它只會印在看不見的主控台上,記錄裡什麼都沒有,
             // 使用者只看到「結束碼 1」。所以包一層 try/catch 把例外寫進記錄,並明確回報 1。
-            var args = string.Join(" ", extraArgs);
+            var args = uninstall ? "-Uninstall" : "";
             var log = Quote(logPath);
             var command =
                 "$code = 1; " +
@@ -147,7 +126,7 @@ namespace KTISV.Services
             info.ArgumentList.Add("-Command");
             info.ArgumentList.Add(command);
 
-            if (elevate) info.Verb = "runas";
+            info.Verb = "runas";
 
             if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();   // 手機上沒有虛擬音效卡可裝
 
@@ -178,49 +157,34 @@ namespace KTISV.Services
         /// <summary>PowerShell 單引號字串:內部的單引號要成對加倍。</summary>
         private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
 
-        /// <summary>把腳本的結束碼翻成使用者看得懂的說明(對應 driver\README.md)。</summary>
+        /// <summary>把腳本的結束碼翻成使用者看得懂的說明(對應 install-driver.ps1 開頭的說明)。</summary>
         private static DriverInstallResult Interpret(int exitCode, string log, bool uninstall) => exitCode switch
         {
             0 when uninstall => new DriverInstallResult(true, 0,
-                L.T("驅動已移除。建議重新開機讓變更完全生效。"), log),
-
-            0 => new DriverInstallResult(true, 0,
-                L.T("驅動安裝完成。KTISV 會重新掃描裝置;Discord 的輸入請選「Virtual Mic」。"), log),
-
-            2 => new DriverInstallResult(false, 2,
-                L.T("需要系統管理員權限才能安裝驅動。"), log),
-
-            3 or 4 => new DriverInstallResult(false, exitCode,
-                L.T("driver 資料夾裡沒有驅動檔。請依 driver\\README.md 下載並放入。"), log),
-
-            5 => new DriverInstallResult(false, 5,
-                L.T("無法從 INF 解析硬體 ID。這個驅動的格式可能不受支援。"), log),
-
-            6 => new DriverInstallResult(false, 6,
-                L.T("缺少 nefconw.exe。虛擬裝置沒有實體硬體可觸發安裝,需要它建立裝置節點。"), log),
-
-            7 => new DriverInstallResult(false, 7,
-                L.T("驅動安裝被拒絕,通常是簽章問題。這個開源驅動的憑證不是 Microsoft 核心驅動認證,在開啟 Secure Boot 的系統上可能無法載入。建議改用 VB-CABLE。"),
-                log, SignatureRejected: true),
-
-            8 => new DriverInstallResult(false, 8,
-                L.T("建立裝置節點失敗。"), log),
-
-            9 => new DriverInstallResult(false, 9,
-                L.T("裝置已建立但無法正常啟動,通常是簽章未被系統接受。建議改用 VB-CABLE。"),
-                log, SignatureRejected: true),
-
-            ExitRebootRequired => new DriverInstallResult(false, exitCode,
-                L.T("測試簽章已啟用,請重新開機後再安裝一次驅動。"), log),
-
-            11 => new DriverInstallResult(false, 11,
-                L.T("無法啟用測試簽章模式(Secure Boot 開啟時 Windows 會拒絕)。建議改用 VB-CABLE。"), log),
+                L.T("已移除虛擬麥克風元件。建議重新開機讓變更完全生效。"), log),
 
             _ when uninstall => new DriverInstallResult(false, exitCode,
-                L.F("驅動移除失敗(結束碼 {0})。詳見記錄。", exitCode), log),
+                L.F("移除失敗(結束碼 {0})。詳見記錄。", exitCode), log),
+
+            0 => new DriverInstallResult(true, 0, L.T("元件安裝完成。"), log),
+
+            2 => new DriverInstallResult(false, 2,
+                L.T("需要系統管理員權限才能安裝。"), log),
+
+            3 or 4 => new DriverInstallResult(false, exitCode,
+                L.T("元件安裝檔不見了或內容不對。請重新安裝 KTISV,或改用 VB-CABLE。"), log),
+
+            9 => new DriverInstallResult(false, 9,
+                L.T("元件裝好了,但沒有啟動。請重新開機再試一次;仍然不行就改用 VB-CABLE。"), log),
+
+            ExitRebootRequired => new DriverInstallResult(false, exitCode,
+                L.T("裝好了。請重新開機,之後開啟 KTISV 就會自動接上。"), log),
+
+            12 => new DriverInstallResult(false, 12,
+                L.T("需要 64 位元的 Windows 10(1903)以上。請改用 VB-CABLE。"), log),
 
             _ => new DriverInstallResult(false, exitCode,
-                L.F("驅動安裝失敗(結束碼 {0})。詳見記錄。", exitCode), log),
+                L.F("安裝失敗(結束碼 {0})。詳見記錄。", exitCode), log),
         };
 
         /// <summary>往上找 driver 資料夾:發佈版在 exe 旁邊,開發樹在方案根目錄。</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -49,6 +50,9 @@ namespace KTISV.Services
         /// <summary>帶參數的版本;格式字串用 <c>{0}</c>、<c>{1:0.#}</c> 這種寫法。</summary>
         public static string F(string chineseFormat, params object?[] args) =>
             string.Format(CultureInfo.CurrentCulture, T(chineseFormat), args);
+
+        /// <summary>把幾個名稱連成一串,中文用頓號、英文用逗號。</summary>
+        public static string List(IEnumerable<string?> items) => string.Join(IsEnglish ? ", " : "、", items);
 
         /// <summary>
         /// 翻譯引擎送來的訊息(進度階段、失敗原因)。
@@ -107,6 +111,8 @@ namespace KTISV.Services
                 (@"^(.+):無法使用獨佔模式,已退回共享模式\((.+)\)$", "{0}:無法使用獨佔模式,已退回共享模式({1})"),
                 (@"^建立虛擬喇叭失敗:(.+)$", "建立虛擬喇叭失敗:{0}"),
                 (@"^建立虛擬麥克風失敗:(.+)$", "建立虛擬麥克風失敗:{0}"),
+                (@"^無法接上虛擬麥克風。剛裝好元件的話,請先重新開機。詳細訊息: (.+)$", "無法接上虛擬麥克風。剛裝好元件的話,請先重新開機。詳細訊息: {0}"),
+                (@"^無法接上虛擬麥克風:(.+)$", "無法接上虛擬麥克風:{0}"),
                 (@"^手機版不支援的指令: (.+)$", "手機版不支援的指令: {0}"),
             },
             entry => (new Regex(entry.Item1, RegexOptions.Singleline), entry.Item2));
