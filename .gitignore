@@ -15,3 +15,6 @@ driver/*.part
 
 # 2.2.0 打包時下載的 VB-CABLE 原廠套件,不進版本庫
 driver/VBCABLE_Driver_Pack*.zip
+
+# 本機開發工具的設定
+.claude/
