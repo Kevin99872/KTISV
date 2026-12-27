@@ -71,6 +71,10 @@ export const zh = {
     subtitles: '中文',
     fallback: '你的瀏覽器無法播放這支影片。',
   },
+  renewed: {
+    title: '2.2.0 介面換新',
+    text: '分頁移到左側，多了使用說明頁，搜尋前就列出本機的歌。畫面由舊版掃成新版，可以直接比對。',
+  },
   separation: {
     title: '先唱再說，要更乾淨再慢慢處理',
     text: '即時模式載入就能唱。願意等，就讓模型跑完整首，換來更乾淨的伴奏。處理過的歌有快取，第二次直接開。',
@@ -79,7 +83,7 @@ export const zh = {
       ['要等多久', '不用等，邊播邊調', 'CPU 約數分鐘一首', '有顯示卡時約 5 到 10 倍即時'],
       ['去人聲效果', '好。置中人聲壓下 27 dB', '很好，15.3 分', '很好，13.9 分'],
       ['只留人聲', '普通', '很好', '不支援，模型只做伴奏'],
-      ['怎麼取得', '內建', '內建，第一次使用時下載權重', '下載檔不含，要自備模型檔'],
+      ['怎麼取得', '內建', '內建，第一次使用時下載權重', 'Windows 版內含，其他平台要自備模型檔'],
     ],
     note: (<>分數是 50 首公開測試歌的伴奏 SI-SDR 中位數，越高越好。速度為開發機實測。自訓模型的來龍去脈見<a href={blob('docs/research/RESULTS.md')}>研究報告</a>。</>) as ReactNode,
   },
@@ -117,7 +121,7 @@ export const zh = {
     items: [
       { name: '副歌可能還有殘留人聲', text: '和聲與疊唱多的段落特別明顯，中英文歌都會。改善中。' },
       { name: 'Windows 會跳出警告', text: '安裝檔沒有商業簽章，第一次開啟要按「其他資訊」再按「仍要執行」。' },
-      { name: '需要安裝 VB-CABLE', text: 'Windows 版靠它把聲音送進 Discord 與 OBS，安裝檔會一併安裝，裝完要重新開機。它是 VB-Audio 的捐贈制軟體（www.vb-cable.com）。' },
+      { name: '要裝虛擬麥克風元件', text: 'Windows 版靠它把聲音送進 Discord 與 OBS，安裝檔會自動裝好。安裝時需要系統管理員權限，USB 裝置會斷線一兩秒，裝完可能要重新開機。' },
       { name: 'Android 版是精簡版', text: '只播放本機音訊檔，沒有 YouTube、歌詞與升降 key，也不能把聲音送進其他 App。' },
     ],
   },
@@ -158,12 +162,12 @@ export const zh = {
         title: '第一次開啟',
         text: '選好裝置，讓聲音先通。',
         steps: [
-          '安裝時會一併安裝 VB-CABLE，請同意系統管理員權限與驅動安裝，裝完重新開機。',
+          '安裝時會一併安裝虛擬麥克風元件，請同意系統管理員權限。USB 裝置會斷線一兩秒，裝完可能要重新開機。',
           '在「卡拉 OK 設定」選好麥克風、耳機與虛擬麥克風。',
           '同一支耳機可能出現好幾次，選有 WASAPI 字樣的那一個，延遲最低。',
           '按「啟動音訊」。',
         ],
-        tip: 'VB-CABLE 是捐贈制軟體，來源 www.vb-cable.com，歡迎支持原作者。',
+        tip: '「KTISV Virtual Mic」只在 KTISV 開著時出現。已經裝了 VB-CABLE 的話也能用。',
       },
       song: {
         title: '選歌與歌詞',
@@ -171,6 +175,7 @@ export const zh = {
         steps: [
           '在「YouTube 搜尋」輸入歌名，或直接貼上網址。本機檔案按「瀏覽…」。',
           '點搜尋結果就會載入。按「＋ 歌單」排進歌單，播完自動接下一首。',
+          '還沒搜尋時，清單列出這台電腦下載過的歌，點一下就載入；分離過的不用再分離。',
           '歌詞會自動尋找並跟著捲動。找錯了可以換字幕語言或按「重新尋找」。',
         ],
         tip: '標著「自動生成」的字幕是機器聽打的，斷句和用字常有錯。',
@@ -188,10 +193,10 @@ export const zh = {
       },
       discord: {
         title: '送進 Discord',
-        text: '透過 VB-CABLE，KTISV 的混音會變成一支 Discord 可以選的麥克風。',
+        text: 'KTISV 開著時，電腦會多一支「KTISV Virtual Mic」，Discord 收到的就是你的混音。',
         steps: [
-          'KTISV 的「虛擬麥克風」選 CABLE Input，通常會自動選好。',
-          'Discord 的「語音與視訊 → 輸入裝置」選 CABLE Output。',
+          'KTISV 的「虛擬麥克風」選 KTISV Virtual Mic，通常會自動選好。',
+          'Discord 的「語音與視訊 → 輸入裝置」也選 KTISV Virtual Mic。',
           '關閉 Discord 的回音消除與雜訊抑制，否則音樂會被當成噪音削掉。',
           '對方說歌聲和音樂沒對上，就在「DC 對時」按「套用建議起點」，或用念 1 2 3 4 的方式校準。',
         ],
@@ -222,16 +227,16 @@ export const zh = {
     tipLabel: '提醒',
     faqTitle: '常見問題',
     faq: [
-      { q: 'Discord 那頭聽不到我的歌', a: '看 KTISV 的虛擬麥克風電平表。有在動，代表 KTISV 正常，請檢查 Discord 的輸入裝置是不是 CABLE Output。沒在動，請確認 KTISV 的「虛擬麥克風」選了 CABLE Input。' },
-      { q: 'Discord 裡找不到 CABLE Output', a: 'VB-CABLE 裝完要重新開機。仍然沒有的話，把 Discord 完全關閉再開，或在 KTISV 裡重新安裝 VB-CABLE。' },
+      { q: 'Discord 那頭聽不到我的歌', a: '看 KTISV 的虛擬麥克風電平表。有在動，代表 KTISV 正常，請檢查 Discord 的輸入裝置是不是 KTISV Virtual Mic。沒在動，請確認 KTISV 的「虛擬麥克風」也選了它。' },
+      { q: 'Discord 裡找不到 KTISV Virtual Mic', a: '先打開 KTISV，它只在軟體開著時出現。仍然沒有的話，重新開機，再把 Discord 完全關閉後重開。' },
       { q: '對方聽到的歌斷斷續續', a: 'Discord 的回音消除與雜訊抑制把音樂當成噪音了。到 Discord 的語音設定把兩個都關掉。' },
-      { q: '我的耳機突然沒聲音，或對方聽得到我的瀏覽器', a: 'VB-CABLE 可能把 Windows 的預設輸出換成自己了。到「設定 → 系統 → 音效 → 輸出」改回你的耳機。' },
+      { q: '我的耳機突然沒聲音，或對方聽得到我的瀏覽器', a: 'Windows 的預設輸出可能被換掉了。到「設定 → 系統 → 音效 → 輸出」改回你的耳機。' },
       { q: '聲音破掉', a: '先把「總輸出」拉低。如果某一路的電平表亮起削波指示，把那一路的推桿也往下拉。' },
       { q: '聲音卡頓，xrun 一直增加', a: '把「緩衝大小」調大一級。開著升降 key 時尤其需要，恢復原調就沒有這份負擔。' },
       { q: '開始嘯叫', a: '你可能正用喇叭播放。關掉「聆聽自己的聲音」，或改戴耳機。' },
       { q: '程式打得開，但顯示引擎啟動失敗', a: '免安裝版的 KTISV.exe 必須和 engine-bin 資料夾放在一起。仍然失敗時，把「其他設定」的記錄附到 GitHub 問題回報。' },
       { q: '重開後設定不見了', a: '推桿、EQ、分離與裝置選擇要按「儲存設定」才會記住。語言、外觀、緩衝大小與獨佔模式會自動記住。' },
-      { q: '可以用在 OBS 或其他軟體嗎', a: '可以。任何能選麥克風的軟體，把輸入裝置選成 CABLE Output 就收得到。' },
+      { q: '可以用在 OBS 或其他軟體嗎', a: '可以。任何能選麥克風的軟體，把輸入裝置選成 KTISV Virtual Mic 就收得到。' },
     ],
     help: (<>還是沒解決？到 <a href={`${REPO}/issues`}>GitHub 回報問題</a>，或查看<a href={blob('KTISV/README.md')}>完整文件</a>。</>) as ReactNode,
   },
@@ -242,7 +247,7 @@ export const zh = {
     dateLabel: '檔案更新',
     notes: '版本說明與所有檔案',
     files: {
-      setup: { name: 'Windows 安裝檔', text: '裝在自己的帳號下，不需要系統管理員權限。' },
+      setup: { name: 'Windows 安裝檔', text: '裝在自己的帳號下。只有安裝虛擬麥克風那一步需要系統管理員權限。' },
       portable: { name: 'Windows 免安裝版', text: '解壓縮後執行 KTISV.exe，旁邊的 engine-bin 資料夾要一起保留。' },
       android: { name: 'Android APK', text: 'Android 7.0 以上。功能較少的獨立播放器。' },
     },
@@ -254,12 +259,12 @@ export const zh = {
     copied: '已複製',
     platforms: [
       {
-        id: 'windows', name: 'Windows', status: '主要開發平台。這次的安裝檔由自動流程打包，尚未逐一實機安裝',
+        id: 'windows', name: 'Windows', status: '主要開發平台。這一版尚未在乾淨的電腦上完整安裝測試',
         files: [] as FileKey[],
         steps: [
           '執行 KTISV-Setup.exe，或把免安裝版解壓縮到可寫入的資料夾。',
           '出現「Windows 已保護您的電腦」時，按「其他資訊」再按「仍要執行」。',
-          (<>安裝檔會一併安裝必要元件 <a href="https://www.vb-cable.com">VB-CABLE</a>（VB-Audio 的捐贈制軟體，歡迎支持原作者），裝完請重新開機。免安裝版第一次開啟時按「下載並安裝 VB-CABLE」。</>),
+          (<>安裝檔會一併安裝虛擬麥克風元件 <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a>，請同意系統管理員權限，裝完可能要重新開機。免安裝版第一次開啟時按「安裝虛擬麥克風」。</>),
         ] as ReactNode[],
         code: '',
       },
@@ -306,8 +311,8 @@ export const zh = {
   },
   footer: {
     text: '一份混音，分成兩路。',
-    license: '程式碼採 MIT 授權。VB-CABLE 為 VB-Audio 的捐贈制軟體（www.vb-cable.com）',
-    disclaimer: 'KTISV 與 YouTube、Discord、OBS、VB-Audio 沒有隸屬或合作關係。',
+    license: '程式碼採 MIT 授權。虛擬麥克風元件 usbip-win2 採 BSD-2-Clause 授權',
+    disclaimer: 'KTISV 與 YouTube、Discord、OBS 沒有隸屬或合作關係。',
     links: '網站連結',
   },
 }

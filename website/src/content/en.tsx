@@ -72,6 +72,10 @@ export const en: Content = {
     subtitles: 'English',
     fallback: 'Your browser cannot play this video.',
   },
+  renewed: {
+    title: 'A new interface in 2.2.0',
+    text: 'Tabs moved to a sidebar, there is a new Help page, and saved songs are listed before you search. Each screen wipes from the old version to the new one.',
+  },
   separation: {
     title: 'Sing now, or wait for a cleaner track',
     text: 'Real-time mode works as soon as a song loads. If you can wait, a model can process the whole song for a cleaner backing track. Results are cached, so the second time is instant.',
@@ -80,7 +84,7 @@ export const en: Content = {
       ['Waiting time', 'None, adjust while it plays', 'A few minutes per song on CPU', 'About 5 to 10× real time with a GPU'],
       ['Vocal removal', 'Good. Centred vocals drop 27 dB', 'Very good, scores 15.3', 'Very good, scores 13.9'],
       ['Vocals only', 'Fair', 'Very good', 'Not supported, backing only'],
-      ['How to get it', 'Built in', 'Built in, downloads weights on first use', 'Not in the download, bring your own model file'],
+      ['How to get it', 'Built in', 'Built in, downloads weights on first use', 'Included on Windows; bring your own model file elsewhere'],
     ],
     note: (<>Scores are the median backing SI-SDR over 50 public test songs, and higher is better. Speeds were measured on the developer’s machine. The <a href={blob('docs/research/RESULTS.md')}>research report</a> (in Chinese) covers how the custom model was made.</>) as ReactNode,
   },
@@ -118,7 +122,7 @@ export const en: Content = {
     items: [
       { name: 'Choruses may keep some vocals', text: 'It is most noticeable with harmonies and layered voices, in any language. Work on this continues.' },
       { name: 'Windows shows a warning', text: 'The installer has no commercial signature. On first run choose “More info”, then “Run anyway”.' },
-      { name: 'VB-CABLE is required', text: 'The Windows build uses it to send sound to Discord and OBS. The installer sets it up; restart afterwards. It is donationware by VB-Audio (www.vb-cable.com).' },
+      { name: 'A virtual microphone component is needed', text: 'The Windows build uses it to send sound to Discord and OBS, and the installer sets it up. It needs administrator approval, USB devices disconnect for a second or two, and you may need to restart.' },
       { name: 'Android is a smaller app', text: 'It plays local audio files only, with no YouTube, lyrics or key change, and cannot send sound to other apps.' },
     ],
   },
@@ -159,12 +163,12 @@ export const en: Content = {
         title: 'First launch',
         text: 'Pick your devices and get sound running.',
         steps: [
-          'The installer also sets up VB-CABLE. Approve the administrator and driver prompts, then restart.',
+          'The installer also sets up the virtual microphone component. Approve the administrator prompt. USB devices disconnect for a second or two, and you may need to restart.',
           'On the Karaoke tab, choose your microphone, headphones and virtual microphone.',
           'The same headphones may be listed several times. Pick the WASAPI entry for the lowest latency.',
           'Press “Start audio”.',
         ],
-        tip: 'VB-CABLE is donationware from www.vb-cable.com. Please support its author.',
+        tip: '“KTISV Virtual Mic” appears only while KTISV is open. An existing VB-CABLE install works too.',
       },
       song: {
         title: 'Songs and lyrics',
@@ -172,6 +176,7 @@ export const en: Content = {
         steps: [
           'On the YouTube tab, type a song name or paste a link. For a local file, press “Browse…”.',
           'Click a result to load it. Press “＋ Queue” to line songs up, and the next one starts by itself.',
+          'Before you search, the list shows songs already downloaded to this computer. Separated songs are not separated again.',
           'Lyrics are found automatically and scroll along. If they are wrong, change the caption language or search again.',
         ],
         tip: 'Captions marked as auto-generated were transcribed by a machine and often contain mistakes.',
@@ -189,10 +194,10 @@ export const en: Content = {
       },
       discord: {
         title: 'Send it to Discord',
-        text: 'Through VB-CABLE, your KTISV mix becomes a microphone that Discord can pick.',
+        text: 'While KTISV is open, your computer gains a “KTISV Virtual Mic” that carries your mix to Discord.',
         steps: [
-          'In KTISV, set the virtual microphone to CABLE Input. It is usually picked for you.',
-          'In Discord, open Voice & Video and set the input device to CABLE Output.',
+          'In KTISV, set the virtual microphone to KTISV Virtual Mic. It is usually picked for you.',
+          'In Discord, open Voice & Video and set the input device to KTISV Virtual Mic too.',
           'Turn off echo cancellation and noise suppression in Discord, or it will treat the music as noise.',
           'If friends say your voice is off the beat, press “Use suggestion” under “Voice sync”, or calibrate by counting 1 2 3 4.',
         ],
@@ -223,16 +228,16 @@ export const en: Content = {
     tipLabel: 'Note',
     faqTitle: 'Common problems',
     faq: [
-      { q: 'Discord cannot hear my song', a: 'Look at the virtual microphone meter in KTISV. If it moves, KTISV is fine, so check that Discord’s input device is CABLE Output. If it does not, set KTISV’s virtual microphone to CABLE Input.' },
-      { q: 'CABLE Output is missing in Discord', a: 'Restart the PC after installing VB-CABLE. If it is still missing, fully quit and reopen Discord, or install VB-CABLE again from KTISV.' },
+      { q: 'Discord cannot hear my song', a: 'Look at the virtual microphone meter in KTISV. If it moves, KTISV is fine, so check that Discord’s input device is KTISV Virtual Mic. If it does not, set KTISV’s virtual microphone to it as well.' },
+      { q: 'KTISV Virtual Mic is missing in Discord', a: 'Open KTISV first, as the device exists only while it runs. If it is still missing, restart the PC, then fully quit and reopen Discord.' },
       { q: 'The song cuts in and out for others', a: 'Discord’s echo cancellation and noise suppression are treating music as noise. Turn both off in Discord’s voice settings.' },
-      { q: 'My headphones went silent, or others hear my browser', a: 'VB-CABLE may have become the Windows default output. Change it back to your headphones in Settings → System → Sound → Output.' },
+      { q: 'My headphones went silent, or others hear my browser', a: 'The Windows default output may have changed. Switch it back to your headphones in Settings → System → Sound → Output.' },
       { q: 'The sound is distorted', a: 'Lower the master output first. If a meter shows its clipping light, pull that channel’s fader down too.' },
       { q: 'Audio stutters and xrun keeps rising', a: 'Go one step up in “Buffer size”. Key change makes this more likely, and returning to the original key removes that load.' },
       { q: 'I hear a loud squeal', a: 'You are probably on speakers. Turn off “Hear yourself” or put on headphones.' },
       { q: 'The app opens but the engine will not start', a: 'In the portable build, KTISV.exe must stay next to the engine-bin folder. If it still fails, attach the log from the Settings tab to a GitHub issue.' },
       { q: 'My settings were gone after a restart', a: 'Faders, EQ, separation and devices are kept only after you press “Save settings”. Language, appearance, buffer size and exclusive mode are remembered automatically.' },
-      { q: 'Does it work with OBS and other apps?', a: 'Yes. In any app that lets you choose a microphone, pick CABLE Output as the input device.' },
+      { q: 'Does it work with OBS and other apps?', a: 'Yes. In any app that lets you choose a microphone, pick KTISV Virtual Mic as the input device.' },
     ],
     help: (<>Still stuck? <a href={`${REPO}/issues`}>Open an issue on GitHub</a> or read the <a href={blob('KTISV/README.md')}>full documentation</a> (in Chinese).</>) as ReactNode,
   },
@@ -243,7 +248,7 @@ export const en: Content = {
     dateLabel: 'Files updated',
     notes: 'Release notes and all files',
     files: {
-      setup: { name: 'Windows installer', text: 'Installs for your account only. No administrator rights needed.' },
+      setup: { name: 'Windows installer', text: 'Installs for your account only. Only the virtual microphone step needs administrator rights.' },
       portable: { name: 'Windows portable', text: 'Unzip and run KTISV.exe. Keep the engine-bin folder next to it.' },
       android: { name: 'Android APK', text: 'Android 7.0 or later. A standalone player with fewer features.' },
     },
@@ -255,12 +260,12 @@ export const en: Content = {
     copied: 'Copied',
     platforms: [
       {
-        id: 'windows', name: 'Windows', status: 'Main development platform. These builds were packaged automatically and have not each been installed by hand',
+        id: 'windows', name: 'Windows', status: 'Main development platform. This version has not been install-tested on a clean PC yet',
         files: [],
         steps: [
           'Run KTISV-Setup.exe, or unzip the portable build into a folder you can write to.',
           'When “Windows protected your PC” appears, choose “More info”, then “Run anyway”.',
-          (<>The installer also sets up <a href="https://www.vb-cable.com">VB-CABLE</a>, a required component (donationware by VB-Audio; please support its author). Restart afterwards. In the portable build, press “Download and install VB-CABLE” on first launch.</>),
+          (<>The installer also sets up <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a> for the virtual microphone. Approve the administrator prompt; you may need to restart. In the portable build, press “Install virtual microphone” on first launch.</>),
         ],
         code: '',
       },
@@ -307,8 +312,8 @@ export const en: Content = {
   },
   footer: {
     text: 'One mix, two ways out.',
-    license: 'Code under the MIT licence. VB-CABLE is donationware by VB-Audio (www.vb-cable.com)',
-    disclaimer: 'KTISV is not affiliated with YouTube, Discord, OBS or VB-Audio.',
+    license: 'Code under the MIT licence. The virtual microphone component, usbip-win2, is under BSD-2-Clause',
+    disclaimer: 'KTISV is not affiliated with YouTube, Discord or OBS.',
     links: 'Site links',
   },
 }
