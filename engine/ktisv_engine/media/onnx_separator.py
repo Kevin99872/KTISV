@@ -51,7 +51,7 @@ from typing import Callable
 import numpy as np
 
 from ..paths import app_data_dir
-from . import ffmpeg, procs
+from . import ffmpeg, procs, stem_cache
 from .separator import Stems
 
 
@@ -301,18 +301,21 @@ def _meta_float(session, key: str, default: float) -> float:
 def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
                 cancel: Callable[[], bool] | None,
                 progress: Callable[[float], None] | None,
-                cpu_fallback_model: str | None) -> tuple[np.ndarray, np.ndarray]:
-    """整首切塊(重疊一半、斜坡加權)送進模型,回傳 (vocals, instrumental),各 (n, ch)。
+                cpu_fallback_model: str | None,
+                overlap: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """整首切塊(預設重疊一半、斜坡加權)送進模型,回傳 (vocals, instrumental),各 (n, ch)。
 
     ``holder`` = ``[session, model_path]``:GPU 中途掛掉改用 CPU 時,從那一塊接著做。
     """
     session, model_path = holder
     in_name = session.get_inputs()[0].name
     total = len(audio)
-    hop = seg // 2                      # 重疊一半
+    overlap = DEFAULT_OVERLAP if overlap is None else overlap
+    fade = int(seg * min(max(overlap, 0.0), 0.5))     # 相鄰兩塊重疊的長度
+    hop = seg - fade
     # 升降斜坡。相鄰兩塊的斜坡相加恆為 1,所以重疊區不會有音量起伏。
-    ramp = np.linspace(0.0, 1.0, hop, endpoint=False, dtype=np.float32)
-    window = np.concatenate([ramp, 1.0 - ramp])[:, None]
+    ramp = np.linspace(0.0, 1.0, fade, endpoint=False, dtype=np.float32)
+    window = np.concatenate([ramp, np.ones(hop - fade, dtype=np.float32), 1.0 - ramp])[:, None]
 
     padded = total + seg
     acc_v = np.zeros((padded, channels), dtype=np.float32)
@@ -340,7 +343,7 @@ def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
         if n == 0 or n == last:
             w = window.copy()
             if n == 0:
-                w[:hop] = 1.0
+                w[:fade] = 1.0
             if n == last:
                 w[hop:] = 1.0
         chunk = np.zeros((seg, channels), dtype=np.float32)
@@ -388,7 +391,8 @@ def separate(path: str,
              progress: Callable[[str, float], None] | None = None,
              cancel: Callable[[], bool] | None = None,
              cpu_fallback_model: str | None = None,
-             refine: bool | None = None) -> Stems:
+             refine: bool | None = None,
+             use_cache: bool = True) -> Stems:
     """用自訓的 ONNX 模型分離。回傳跟 Demucs 那條路相同的 Stems。
 
     ``cpu_fallback_model``:``model_path`` 是只適合 GPU 的模型時,萬一這次只能在 CPU 上跑
@@ -399,6 +403,17 @@ def separate(path: str,
     """
     if not os.path.isfile(model_path):
         raise OnnxSeparatorError(f"找不到模型:{model_path}")
+
+    # 分離過的歌直接讀回來:連模型都不用載入。設定或模型檔換了,鍵就不同。
+    folder = None
+    if use_cache and os.path.isfile(path):
+        folder = stem_cache.folder_for(path, model_path, refine, suppression, samplerate,
+                                       DEFAULT_OVERLAP)
+        hit = stem_cache.load(folder)
+        if hit is not None:
+            if progress:
+                progress("完成", 1.0)
+            return Stems(vocals=hit[0], instrumental=hit[1], samplerate=samplerate, source=path)
 
     if progress:
         progress("載入模型", 0.02)
@@ -459,7 +474,7 @@ def separate(path: str,
     holder.clear()
     if fall_back:
         return separate(path, cpu_fallback_model, samplerate, suppression, progress, cancel,
-                        refine=False)
+                        refine=False, use_cache=False)
 
     if suppression > 0:
         if progress:
@@ -476,6 +491,9 @@ def separate(path: str,
     if progress:
         progress("完成", 1.0)
     n = min(len(vocals), len(instrumental))
+    # 有顯卡、這次卻掉到 CPU(多半沒做精修)的結果不留:下次顯卡正常時要重做
+    if folder and (started_on_gpu or device_info()["device"] != "gpu"):
+        stem_cache.save(folder, vocals[:n], instrumental[:n], samplerate)
     return Stems(vocals=vocals[:n], instrumental=instrumental[:n],
                  samplerate=samplerate, source=path)
 
@@ -487,6 +505,11 @@ def _model_samplerate(session) -> int:
         return int(meta.get("samplerate", 44100))
     except Exception:
         return 44100
+
+
+DEFAULT_OVERLAP = 0.25
+"""相鄰兩塊重疊的比例(上限 0.5)。越少越快。
+24 段副歌實測 0.25 和 0.5 分數沒有差別(嚴格殘留 +0.02 dB),推論次數少約三成。"""
 
 
 _POST_NFFT = 2048

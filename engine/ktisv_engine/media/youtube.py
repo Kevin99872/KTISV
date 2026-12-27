@@ -226,6 +226,33 @@ def _read_meta(stem: str) -> dict | None:
         return None
 
 
+def library() -> list[dict]:
+    """本機已經下載過的歌,最近用過的排前面。欄位和搜尋結果一樣,UI 直接沿用。"""
+    folder = cache_dir("downloads")
+    found = []
+    for name in os.listdir(folder):
+        if not re.fullmatch(r"[0-9a-f]{16}\.meta\.json", name):     # ``-v<高度>`` 是畫面檔
+            continue
+        try:
+            with open(os.path.join(folder, name), encoding="utf-8") as handle:
+                meta = json.load(handle)
+            used = os.path.getmtime(os.path.join(folder, os.path.basename(meta["file"])))
+            url = meta["url"]
+            seconds = int(float(meta.get("duration") or 0))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        minutes, rest = divmod(seconds, 60)
+        found.append((used, {
+            "url": url,
+            "title": meta.get("title") or url,
+            "duration": seconds,
+            "duration_text": f"{minutes}:{rest:02d}" if seconds else "—",
+            "uploader": meta.get("uploader") or "",
+            "thumbnail": meta.get("thumbnail") or "",
+        }))
+    return [item for _, item in sorted(found, key=lambda x: x[0], reverse=True)]
+
+
 def _write_meta(stem: str, path: str, data: dict) -> None:
     target = _meta_path(stem)
     partial = f"{target}.{threading.get_ident()}.part"

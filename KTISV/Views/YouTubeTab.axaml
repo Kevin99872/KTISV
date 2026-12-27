@@ -50,7 +50,7 @@
                                 IsVisible="{Binding HasSearchResults}"/>
                         <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '清除'}"
                                 Command="{Binding ClearSearchCommand}"
-                                IsVisible="{Binding HasSearchResults}"/>
+                                IsVisible="{Binding !IsShowingLibrary}"/>
                     </Grid>
                 </StackPanel>
 

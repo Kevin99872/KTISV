@@ -225,9 +225,63 @@ namespace KTISV.ViewModels
             PlayItem(value);
         }
 
+        /// <summary>清單現在列的是本機留存的歌(沒在搜尋時的預設內容)。</summary>
+        [ObservableProperty] private bool _isShowingLibrary;
+
         [RelayCommand]
-        private void ClearSearch()
+        private async Task ClearSearch()
         {
+            ResetResults();
+            await ShowLibraryAsync();
+        }
+
+        private async Task ShowLibraryAsync()
+        {
+            if (!IsConnected || IsSearching || (SearchResults.Count > 0 && !IsShowingLibrary)) return;
+            try
+            {
+                var result = await _client.CallAsync("library");
+                // 等回覆的期間使用者可能已經開始搜尋了
+                if (IsSearching || (SearchResults.Count > 0 && !IsShowingLibrary)) return;
+                FillResults(result);
+                IsShowingLibrary = true;
+                SearchHint = SearchResults.Count > 0
+                    ? L.F("本機留存的歌 {0} 首 —— 點一下就載入", SearchResults.Count)
+                    : "";
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"library: {ex.Message}");
+            }
+        }
+
+        private void FillResults(JsonElement data)
+        {
+            _suppressPush = true;
+            try
+            {
+                SearchResults.Clear();
+                SelectedResult = null;
+                if (data.TryGetProperty("results", out var results)
+                    && results.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in results.EnumerateArray())
+                    {
+                        if (item.Deserialize<SearchResult>() is { } result)
+                            SearchResults.Add(result);
+                    }
+                }
+            }
+            finally
+            {
+                _suppressPush = false;
+            }
+            OnPropertyChanged(nameof(HasSearchResults));
+        }
+
+        private void ResetResults()
+        {
+            IsShowingLibrary = false;
             SearchResults.Clear();
             SelectedResult = null;
             SearchHint = "";
@@ -1321,6 +1375,7 @@ namespace KTISV.ViewModels
                 await RestoreSavedSettingsAsync();
                 await LoadStatusAsync();
                 await LoadEqLayoutAsync();
+                await ShowLibraryAsync();
                 // 「分離模型」頁在引擎連上之前就載入了,那次讀不到清單,這裡補讀
                 await RefreshModelChoicesCommand.ExecuteAsync(null);
                 PushYouTubeOptions();
@@ -2048,27 +2103,8 @@ namespace KTISV.ViewModels
             IsSearching = false;
             var query = data.TryGetProperty("query", out var q) ? q.GetString() : "";
 
-            _suppressPush = true;
-            try
-            {
-                SearchResults.Clear();
-                SelectedResult = null;
-                if (data.TryGetProperty("results", out var results)
-                    && results.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var item in results.EnumerateArray())
-                    {
-                        if (item.Deserialize<SearchResult>() is { } result)
-                            SearchResults.Add(result);
-                    }
-                }
-            }
-            finally
-            {
-                _suppressPush = false;
-            }
-
-            OnPropertyChanged(nameof(HasSearchResults));
+            IsShowingLibrary = false;
+            FillResults(data);
             SearchHint = SearchResults.Count > 0
                 ? L.F("「{0}」找到 {1} 首 —— 點一下就載入", query, SearchResults.Count)
                 : L.F("「{0}」沒有找到結果", query);
@@ -2077,6 +2113,8 @@ namespace KTISV.ViewModels
 
         private void OnMediaLoaded(JsonElement data)
         {
+            // 剛下載的歌要出現在本機清單裡(正在看搜尋結果時不動它)
+            _ = ShowLibraryAsync();
             IsBusy = false;
             NeedsReload = false;
             if (data.TryGetProperty("media", out var media))
@@ -2431,7 +2469,7 @@ namespace KTISV.ViewModels
                 return;
             }
 
-            ClearSearch();
+            ResetResults();
             IsSearching = true;
             SearchHint = L.F("搜尋「{0}」…", query);
             StatusText = L.T("搜尋中…");

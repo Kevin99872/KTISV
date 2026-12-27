@@ -314,6 +314,7 @@ namespace KTISV.Services
             ["請輸入歌名關鍵字、YouTube 網址,或選擇本機檔案"] = "Enter a song name or YouTube URL, or choose a local file",
             ["處理中…"] = "Working…",
             ["請輸入要搜尋的關鍵字"] = "Enter something to search for",
+            ["本機留存的歌 {0} 首 —— 點一下就載入"] = "{0} songs saved on this computer — click to load",
             ["搜尋「{0}」…"] = "Searching \"{0}\"…",
             ["搜尋中…"] = "Searching…",
             ["「{0}」找到 {1} 首 —— 點一下就載入"] = "\"{0}\": {1} results — click one to load",

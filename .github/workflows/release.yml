@@ -210,5 +210,7 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          # 先建草稿:分離模型不在版本庫,CI 的包沒有模型,要換上本機打包的檔案再公開
+          draft: true
           files: dist/*
           generate_release_notes: true

@@ -646,6 +646,10 @@ class Session:
         return {"cancelled": True}
 
     # -- 搜尋 --
+    def cmd_library(self, args: dict) -> dict:
+        """本機已經留存的歌(不連網路)。"""
+        return {"results": youtube.library()}
+
     def cmd_search(self, args: dict) -> dict:
         """關鍵字搜尋。網路等待放到背景,結果以 search_results 事件送回。
 

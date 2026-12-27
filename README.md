@@ -10,7 +10,7 @@
 ![平台](https://img.shields.io/badge/Windows-10%20%2F%2011-7C3AED?style=flat-square)
 ![前端](https://img.shields.io/badge/前端-Avalonia%2012%20%C2%B7%20net10.0-5331D0?style=flat-square)
 ![引擎](https://img.shields.io/badge/引擎-Python%203.12-22C7EE?style=flat-square&labelColor=5331D0)
-![版本](https://img.shields.io/badge/版本-2.1.0-F4557E?style=flat-square&labelColor=5331D0)
+![版本](https://img.shields.io/badge/版本-2.2.0-F4557E?style=flat-square&labelColor=5331D0)
 ![授權](https://img.shields.io/badge/授權-MIT-7C3AED?style=flat-square)
 
 </div>

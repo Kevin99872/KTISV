@@ -21,7 +21,7 @@ namespace KTISV.Capture
         public event Action<string, JsonElement>? EventReceived;
         public event Action<Exception?>? Disconnected { add { } remove { } }
         public event Action<Exception>? DispatchError { add { } remove { } }
-        public string EngineVersion => "2.1.0";
+        public string EngineVersion => "2.2.0";
         public string Description => @"engine-bin\ktisv-engine.exe";
         public bool IsConnected => true;
         public Task<IEngineChannel> StartAsync(CancellationToken cancellation = default) =>
