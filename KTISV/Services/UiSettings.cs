@@ -39,10 +39,10 @@ namespace KTISV.Services
         public int Theme { get; set; } = 1;
 
         [JsonPropertyName("tone")]
-        public int Tone { get; set; }
+        public int Tone { get; set; } = AppTheme.AuroraTone;
 
         [JsonPropertyName("accent")]
-        public int Accent { get; set; }
+        public int Accent { get; set; } = 1;
 
         [JsonPropertyName("corners")]
         public int Corners { get; set; } = 1;
@@ -52,6 +52,41 @@ namespace KTISV.Services
 
         [JsonPropertyName("ui_scale")]
         public int Scale { get; set; } = 1;
+
+        /// <summary>背景流動與過場動畫。</summary>
+        [JsonPropertyName("motion")]
+        public bool Motion { get; set; } = true;
+
+        // ── 初始設定 / YouTube ─────────────────────────────────────────
+        /// <summary>走完(或略過)過哪一版的初始設定。比目前版本小就再顯示一次。</summary>
+        [JsonPropertyName("onboarding")]
+        public int Onboarding { get; set; }
+
+        [JsonPropertyName("video_enabled")]
+        public bool VideoEnabled { get; set; } = true;
+
+        /// <summary>0=360p、1=480p、2=720p。</summary>
+        [JsonPropertyName("video_quality")]
+        public int VideoQuality { get; set; } = 1;
+
+        /// <summary>借用哪個瀏覽器的登入狀態;空字串 = 不使用。</summary>
+        [JsonPropertyName("cookie_browser")]
+        public string CookieBrowser { get; set; } = "";
+
+        /// <summary>外觀改版的版本。舊設定檔沒有這一欄,讀到時換成新的預設配色一次。</summary>
+        [JsonPropertyName("look")]
+        public int Look { get; set; }
+
+        private const int CurrentLook = 1;
+
+        private UiSettings Upgrade()
+        {
+            if (Look >= CurrentLook) return this;
+            Look = CurrentLook;
+            Tone = AppTheme.AuroraTone;
+            Accent = 1;
+            return this;
+        }
 
         private static string FilePath
         {
@@ -68,14 +103,14 @@ namespace KTISV.Services
                 if (File.Exists(FilePath))
                 {
                     var json = File.ReadAllText(FilePath);
-                    return JsonSerializer.Deserialize<UiSettings>(json) ?? new UiSettings();
+                    return (JsonSerializer.Deserialize<UiSettings>(json) ?? new UiSettings()).Upgrade();
                 }
             }
             catch (Exception)
             {
                 // 設定檔壞了就當作全新安裝,不值得打斷啟動
             }
-            return new UiSettings();
+            return new UiSettings().Upgrade();
         }
 
         public void Save()

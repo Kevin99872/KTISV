@@ -24,11 +24,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 from dataclasses import dataclass, field
 
-# 偏好的字幕語言,依序嘗試。中文放前面是因為這個專案主要面向華語使用者。
+# 不知道歌曲原始語言時的偏好順序。中文放前面是因為這個專案主要面向華語使用者。
 PREFERRED_LANGUAGES = ("zh-Hant", "zh-TW", "zh-HK", "zh", "zh-Hans", "zh-CN",
                        "ja", "ko", "en")
 
@@ -507,54 +508,141 @@ def pick_auto_caption(available: dict, wanted: str = "") -> str | None:
     return pick_language(available)
 
 
-def fetch_youtube(url: str, options=None, language: str = "") -> Lyrics:
+def original_language(info: dict) -> str:
+    """歌曲本身唱的語言;YouTube 沒標示時回傳空字串。"""
+    for key in info.get("automatic_captions") or {}:
+        if key.endswith("-orig"):
+            return key[:-len("-orig")]
+    return info.get("language") or ""
+
+
+def _base_language(code: str) -> str:
+    base = code.split("-")[0].lower()
+    return "zh" if base in ("yue", "cmn") else base     # 粵語歌的字幕標成 zh-HK
+
+
+def pick_original(available: dict, original: str) -> str | None:
+    """挑出跟原始語言同一種語言的字幕,沒有就回 None。"""
+    if not original:
+        return None
+    base = _base_language(original)
+    same = {key: value for key, value in available.items() if _base_language(key) == base}
+    # 中文的 zh、zh-Hans、zh-Hant 是同一首歌詞的不同字體,照偏好順序拿繁體
+    if original in same and base != "zh":
+        return original
+    return pick_language(same)
+
+
+def _caption_order(info: dict, wanted: str) -> list[tuple[str, str]]:
+    """要依序嘗試的字幕 ``(清單, 語言)``。
+
+    沒指定語言時先找原文 —— 跟著唱需要的是歌手唱的那個語言,翻譯對不上。
+    所以自動生成的原文也排在上傳者的翻譯前面;同樣是原文則上傳者的優先。
+    """
+    manual = info.get("subtitles") or {}
+    automatic = info.get("automatic_captions") or {}
+    order: list[tuple[str, str | None]] = []
+    if not wanted:
+        order.append(("subtitles", pick_original(manual, original_language(info))))
+        originals = [key for key in automatic if key.endswith("-orig")]
+        order.append(("automatic_captions", originals[0] if originals else None))
+    order.append(("subtitles", pick_language(manual, wanted)))
+    order.append(("automatic_captions", pick_auto_caption(automatic, wanted)))
+    return list(dict.fromkeys((key, code) for key, code in order if code))
+
+
+def _cache_file(url: str, language: str) -> str | None:
+    from ..paths import cache_dir
+    from . import youtube
+
+    found = youtube.video_id(url)
+    if not found:
+        return None
+    safe = re.sub(r"[^\w-]", "_", language) or "original"
+    return os.path.join(cache_dir("lyrics"), f"{found}.{safe}.json")
+
+
+def _read_cache(url: str, language: str) -> Lyrics | None:
+    import json
+    import time
+
+    path = _cache_file(url, language)
+    try:
+        # 上傳者會補字幕,所以快取有期限;「重新尋找」則完全不看快取
+        if path is None or time.time() - os.path.getmtime(path) > 14 * 86400:
+            return None
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        lines = [LyricLine(time=float(x["time"]), text=str(x["text"])) for x in data["lines"]]
+        return Lyrics(lines=lines, source=data["source"], synced=bool(data["synced"]),
+                      language=data["language"], available=data["available"]) if lines else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _write_cache(url: str, language: str, lyrics: Lyrics) -> None:
+    import json
+    import threading
+
+    path = _cache_file(url, language)
+    if path is None or lyrics.is_empty:
+        return
+    partial = f"{path}.{threading.get_ident()}.part"
+    try:
+        with open(partial, "w", encoding="utf-8") as handle:
+            json.dump({
+                "lines": [{"time": x.time, "text": x.text} for x in lyrics.lines],
+                "source": lyrics.source, "synced": lyrics.synced,
+                "language": lyrics.language, "available": lyrics.available,
+            }, handle, ensure_ascii=False)
+        os.replace(partial, path)
+    except OSError:
+        pass
+
+
+def fetch_youtube(url: str, options=None, language: str = "",
+                  refresh: bool = False) -> Lyrics:
     """取得 YouTube 影片附帶的字幕。
 
-    上傳者提供的字幕優先於自動生成的 —— 後者的斷句與用字常有明顯錯誤,
-    對照著唱會很痛苦。
+    沒指定語言時以歌曲的原始語言優先;同一種語言裡,上傳者提供的優先於
+    自動生成的 —— 後者的斷句與用字常有明顯錯誤。
+
+    和音訊下載共用同一次網址解析(``youtube.fetch_info``),所以載歌時順便
+    抓字幕幾乎不花額外時間。
     """
+    from . import youtube
+
+    if refresh:
+        youtube.forget_info(url, options)
+    else:
+        cached = _read_cache(url, language)
+        if cached is not None:
+            return cached
+
     try:
         from yt_dlp import YoutubeDL
-    except ImportError:
-        return Lyrics(lines=[], source="", synced=False)
-
-    ydl_opts: dict = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "writesubtitles": False,
-    }
-    if options is not None:
-        if getattr(options, "proxy", ""):
-            ydl_opts["proxy"] = options.proxy
-        if getattr(options, "cookies_from_browser", ""):
-            ydl_opts["cookiesfrombrowser"] = (options.cookies_from_browser,)
-
-    try:
-        with YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=False)
+        info = youtube.fetch_info(url, options)
     except Exception:
         return Lyrics(lines=[], source="", synced=False)
 
-    if not info:
-        return Lyrics(lines=[], source="", synced=False)
+    # 字幕也要走使用者設的代理與 Cookie,所以用 yt-dlp 自己的連線
+    with YoutubeDL(youtube.base_options(options)) as ydl:
+        lyrics = _pick_captions(info, language, ydl.urlopen)
+    _write_cache(url, language, lyrics)
+    return lyrics
 
+
+def _pick_captions(info: dict, language: str, opener) -> Lyrics:
     catalogue = describe_languages(info)
 
-    for key, label in (("subtitles", "youtube-manual"),
-                       ("automatic_captions", "youtube-auto")):
-        tracks = info.get(key) or {}
-        chosen = (pick_auto_caption(tracks, language) if key == "automatic_captions"
-                  else pick_language(tracks, language))
-        if not chosen:
-            continue
-        text = _download_track(tracks[chosen])
+    for key, chosen in _caption_order(info, language):
+        text = _download_track(info[key][chosen], opener)
         if not text:
             continue
         lyrics = parse_auto(text)
         if lyrics.is_empty:
             continue
-        lyrics.source = label
+        lyrics.source = "youtube-manual" if key == "subtitles" else "youtube-auto"
         lyrics.language = chosen
         lyrics.available = catalogue
         return lyrics
@@ -563,9 +651,9 @@ def fetch_youtube(url: str, options=None, language: str = "") -> Lyrics:
     return Lyrics(lines=[], source="", synced=False, available=catalogue)
 
 
-def _download_track(formats: list) -> str:
+def _download_track(formats: list, opener) -> str:
     """從字幕格式清單裡挑一個下載。偏好 vtt / srt 這類純文字格式。"""
-    import urllib.request
+    import time
 
     def rank(entry: dict) -> int:
         ext = (entry.get("ext") or "").lower()
@@ -578,17 +666,25 @@ def _download_track(formats: list) -> str:
         url = entry.get("url")
         if not url:
             continue
-        try:
-            with urllib.request.urlopen(url, timeout=20) as response:
-                return response.read().decode("utf-8", errors="replace")
-        except Exception:
-            continue
+        # 字幕端點很容易回 429,隔一下再要通常就有;別的格式同樣會被擋,
+        # 所以先在原地重試一次再換下一種
+        for wait in (1.5, None):
+            try:
+                with contextlib.closing(opener(url)) as response:
+                    text = response.read().decode("utf-8", errors="replace")
+                if text.strip():
+                    return text
+                break
+            except Exception as exc:
+                if wait is None or "429" not in str(exc):
+                    break
+                time.sleep(wait)
     return ""
 
 
 # ── 統一入口 ────────────────────────────────────────────────────────────
 def load_for_media(audio_path: str, source_url: str = "",
-                   options=None, language: str = "") -> Lyrics:
+                   options=None, language: str = "", refresh: bool = False) -> Lyrics:
     """替一個音源找歌詞。本機檔案優先,再試線上字幕。"""
     sidecar = find_sidecar(audio_path, language) if audio_path else None
     if sidecar:
@@ -597,7 +693,7 @@ def load_for_media(audio_path: str, source_url: str = "",
             return lyrics
 
     if source_url and source_url.startswith("http"):
-        return fetch_youtube(source_url, options, language)
+        return fetch_youtube(source_url, options, language, refresh)
 
     return Lyrics(lines=[], source="", synced=False)
 

@@ -120,7 +120,7 @@ MPL 是檔案層級的弱 copyleft:只有**修改過的 MPL 檔案**需要開源
 
 | 方案 | 授權 | 能否內附散布 |
 |---|---|---|
-| **VB-CABLE** | 捐贈制 | ❌ 商業散布需 VB-Audio 授權 |
+| **VB-CABLE** | 捐贈制(專有,不屬於本專案的 MIT) | ✅ 可原封不動內嵌,須標明來源 www.vb-cable.com 與捐贈制;Windows 安裝檔內附 |
 | **VoiceMeeter** | 捐贈制 | ❌ 同上 |
 | **VAC** | 商業授權 | ❌ 需 OEM 授權 |
 
@@ -221,3 +221,9 @@ KTISV 可以從影片網站下載音訊供本機使用。這些檔案:
 
 **最單純的路線是只開源程式碼、不散布任何 binary**(版本庫的 `driver/` 只有腳本與授權檔),讓使用者自行安裝
 ffmpeg 與虛擬音訊驅動。KTISV 現有的偵測與引導設計已經支援這個模式。
+
+## VB-CABLE
+
+Windows 版需要 [VB-CABLE](https://www.vb-cable.com)(VB-Audio,捐贈制,歡迎捐款支持)。安裝檔依
+[VB-Audio 的散布條款](https://vb-audio.com/Services/licensing.htm)原封不動內附原廠套件。企業或機構部署需向
+VB-Audio 購買授權。

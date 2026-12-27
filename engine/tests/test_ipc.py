@@ -436,6 +436,16 @@ def main() -> int:
                   {"music_in", "music_out", "mic_in", "mic_out", "hp_out", "vc_out"}
                   <= set(sample))
             check("電平欄位齊全", {"peak", "rms", "hold", "clip"} <= set(sample["hp_out"]))
+        client.call("set_meters", {"enabled": False})
+        client.events.clear()
+        client.drain(1.5)
+        kinds = {e.get("event") for e in client.events}
+        check("視窗縮小時不推電平表,播放狀態照送",
+              "meters" not in kinds and {"player", "status"} <= kinds, str(sorted(kinds)))
+        client.call("set_meters", {"enabled": True})
+        client.events.clear()
+        client.drain(0.5)
+        check("恢復後又有電平表", any(e.get("event") == "meters" for e in client.events))
         print()
 
         # --- 設定檔 ---

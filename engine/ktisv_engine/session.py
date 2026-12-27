@@ -81,6 +81,15 @@ class Session:
         self._lyrics_cancel = threading.Event()
         self._lyrics_lock = threading.Lock()
 
+        # ── 影片畫面 / 預先下載 / 搜尋 ───────────────────────────────────
+        self.video_enabled = True
+        self.video_height = 480
+        self._video_cancel = threading.Event()
+        self._video_lock = threading.Lock()
+        self._prefetch_cancel = threading.Event()
+        self._prefetch_url = ""
+        self._search_seq = 0
+
         self._tuning = False
         self._tune_thread: threading.Thread | None = None
         self._tune_cancel = threading.Event()
@@ -93,6 +102,7 @@ class Session:
         self._stop = threading.Event()
         self._meter_thread: threading.Thread | None = None
         self._meter_hz = 25.0
+        self._meters_enabled = True
         self._last_player_state: dict = {}
 
     # ── 啟動 / 關閉 ─────────────────────────────────────────────────────
@@ -103,6 +113,8 @@ class Session:
         self._meter_thread.start()
         threading.Thread(target=self._clean_cache, name="ktisv-cache-clean",
                          daemon=True).start()
+        threading.Thread(target=youtube.warm_up, name="ktisv-ytdlp-warmup",
+                         daemon=True).start()
         return port
 
     def _clean_cache(self) -> None:
@@ -110,6 +122,7 @@ class Session:
             removed = separator_mod.clean_stem_cache()
             if removed:
                 self._log(f"清掉 {len(removed)} 份中斷留下的分離快取。")
+            youtube.clean_video_cache()
         except Exception:
             self._log(traceback.format_exc())
 
@@ -118,6 +131,8 @@ class Session:
         with self._shutdown_lock:
             self._cancel.set()
             self._stop.set()
+            self._video_cancel.set()
+            self._prefetch_cancel.set()
             # 調校中直接停串流的話,調校執行緒隨後又會把它開回來
             self._cancel_tuning(timeout=5.0)
             # 先收子行程:外部 Demucs / ffmpeg 不會因為引擎結束而自己停
@@ -159,7 +174,8 @@ class Session:
             if self.server.client_count == 0:
                 continue
             try:
-                self.server.broadcast("meters", self.engine.meter_snapshot())
+                if self._meters_enabled:
+                    self.server.broadcast("meters", self.engine.meter_snapshot())
                 tick += 1
                 if tick % 5 == 0:  # 5 Hz:播放位置與引擎統計
                     state = self.engine.player.state()
@@ -425,6 +441,11 @@ class Session:
             self.engine.set_gain_linear(name, float(value))
         return self.engine.params.as_dict()
 
+    def cmd_set_meters(self, args: dict) -> dict:
+        """要不要推送電平表。視窗縮小時沒人看,不必每秒送 25 次;播放位置與狀態照送。"""
+        self._meters_enabled = bool(args["enabled"])
+        return {"enabled": self._meters_enabled}
+
     def cmd_set_flag(self, args: dict) -> dict:
         self.engine.set_flag(args["name"], bool(args["value"]))
         return self.engine.params.as_dict()
@@ -609,6 +630,11 @@ class Session:
         # 每次載入用新的旗標:被丟下的下載執行緒握著舊的,不會被這次清掉
         self._cancel = threading.Event()
         self._busy = True
+        # 正在預抓的就是這首:讓它抓完,載入會接手同一個檔案;不是就讓出頻寬
+        if self._prefetch_url != youtube.canonical_url(source):
+            self._prefetch_cancel.set()
+        with self._video_lock:
+            self._video_cancel.set()
         self._load_thread = threading.Thread(
             target=self._load_worker, args=(source, autoplay),
             name="ktisv-load", daemon=True)
@@ -630,20 +656,32 @@ class Session:
         if not query:
             raise ValueError("請輸入要搜尋的關鍵字。")
         limit = int(args.get("limit", 12))
+        self._search_seq += 1
 
         threading.Thread(
-            target=self._search_worker, args=(query, limit),
+            target=self._search_worker, args=(query, limit, self._search_seq),
             name="ktisv-search", daemon=True).start()
         return {"started": True, "query": query}
 
-    def _search_worker(self, query: str, limit: int) -> None:
+    def _search_worker(self, query: str, limit: int, seq: int) -> None:
         try:
             results = youtube.search(query, limit, self.download_options)
+            if seq != self._search_seq:
+                return              # 使用者已經改搜別的,晚到的結果不能蓋掉新的
             self._emit("search_results", {
                 "query": query,
                 "results": [r.to_dict() for r in results],
             })
+            if results and not self._busy:
+                # 多半會點第一首,先解析好可以省掉點下去之後的兩三秒。
+                # 只做一首:短時間解析太多支會被 YouTube 限流
+                try:
+                    youtube.fetch_info(results[0].url, self.download_options)
+                except Exception:
+                    pass            # 真的點了會再試並回報原因
         except Exception as exc:
+            if seq != self._search_seq:
+                return
             self._log(traceback.format_exc())
             self._emit("search_failed", {"query": query, "error": str(exc)})
 
@@ -653,6 +691,11 @@ class Session:
 
             if youtube.is_url(source):
                 self._progress("解析網址", 0.02)
+                if self.lyrics_enabled:
+                    # 字幕和音訊同時抓,載入完成時歌詞通常已經在快取裡
+                    threading.Thread(
+                        target=self._prefetch_lyrics, args=(source,),
+                        name="ktisv-lyrics-prefetch", daemon=True).start()
                 info = youtube.download_audio(
                     source, self.download_options,
                     progress=lambda stage, v: self._progress(stage, 0.02 + v * 0.38),
@@ -704,6 +747,7 @@ class Session:
                 self._start_lyrics_job(info)
             else:
                 self._drop_lyrics()     # 不能讓上一首的歌詞留著
+            self._start_video_job(info)
         except Exception as exc:
             # 分離器(Demucs / Mel-Band / ONNX)中途被取消時丟的是它們自己的例外,
             # 不是 _Cancelled —— 看旗標才分得出「使用者取消」和「真的失敗」
@@ -719,8 +763,99 @@ class Session:
             self._emit("progress", {"stage": self._busy_stage,
                                     "value": self._busy_progress, "busy": False})
 
+    # ── 影片畫面(背景取得,不阻擋播放)────────────────────────────────
+    def _start_video_job(self, info: youtube.MediaInfo | None) -> None:
+        """取得目前這首的畫面。聲音已經在播了,畫面好了再接上去。"""
+        with self._video_lock:
+            self._video_cancel.set()
+            cancel = self._video_cancel = threading.Event()
+        if info is None or not self.video_enabled:
+            self._emit("video", {"state": "none"})
+            return
+        self._emit("video", {"state": "loading", "url": info.webpage_url,
+                             "thumbnail": info.thumbnail})
+        threading.Thread(target=self._video_worker, args=(info, cancel),
+                         name="ktisv-video", daemon=True).start()
+
+    def _video_worker(self, info: youtube.MediaInfo, cancel: threading.Event) -> None:
+        def publish(data: dict) -> None:
+            with self._video_lock:
+                if not cancel.is_set() and not self._stop.is_set():
+                    self._emit("video", data)
+
+        try:
+            if info.webpage_url:
+                last = [0.0]
+
+                def progress(value: float) -> None:
+                    if value - last[0] >= 0.05:
+                        last[0] = value
+                        publish({"state": "progress", "value": round(value, 3)})
+
+                found = youtube.download_video(
+                    info.webpage_url, self.download_options, self.video_height,
+                    progress, cancel.is_set).to_dict()
+            else:
+                size = ffmpeg_mod.probe_video(info.path)
+                if size is None:
+                    publish({"state": "none"})
+                    return
+                found = {"path": info.path, **size}
+            publish({"state": "ready", "ffmpeg": ffmpeg_mod.ffmpeg_path(),
+                     "url": info.webpage_url, **found})
+        except youtube.YoutubeCancelled:
+            pass
+        except Exception as exc:
+            if not cancel.is_set():
+                self._log(traceback.format_exc())
+            publish({"state": "failed", "reason": str(exc)[:200]})
+
+    def cmd_set_video_options(self, args: dict) -> dict:
+        """要不要顯示影片畫面、畫質多高。改了就對目前這首立刻生效。"""
+        before = (self.video_enabled, self.video_height)
+        if "enabled" in args:
+            self.video_enabled = bool(args["enabled"])
+        if "height" in args:
+            height = int(args["height"])
+            if height not in youtube.VIDEO_HEIGHTS:
+                raise ValueError(f"不支援的畫質: {height}")
+            self.video_height = height
+        if (self.video_enabled, self.video_height) != before and self.media is not None:
+            self._start_video_job(self.media)
+        return {"enabled": self.video_enabled, "height": self.video_height}
+
+    # ── 預先下載下一首 ──────────────────────────────────────────────────
+    def cmd_prefetch(self, args: dict) -> dict:
+        """歌單的下一首先抓下來,換歌時就不用等網路。失敗不吵使用者。"""
+        source = (args.get("source") or "").strip()
+        if self._busy or not youtube.is_url(source):
+            return {"started": False}
+        url = youtube.canonical_url(source)
+        if url == self._prefetch_url and not self._prefetch_cancel.is_set():
+            return {"started": False}
+        self._prefetch_cancel.set()
+        cancel = self._prefetch_cancel = threading.Event()
+        self._prefetch_url = url
+        threading.Thread(target=self._prefetch_worker, args=(url, cancel),
+                         name="ktisv-prefetch", daemon=True).start()
+        return {"started": True}
+
+    def _prefetch_worker(self, url: str, cancel: threading.Event) -> None:
+        try:
+            youtube.download_audio(url, self.download_options, cancel=cancel.is_set)
+            if not cancel.is_set() and self.lyrics_enabled:
+                self._prefetch_lyrics(url)
+        except Exception:
+            cancel.set()                # 讓下一次還能再試
+
+    def _prefetch_lyrics(self, url: str) -> None:
+        try:
+            lyrics_mod.fetch_youtube(url, self.download_options, self.lyrics_language)
+        except Exception:
+            pass                        # 正式的歌詞工作會再試並回報原因
+
     # ── 歌詞(背景取得,不阻擋播放)──────────────────────────────────
-    def _start_lyrics_job(self, info: youtube.MediaInfo) -> None:
+    def _start_lyrics_job(self, info: youtube.MediaInfo, refresh: bool = False) -> None:
         """啟動背景歌詞工作。
 
         會取消前一首還在跑的工作 —— 使用者已經換歌了,舊的結果沒有意義,
@@ -733,7 +868,7 @@ class Session:
         self._emit("lyrics_status", {"state": "searching", "title": info.title})
 
         self._lyrics_thread = threading.Thread(
-            target=self._lyrics_worker, args=(info, cancel),
+            target=self._lyrics_worker, args=(info, cancel, refresh),
             name="ktisv-lyrics", daemon=True)
         self._lyrics_thread.start()
 
@@ -746,14 +881,14 @@ class Session:
             return self._lyrics_cancel
 
     def _lyrics_worker(self, info: youtube.MediaInfo,
-                       cancel: threading.Event) -> None:
+                       cancel: threading.Event, refresh: bool = False) -> None:
         def cancelled() -> bool:
             return cancel.is_set() or self._stop.is_set()
 
         try:
             found = lyrics_mod.load_for_media(
                 info.path, info.webpage_url, self.download_options,
-                self.lyrics_language)
+                self.lyrics_language, refresh)
             with self._lyrics_lock:
                 if cancelled():
                     return
@@ -781,7 +916,7 @@ class Session:
     def cmd_get_lyrics(self, args: dict) -> dict:
         """取得目前的歌詞。``refresh`` 會重新抓一次。"""
         if args.get("refresh") and self.media:
-            self._start_lyrics_job(self.media)
+            self._start_lyrics_job(self.media, refresh=True)
             return {"state": "searching"}
         return self.lyrics or {"lines": [], "count": 0, "source": "", "synced": False}
 

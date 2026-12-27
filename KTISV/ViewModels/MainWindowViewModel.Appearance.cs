@@ -18,7 +18,7 @@ namespace KTISV.ViewModels
         public string[] AccentColors => AppTheme.Accents;
 
         private static string[] ThemeModeNames() => [L.T("跟隨系統"), L.T("深色"), L.T("淺色")];
-        private static string[] ToneNames() => [L.T("石墨灰"), L.T("純黑"), L.T("午夜藍")];
+        private static string[] ToneNames() => [L.T("石墨灰"), L.T("純黑"), L.T("午夜藍"), L.T("極光紫藍")];
         private static string[] CornerNames() => [L.T("直角"), L.T("標準"), L.T("圓潤")];
         private static string[] DensityNames() => [L.T("緊湊"), L.T("標準"), L.T("寬鬆")];
 
@@ -61,8 +61,41 @@ namespace KTISV.ViewModels
             set => SetAppearance(_uiSettings.Scale, value, v => _uiSettings.Scale = v);
         }
 
-        /// <summary>淺色模式只有一種底色,色調選單停用。</summary>
-        public bool CanPickTone => _uiSettings.Theme != 2;
+        /// <summary>淺色模式只分「極光」與一般底色,其餘色調看起來一樣,但仍可選。</summary>
+        public bool CanPickTone => true;
+
+        /// <summary>背景流動與過場動畫。</summary>
+        public bool MotionEnabled
+        {
+            get => _uiSettings.Motion;
+            set
+            {
+                if (_uiSettings.Motion == value) return;
+                _uiSettings.Motion = value;
+                _uiSettings.Save();
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsBackdropAnimated));
+            }
+        }
+
+        private bool _isWindowActive = true;
+
+        /// <summary>視窗看不看得到(由 View 回報)。看不到就停掉背景動畫、影片解碼與電平表。</summary>
+        public bool IsWindowShown
+        {
+            get => _isWindowActive;
+            set
+            {
+                if (_isWindowActive == value) return;
+                _isWindowActive = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsBackdropAnimated));
+                OnPropertyChanged(nameof(IsVideoActive));
+                if (IsConnected) _client.Post("set_meters", new { enabled = value });
+            }
+        }
+
+        public bool IsBackdropAnimated => MotionEnabled && IsWindowShown;
 
         public ITransform UiTransform
         {
@@ -96,6 +129,8 @@ namespace KTISV.ViewModels
             OnPropertyChanged(nameof(DensityIndex));
             OnPropertyChanged(nameof(UiScaleIndex));
             OnPropertyChanged(nameof(CanPickTone));
+            OnPropertyChanged(nameof(MotionEnabled));
+            OnPropertyChanged(nameof(IsBackdropAnimated));
             OnPropertyChanged(nameof(UiTransform));
         }
 
@@ -125,6 +160,7 @@ namespace KTISV.ViewModels
             _uiSettings.Corners = defaults.Corners;
             _uiSettings.Density = defaults.Density;
             _uiSettings.Scale = defaults.Scale;
+            _uiSettings.Motion = defaults.Motion;
             SaveAppearance();
         }
     }

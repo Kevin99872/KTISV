@@ -57,7 +57,7 @@
 
 | 平台 | 狀態 | 虛擬麥克風怎麼來 |
 |---|---|---|
-| **Windows 10 / 11**(x64) | ✅ 主要開發與實測平台 | 安裝檔可一併安裝內建的虛擬麥克風(安裝時需要管理員一次),或自行安裝 VB-CABLE |
+| **Windows 10 / 11**(x64) | ✅ 主要開發與實測平台 | [VB-CABLE](https://www.vb-cable.com)(必要元件;安裝檔內附,安裝時需要管理員一次) |
 | **Linux**(PipeWire / PulseAudio) | 🧪 已實作,尚未在實機驗證 | **不需要驅動**。引擎啟動時用 `pactl` 自動建立「KTISV Virtual Speaker / Mic」 |
 | **macOS**(Apple Silicon / Intel) | 🧪 已實作,尚未在實機驗證 | 安裝 [BlackHole](https://existential.audio/blackhole/)(`brew install blackhole-2ch`) |
 
@@ -101,7 +101,7 @@ KTISV/                  ← 版本庫根目錄
 │     ├─ media/         YouTube 下載、ffmpeg 解碼、歌詞、Demucs / ONNX 分離
 │     ├─ ipc.py         JSON-lines 伺服器
 │     └─ session.py     指令分派 —— 前端看得到的所有指令都在這裡
-├─ driver/              Windows 虛擬麥克風元件(usbip-win2)的下載、安裝腳本與授權
+├─ driver/              Windows 必要元件 VB-CABLE 的下載與安裝腳本
 ├─ installer/           Inno Setup 打包 → KTISV-Setup.exe
 ├─ docs/                品牌資產(可縮放的圖示)
 └─ publish.ps1          一鍵產出可散布的整包
@@ -122,15 +122,14 @@ KTISV/                  ← 版本庫根目錄
    - **免安裝版** `KTISV-win-x64-portable.zip`:解壓縮到任一可寫入的資料夾,執行 `KTISV.exe`。
      旁邊的 `engine-bin\` 必須一起保留,少了它程式開得起來但沒有聲音。
 2. 出現「Windows 已保護您的電腦」時按「其他資訊 → 仍要執行」(原因見 [SIGNING.md](SIGNING.md))。
-3. 要送聲音給 Discord,安裝時保留「安裝虛擬麥克風」的勾選(需要系統管理員同意一次;安裝時 USB 裝置會
-   斷線一兩秒,裝完可能要重開機)。之後 KTISV 開著時,電腦就會多一支「KTISV Virtual Mic」。
-4. 接線:KTISV 的「虛擬麥克風」與 Discord 的輸入裝置都選 `KTISV Virtual Mic`,耳機和麥克風選真正的裝置;
-   Discord 語音設定裡**關掉回音消除與噪音抑制**。
+3. 安裝檔會接著安裝必要元件 **VB-CABLE**:在 UAC 按「是」,Windows 詢問是否安裝驅動時同意,
+   裝完**重新開機**。免安裝版第一次開啟時按「下載並安裝 VB-CABLE」。沒裝好之前,程式只開放使用說明。
+4. 接線:KTISV 的「虛擬麥克風」選 `CABLE Input`(會自動選好),Discord / OBS 的輸入裝置選 `CABLE Output`;
+   Windows 預設播放裝置維持你的耳機。Discord 語音設定裡**關掉回音消除與噪音抑制**。
+   程式內的「使用說明」頁有 Discord 與 OBS 的逐步教學。
 
-虛擬麥克風用的是 Microsoft 簽章的開源元件 [usbip-win2](https://github.com/vadimgrn/usbip-win2),不必關閉
-Secure Boot,原理見 [driver/README.md](driver/README.md)。免安裝版沒有附這個元件,請改裝
-[VB-CABLE](https://vb-audio.com/Cable/):KTISV 選 `CABLE Input`、Discord 選 `CABLE Output`,
-並把 Windows 預設播放裝置改回耳機(否則系統聲音都會灌進那條線路)。
+VB-CABLE 是 VB-Audio 的捐贈制（donationware）軟體，來源 [www.vb-cable.com](https://www.vb-cable.com)，覺得好用請支持原作者。
+企業或機構大量部署需向 VB-Audio 購買授權([散布條款](https://vb-audio.com/Services/licensing.htm))。
 
 ### Linux(x64;尚未在實機驗證)
 
@@ -261,6 +260,7 @@ python -m tests.test_dsp        # 離線 DSP —— 不開任何裝置,隨時可
 python -m tests.test_settings   # 設定存檔與還原的往返 —— 不開任何裝置
 python -m tests.test_platform   # 多平台:Linux 虛擬裝置(假 pactl)、macOS、資料夾位置
 python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
+python -m tests.test_youtube    # YouTube 抓取、快取與重試(假的 yt-dlp,不連網)
 python -m tests.test_ipc        # 端對端:啟動真的引擎行程,走一輪所有指令
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)
 python -m tests.test_loopback   # VB-CABLE 回送:驗證對端到底收到什麼
@@ -307,8 +307,9 @@ python -m tests.test_latency    # 耳返延遲:拆解各段,掃描 block 大小�
 ## 授權
 
 KTISV 本身以 [MIT](KTISV/LICENSE) 釋出。第三方元件的授權與散布義務整理在
-[NOTICE.md](NOTICE.md)。安裝檔內附開源的
-[usbip-win2](https://github.com/vadimgrn/usbip-win2)(BSD-2-Clause),授權全文在 `driver/`。另外, **Demucs 的預訓練權重授權不明確**,目前刻意不隨安裝檔
+[NOTICE.md](NOTICE.md)。Windows 安裝檔內附 [VB-CABLE](https://www.vb-cable.com) 原廠套件:它是 VB-Audio 的
+捐贈制專有軟體,**不屬於本專案的 MIT 授權**,依其散布條款原封不動附上。
+另外, **Demucs 的預訓練權重授權不明確**,目前刻意不隨安裝檔
 散布,而是由使用者第一次分離時自行下載。**自訓 RoFormer 模型的權重僅限學術 / 非商業**(訓練資料含
 CC BY-NC-SA 的 GTSinger),要商業散布請先移除 `engine/models/` 裡的模型。研究過程與數字見
 [docs/research/](docs/research/RESULTS.md)。

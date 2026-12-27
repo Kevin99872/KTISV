@@ -28,6 +28,12 @@ namespace KTISV.Services
 
         public static ControlPalette Controls { get; private set; } = Build(true, 0, Color.Parse(Accents[0]));
 
+        /// <summary>極光背景的光暈顏色。空陣列 = 這個色調不畫光暈。</summary>
+        public static Color[] Aurora { get; private set; } = [];
+
+        /// <summary>「極光紫藍」色調的索引,也是預設值。</summary>
+        public const int AuroraTone = 3;
+
         public static event Action? Changed;
 
         public static void Apply(UiSettings settings)
@@ -56,17 +62,22 @@ namespace KTISV.Services
             var s = _settings;
             var dark = _app.ActualThemeVariant != ThemeVariant.Light;
             var accent = Color.Parse(Accents[Clamp(s.Accent, Accents.Length)]);
-            var tone = Clamp(s.Tone, 3);
+            var tone = Clamp(s.Tone, 4);
+            var aurora = tone == AuroraTone;
             var r = _app.Resources;
 
             void Brush(string key, string color) => r["Ktisv." + key] = new SolidColorBrush(Color.Parse(color));
             void Pick(string key, string onDark, string onLight) => Brush(key, dark ? onDark : onLight);
 
             // 底色:深色有三種色調,淺色只有一種
+            // 極光色調的面板是半透明的,讓後面流動的光透上來;文字底下仍然夠暗才好讀
             var (window, bar, status, card, panel, inset, border) = !dark
-                ? ("#eef1f6", "#ffffff", "#e6eaf1", "#ffffff", "#f3f5f9", "#f7f8fb", "#d9dee8")
+                ? aurora
+                    ? ("#eceaff", "#b8ffffff", "#a6ffffff", "#b8ffffff", "#8cf1efff", "#99fbfaff", "#40766bd6")
+                    : ("#eef1f6", "#ffffff", "#e6eaf1", "#ffffff", "#f3f5f9", "#f7f8fb", "#d9dee8")
                 : tone switch
                 {
+                    AuroraTone => ("#0a0820", "#8c100d2c", "#8c0b0922", "#94151236", "#4d3a3580", "#80100d2c", "#3d8f86ff"),
                     1 => ("#000000", "#07080a", "#000000", "#0d0e11", "#15171b", "#08090b", "#22252b"),
                     2 => ("#0c1120", "#111829", "#0a0e1a", "#141c30", "#1b2540", "#0f1627", "#26314f"),
                     _ => ("#121418", "#181b21", "#0f1114", "#1b1e25", "#232730", "#15171c", "#2b303a"),
@@ -88,14 +99,33 @@ namespace KTISV.Services
             Pick("InfoBg", "#182538", "#e8f1fd");
 
             // Fluent 預設的摺疊區是純黑塊、淺色按鈕偏重,換成和卡片同一套底色
-            Pick("Button", "#2c313b", "#e4e8f0");
-            Pick("ButtonHover", "#363c48", "#d8dee9");
+            Pick("Button", aurora ? "#59453f8f" : "#2c313b", aurora ? "#d9dcd6fb" : "#e4e8f0");
+            Pick("ButtonHover", aurora ? "#8c5a52b8" : "#363c48", aurora ? "#ffcfc6fa" : "#d8dee9");
             foreach (var key in new[] { "ExpanderHeaderBackground", "ExpanderContentBackground", "ButtonBackground" })
                 r[key] = r[key == "ButtonBackground" ? "Ktisv.Button" : "Ktisv.Panel"];
             r["ButtonBackgroundPointerOver"] = r["Ktisv.ButtonHover"];
             r["ButtonBackgroundPressed"] = r["Ktisv.Button"];
             r["ExpanderHeaderBorderBrush"] = r["Ktisv.Border"];
             r["ExpanderContentBorderBrush"] = r["Ktisv.Border"];
+
+            // 主要按鈕:強調色往藍色過渡
+            var partner = Mix(accent, Color.Parse("#3b82f6"), 0.75);
+            r["Ktisv.AccentGradient"] = Gradient(accent, partner);
+            r["Ktisv.AccentGradientHover"] = Gradient(Mix(accent, Colors.White, 0.15), Mix(partner, Colors.White, 0.15));
+            r["Ktisv.NavSelected"] = Gradient(WithAlpha(accent, 0x66), WithAlpha(partner, 0x2e));
+            r["Ktisv.Scrim"] = new SolidColorBrush(Color.Parse(dark ? "#b30a0820" : "#b3eceaff"));
+            // 精靈蓋在內容上面,底必須幾乎不透明才不會和後面的字混在一起
+            r["Ktisv.Dialog"] = new SolidColorBrush(Color.Parse(
+                !dark ? "#fbfaff" : aurora ? "#171439" : card));
+
+            byte A(int onDark, int onLight) => (byte)(dark ? onDark : onLight);
+            Aurora = !aurora ? [] :
+            [
+                WithAlpha(accent, A(0x8c, 0x66)),
+                WithAlpha(Color.Parse("#2563eb"), A(0x80, 0x4d)),
+                WithAlpha(Color.Parse("#4f46e5"), A(0x8c, 0x4d)),
+                WithAlpha(Color.Parse("#06b6d4"), A(0x3d, 0x33)),
+            ];
 
             var accentText = dark ? Mix(accent, Colors.White, 0.40) : Mix(accent, Colors.Black, 0.25);
             r["Ktisv.Accent"] = new SolidColorBrush(accent);
@@ -134,7 +164,8 @@ namespace KTISV.Services
             r["Ktisv.PanelPadding"] = new Thickness(panelPad);
             r["Ktisv.TabPadding"] = new Thickness(16, tabPad);
 
-            r["Ktisv.CardShadow"] = BoxShadows.Parse(dark ? "0 2 10 0 #30000000" : "0 2 12 0 #1a1f2a44");
+            // 模糊陰影每次重畫都很貴,背景會動的時候整個畫面一直重畫,所以不用陰影
+            r["Ktisv.CardShadow"] = BoxShadows.Parse(aurora ? "0 0 0 0 #00000000" : dark ? "0 2 10 0 #30000000" : "0 2 12 0 #1a1f2a44");
 
             Controls = Build(dark, tone, accent);
             Changed?.Invoke();
@@ -143,7 +174,7 @@ namespace KTISV.Services
         private static ControlPalette Build(bool dark, int tone, Color accent)
         {
             static IBrush B(string c) => new SolidColorBrush(Color.Parse(c));
-            var surface = !dark ? "#e9edf4" : tone switch { 1 => "#0b0c0f", 2 => "#172036", _ => "#1d2027" };
+            var surface = !dark ? "#e9edf4" : tone switch { 1 => "#0b0c0f", 2 => "#172036", AuroraTone => "#66100d2c", _ => "#1d2027" };
             return new ControlPalette(
                 Surface: B(surface),
                 Track: B(dark ? "#262a32" : "#dde2ec"),
@@ -156,6 +187,15 @@ namespace KTISV.Services
                 Strong: B(dark ? "#eef3f9" : "#1b212c"),
                 Ink: dark ? Colors.White : Colors.Black);
         }
+
+        private static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
+
+        private static IBrush Gradient(Color from, Color to) => new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(from, 0), new GradientStop(to, 1) },
+        };
 
         private static int Clamp(int value, int count) => Math.Clamp(value, 0, count - 1);
 

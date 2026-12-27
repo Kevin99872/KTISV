@@ -243,9 +243,65 @@ def test_cancel_during_separation() -> None:
     check("真的失敗仍回報失敗", "load_failed" in events, f"{events}")
 
 
+def test_release_model() -> None:
+    print("分離後釋放模型")
+    import weakref
+
+    seg = 1000
+    alive: list[weakref.ref] = []
+
+    class Model:
+        def __init__(self, broken: bool) -> None:
+            self.broken = broken
+
+        def get_inputs(self):
+            return [type("I", (), {"name": "mix", "shape": [1, 2, seg]})()]
+
+        def get_providers(self):
+            return ["DmlExecutionProvider" if self.broken else "CPUExecutionProvider"]
+
+        def run(self, _names, feed):
+            if self.broken:
+                raise RuntimeError("887A0006")
+            return [feed["mix"] * 0.5, feed["mix"] * 0.5]
+
+    def make(path, *_a, **_k):
+        held.append(sum(ref() is not None for ref in alive))
+        model = Model(broken="gpu" in os.path.basename(path))
+        alive.append(weakref.ref(model))
+        return model
+
+    def resample(x, *_a):
+        held.append(sum(ref() is not None for ref in alive))
+        return x
+
+    audio = np.random.default_rng(0).uniform(0.1, 0.5, (2500, 2)).astype(np.float32)
+    original = sep._make_session, ffmpeg.decode_to_array, sep._resample
+    failed = set(sep._GPU_FAILED)
+    with tempfile.TemporaryDirectory() as folder:
+        paths = [os.path.join(folder, name) for name in ("gpu.onnx", "small.onnx")]
+        for path in paths:
+            open(path, "wb").close()
+        try:
+            sep._make_session, sep._resample = make, resample
+            ffmpeg.decode_to_array = lambda *a, **k: audio
+            held: list[int] = []
+            sep.separate("x", paths[1], samplerate=48000)
+            check("重取樣之前就放掉模型", held == [0, 0, 0], f"當時還活著的模型數 {held}")
+            alive.clear()
+            held = []
+            sep.separate("x", paths[0], samplerate=44100, cpu_fallback_model=paths[1])
+            check("改用 CPU 模型之前先放掉 GPU 模型", held == [0, 0], f"{held}")
+        finally:
+            sep._make_session, ffmpeg.decode_to_array, sep._resample = original
+            sep._GPU_FAILED.clear()
+            sep._GPU_FAILED.update(failed)
+
+
 def main() -> int:
     for fn in (test_gpu_probe, test_chunking, test_resample, test_encode_wav_atomic,
-               test_refine, test_cancel_during_separation):
+               test_refine, test_cancel_during_separation,
+               test_release_model):
         fn()
         print()
     if FAILURES:

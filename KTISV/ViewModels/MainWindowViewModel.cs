@@ -52,6 +52,7 @@ namespace KTISV.ViewModels
                 _suppressPush = false;
             }
             Localization.LanguageChanged += RefreshLanguage;
+            BeginOnboardingIfNeeded();
         }
 
         public string EngineVersionLabel => L.F("引擎 {0}", EngineVersion);
@@ -83,6 +84,7 @@ namespace KTISV.ViewModels
                         CustomRefineIndex, v => CustomRefineIndex = v, nameof(CustomRefineIndex));
                 RelabelDevices();
                 RelabelAppearance();
+                RelabelOnboarding();
 
                 StatusText = L.Retranslate(StatusText);
                 TrackTitle = L.Retranslate(TrackTitle);
@@ -433,7 +435,7 @@ namespace KTISV.ViewModels
 
         public string PositionText => FormatTime(PositionSeconds);
         public string DurationText => FormatTime(DurationSeconds);
-        public string PlayPauseGlyph => IsPlaying ? "⏸" : "▶";
+        public string PlayPauseGlyph => IsPlaying ? "❚❚" : "▶";
 
         partial void OnPositionSecondsChanged(double value)
         {
@@ -689,7 +691,37 @@ namespace KTISV.ViewModels
         /// <summary>有沒有附虛擬麥克風元件,決定要不要顯示「安裝」按鈕。</summary>
         [ObservableProperty] private bool _canInstallBundledDriver;
 
-        public string VirtualStatusText => HasVirtualInput && HasVirtualOutput
+        /// <summary>裝置清單讀到之前不下判斷,免得啟動時介面先鎖一下。</summary>
+        private bool _devicesKnown;
+        private bool _hasVbCable;
+
+        /// <summary>Windows 上 VB-CABLE 是必要元件;其他平台看有沒有虛擬麥克風。</summary>
+        public bool VirtualMicReady => OperatingSystem.IsWindows()
+            ? _hasVbCable
+            : HasVirtualInput && HasVirtualOutput;
+
+        /// <summary>缺 VB-CABLE:除了「使用說明」以外的介面都停用。</summary>
+        public bool NeedsVbCable => OperatingSystem.IsWindows() && _devicesKnown && !_hasVbCable;
+
+        public bool IsUiUnlocked => !NeedsVbCable;
+        public bool ShowRequiredGate => NeedsVbCable && SelectedTabIndex != HelpTabIndex;
+        public const int HelpTabIndex = 5;
+
+        /// <summary>Discord / OBS 要選的那支麥克風的名稱。</summary>
+        public string VirtualMicName => OperatingSystem.IsWindows() ? "CABLE Output (VB-Audio Virtual Cable)"
+            : OperatingSystem.IsMacOS() ? "BlackHole 2ch" : "KTISV Virtual Mic";
+
+        private void RaiseVirtualMicState()
+        {
+            foreach (var name in new[]
+                     {
+                         nameof(VirtualMicReady), nameof(NeedsVbCable), nameof(IsUiUnlocked),
+                         nameof(ShowRequiredGate), nameof(SummaryVirtual), nameof(CanWizardNext),
+                     })
+                OnPropertyChanged(name);
+        }
+
+        public string VirtualStatusText => VirtualMicReady
             ? L.F("已偵測到虛擬音訊裝置:{0}", VirtualFamilies)
             : L.T("沒有偵測到虛擬麥克風");
 
@@ -1279,6 +1311,8 @@ namespace KTISV.ViewModels
                 _sender = new ParameterSender(_client);
 
                 IsConnected = true;
+                // 引擎重新啟動後預設會推電平表;視窗正縮小的話要再說一次
+                if (!IsWindowShown) _client.Post("set_meters", new { enabled = false });
                 EngineVersion = _host.EngineVersion;
                 EngineProblem = "";
 
@@ -1287,6 +1321,9 @@ namespace KTISV.ViewModels
                 await RestoreSavedSettingsAsync();
                 await LoadStatusAsync();
                 await LoadEqLayoutAsync();
+                // 「分離模型」頁在引擎連上之前就載入了,那次讀不到清單,這裡補讀
+                await RefreshModelChoicesCommand.ExecuteAsync(null);
+                PushYouTubeOptions();
                 RestoreLowLatencySettings();
                 PushAllGains();
 
@@ -1843,6 +1880,10 @@ namespace KTISV.ViewModels
                     OnLyricsStatus(data);
                     break;
 
+                case "video":
+                    OnVideoEvent(data);
+                    break;
+
                 case "calibration_progress":
                     IsCalibrating = true;
                     if (data.TryGetProperty("progress", out var cp))
@@ -2055,6 +2096,7 @@ namespace KTISV.ViewModels
             }
             StatusText = L.T("音源已就緒");
             AppendLog(L.F("已載入: {0}", TrackTitle));
+            PrefetchNext();
         }
 
         private static byte[]? ReadPeaks(JsonElement waveform, string name)
@@ -2081,6 +2123,7 @@ namespace KTISV.ViewModels
                 IsTuning = false;
                 IsCalibrating = false;
                 Lyrics.IsWorking = false;
+                IsVideoLoading = false;
                 StatusText = L.T("與引擎的連線中斷");
                 AppendLog(error?.Message ?? L.T("引擎已關閉。"));
                 CanRetryEngine = false;
@@ -2132,7 +2175,10 @@ namespace KTISV.ViewModels
                 HasVirtualInput = devices.HasVirtualInput;
                 VirtualFamilies = devices.VirtualFamilies is { Length: > 0 } f
                     ? L.List(f) : "";
+                _hasVbCable = devices.VirtualFamilies?.Contains("VB-CABLE") == true;
+                _devicesKnown = true;
                 OnPropertyChanged(nameof(VirtualStatusText));
+                RaiseVirtualMicState();
 
                 HeadphoneDevice = (keepNoHeadphone ? AudioDevice.None : null)
                     ?? PickSame(OutputDevices, previousHeadphone)
@@ -2183,19 +2229,17 @@ namespace KTISV.ViewModels
             _driverInstaller.Refresh();
             CanInstallBundledDriver = _driverInstaller.CanInstall;
 
-            var ready = HasVirtualInput && HasVirtualOutput;
-            if (ready)
+            if (VirtualMicReady)
             {
                 if (!_uiSettings.SetupCompleted)
                 {
                     _uiSettings.SetupCompleted = true;
                     _uiSettings.Save();
                 }
-                ShowSetupWizard = false;
                 return;
             }
 
-            if (!_uiSettings.SetupSkipped) ShowSetupWizard = true;
+            // 初始設定裡就有虛擬麥克風這一步;走過的人之後從設定頁進來
         }
 
         [RelayCommand]
@@ -2205,19 +2249,8 @@ namespace KTISV.ViewModels
             SetupMessage = "";
             _driverInstaller.Refresh();
             CanInstallBundledDriver = _driverInstaller.CanInstall;
+            WizardStep = VirtualMicStep;
             ShowSetupWizard = true;
-        }
-
-        [RelayCommand]
-        private void CloseSetupWizard() => ShowSetupWizard = false;
-
-        [RelayCommand]
-        private void SkipSetup()
-        {
-            _uiSettings.SetupSkipped = true;
-            _uiSettings.Save();
-            ShowSetupWizard = false;
-            AppendLog(L.T("已略過虛擬麥克風設定。之後可從右欄的「設定虛擬麥克風」再開啟。"));
         }
 
         /// <summary>使用者自行裝好驅動後按這個 —— 重新掃描裝置。</summary>
@@ -2226,22 +2259,18 @@ namespace KTISV.ViewModels
         {
             SetupMessage = L.T("重新掃描裝置…");
             SetupFailed = false;
-            var reason = await AttachVirtualMicAsync();
             await RefreshDevicesAsync();
 
-            if (HasVirtualInput && HasVirtualOutput)
+            if (VirtualMicReady)
             {
                 SetupMessage = L.F("找到了:{0}", VirtualFamilies);
                 _uiSettings.SetupCompleted = true;
                 _uiSettings.Save();
-                await Task.Delay(900);
-                ShowSetupWizard = false;
             }
             else
             {
                 SetupFailed = true;
-                SetupMessage = reason
-                    ?? L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
+                SetupMessage = L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
             }
         }
 
@@ -2287,35 +2316,12 @@ namespace KTISV.ViewModels
             await RecheckDevicesAsync();
         }
 
-        /// <summary>
-        /// Windows:元件裝好後請引擎接上虛擬麥克風。
-        /// 回傳失敗原因;已接上、沒裝元件或不是 Windows 都回傳 null。
-        /// </summary>
-        private async Task<string?> AttachVirtualMicAsync()
-        {
-            if (!IsWindowsPlatform) return null;
-            try
-            {
-                var result = await _client.CallAsync("virtual_device", new { action = "create" });
-                if (result.TryGetProperty("ok", out var ok) && ok.GetBoolean()) return null;
-                var installed = result.TryGetProperty("driver_installed", out var flag)
-                    && flag.GetBoolean();
-                return installed && result.TryGetProperty("message", out var text)
-                    ? L.FromEngine(text.GetString()) : null;
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"virtual_device: {ex.Message}");
-                return null;
-            }
-        }
-
         [RelayCommand]
         private async Task InstallDriverAsync()
         {
             IsInstallingDriver = true;
             SetupFailed = false;
-            SetupMessage = L.T("正在安裝虛擬麥克風元件,約需一分鐘…請在 UAC 對話框按「是」。");
+            SetupMessage = L.T("正在安裝 VB-CABLE…請在 UAC 對話框按「是」,並同意安裝驅動。");
 
             try
             {
@@ -2330,19 +2336,7 @@ namespace KTISV.ViewModels
                     && result.ExitCode != DriverInstaller.ExitRebootRequired;
                 if (!result.Success) return;
 
-                var reason = await AttachVirtualMicAsync();
                 await RefreshDevicesAsync();
-                if (reason is null && HasVirtualInput && HasVirtualOutput)
-                {
-                    _uiSettings.SetupCompleted = true;
-                    _uiSettings.Save();
-                    SetupMessage = L.T("完成!Discord 的輸入裝置請選「KTISV Virtual Mic」。");
-                }
-                else
-                {
-                    SetupMessage = reason
-                        ?? L.T("元件已安裝,但麥克風還沒出現 —— 通常重新開機後就會好。");
-                }
             }
             catch (Exception ex)
             {
@@ -2441,7 +2435,7 @@ namespace KTISV.ViewModels
             IsSearching = true;
             SearchHint = L.F("搜尋「{0}」…", query);
             StatusText = L.T("搜尋中…");
-            if (!await SafeCallAsync("search", new { query, limit = 12 }))
+            if (!await SafeCallAsync("search", new { query, limit = 20 }))
             {
                 IsSearching = false;
                 SearchHint = "";

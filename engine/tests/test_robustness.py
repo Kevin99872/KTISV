@@ -380,7 +380,9 @@ def test_download_cancel() -> None:
 
     class Fake:
         def __init__(self, options):
-            self.hook = options["progress_hooks"][0]
+            self.hook = options.get("progress_hooks", [None])[0]
+
+        sanitize_info = staticmethod(lambda info, remove_private_keys=False: info)
 
         def __enter__(self):
             return self
@@ -390,6 +392,9 @@ def test_download_cancel() -> None:
 
         def extract_info(self, url, download):
             release.wait(20)                  # 解析網址卡在網路上
+            return {"id": "v"}
+
+        def process_ie_result(self, info, download):
             try:
                 self.hook({"status": "downloading"})
                 hook_result.append("繼續下載")

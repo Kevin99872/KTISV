@@ -11,12 +11,16 @@ namespace KTISV.Models
         [JsonPropertyName("duration_text")] public string DurationText { get; set; } = "—";
         [JsonPropertyName("uploader")] public string Uploader { get; set; } = "";
         [JsonPropertyName("video_id")] public string VideoId { get; set; } = "";
+        [JsonPropertyName("thumbnail")] public string Thumbnail { get; set; } = "";
         [JsonPropertyName("views")] public long Views { get; set; }
 
         /// <summary>「頻道 · 觀看次數」的副標。</summary>
         public string Subtitle => Views > 0
             ? Services.Localization.F("{0}  ·  {1} 次觀看", Uploader, FormatViews(Views))
             : Uploader;
+
+        /// <summary>給螢幕報讀軟體唸的名稱。</summary>
+        public override string ToString() => Title;
 
         private static string FormatViews(long views) => views switch
         {

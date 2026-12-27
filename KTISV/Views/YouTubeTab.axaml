@@ -11,7 +11,7 @@
              x:DataType="vm:MainWindowViewModel">
 
     <!-- 三欄:搜尋 | 歌詞 | 歌單。中間的分隔線可拖動調整寬度。 -->
-    <Grid ColumnDefinitions="*,4,1.1*,4,340" Margin="14">
+    <Grid ColumnDefinitions="1.15*,12,1.1*,12,270" Margin="14">
 
         <!-- ── 搜尋 ────────────────────────────────────────────────── -->
         <Border Grid.Column="0" Classes="card">
@@ -59,19 +59,31 @@
                     <ListBox ItemsSource="{Binding SearchResults}"
                              SelectedItem="{Binding SelectedResult}"
                              Background="Transparent">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="10,8"/>
+                                <Setter Property="CornerRadius" Value="8"/>
+                            </Style>
+                        </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="models:SearchResult">
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-                                    <StackPanel Grid.Column="0" Spacing="2">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Panel Grid.Column="0" Width="96" Height="54">
+                                        <controls:AsyncThumbnail Url="{Binding Thumbnail}"/>
+                                        <Border Background="#b3000000" CornerRadius="4" Padding="4,1" Margin="4"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                                            <TextBlock Text="{Binding DurationText}" FontSize="10" Foreground="White"/>
+                                        </Border>
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Title}" FontSize="13"
                                                    Foreground="{DynamicResource Ktisv.TextStrong}"
-                                                   TextTrimming="CharacterEllipsis"/>
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="Wrap" MaxLines="2"/>
                                         <TextBlock Text="{Binding Subtitle}" FontSize="11"
                                                    Foreground="{DynamicResource Ktisv.TextFaint}"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="1" Classes="value"
-                                               Text="{Binding DurationText}"/>
                                     <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '＋ 歌單'}"
                                             Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}"
                                             CommandParameter="{Binding}"/>
@@ -86,7 +98,8 @@
         <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns"/>
 
         <!-- ── 歌詞 ────────────────────────────────────────────────── -->
-        <Border Grid.Column="2" Classes="card">
+        <Grid Grid.Column="2" RowDefinitions="*,12,Auto">
+        <Border Grid.Row="0" Classes="card">
             <DockPanel LastChildFill="True">
 
                 <StackPanel DockPanel.Dock="Top" Spacing="8">
@@ -99,27 +112,26 @@
                                 Command="{Binding RefreshLyricsCommand}"/>
                     </Grid>
 
-                    <!-- 字級調整 -->
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <!-- 字級與自動捲動放同一列,把高度留給歌詞與影片 -->
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                         <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '字級'}"/>
                         <Slider Grid.Column="1" Minimum="12" Maximum="48"
                                 Value="{Binding Lyrics.FontSize}"/>
-                        <TextBlock Grid.Column="2" Classes="value" Width="34"
+                        <TextBlock Grid.Column="2" Classes="value" Width="22"
                                    Text="{Binding Lyrics.FontSize, StringFormat='{}{0:0}'}"/>
+                        <CheckBox Grid.Column="3" Content="{l:Tr '自動捲動'}" IsChecked="{Binding Lyrics.AutoScroll}"/>
                     </Grid>
 
-                    <StackPanel Spacing="4" IsVisible="{Binding Lyrics.HasLanguages}">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding Lyrics.HasLanguages}">
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4">
                             <TextBlock Classes="label" Text="{l:Tr '字幕語言'}"/>
                             <controls:HelpButton Text="{l:Tr '標「自動生成」的是 YouTube 機器聽打的,斷句與用字常有錯;上傳者自己提供的比較準。'}"/>
                         </StackPanel>
-                        <ComboBox ItemsSource="{Binding Lyrics.Languages}"
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Lyrics.Languages}"
                                   SelectedItem="{Binding Lyrics.SelectedLanguage}"
                                   DisplayMemberBinding="{Binding Display}"
                                   HorizontalAlignment="Stretch"/>
-                    </StackPanel>
-
-                    <CheckBox Content="{l:Tr '自動捲動'}" IsChecked="{Binding Lyrics.AutoScroll}"/>
+                    </Grid>
 
                     <!-- 查找很快(本機檔或字幕),用不定進度條就夠了 -->
                     <StackPanel Spacing="4" IsVisible="{Binding Lyrics.IsWorking}">
@@ -142,7 +154,7 @@
                                      依「是不是正在唱的那一行」切換外觀 -->
                                 <TextBlock Text="{Binding Text}"
                                            Classes.current="{Binding IsCurrent}"
-                                           TextWrapping="Wrap" Padding="2,3"
+                                           TextWrapping="Wrap" Padding="2,5"
                                            FontSize="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).Lyrics.FontSize}"/>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -153,17 +165,55 @@
                             </Style>
                             <!-- 未唱到的行壓暗,讓目前這行自然凸顯 -->
                             <Style Selector="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextFaint}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextStrong}"/>
+                                <Setter Property="Opacity" Value="0.45"/>
+                                <Setter Property="Transitions">
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.25"/>
+                                    </Transitions>
+                                </Setter>
                             </Style>
                             <Style Selector="TextBlock.current">
                                 <Setter Property="Foreground" Value="{DynamicResource Ktisv.AccentText}"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                <Setter Property="Opacity" Value="1"/>
                             </Style>
                         </ListBox.Styles>
                     </ListBox>
                 </Border>
             </DockPanel>
         </Border>
+
+        <!-- ── 影片畫面(跟著歌曲走)──────────────────────────────── -->
+        <Border Grid.Row="2" Classes="card" Padding="0" ClipToBounds="True"
+                IsVisible="{Binding VideoEnabled}">
+            <Panel Name="VideoFrame">
+                <controls:AsyncThumbnail Url="{Binding VideoThumbnail}" CornerRadius="0" Opacity="0.35"
+                                         IsVisible="{Binding !HasVideo}"/>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Margin="20"
+                            IsVisible="{Binding !HasVideo}">
+                    <TextBlock Classes="label" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Ktisv.TextStrong}"
+                               Text="{l:Tr '載入歌曲後,影片會在這裡同步播放'}"
+                               IsVisible="{Binding VideoStatus, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                    <TextBlock Classes="label" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Ktisv.TextStrong}" Text="{Binding VideoStatus}"/>
+                    <ProgressBar Width="200" Height="3" Minimum="0" Maximum="100"
+                                 Value="{Binding VideoProgress}" IsVisible="{Binding IsVideoLoading}"/>
+                </StackPanel>
+
+                <Border Background="Black" IsVisible="{Binding HasVideo}">
+                    <controls:VideoSurface Source="{Binding Video}"
+                                           Position="{Binding PositionSeconds}"
+                                           IsPlaying="{Binding IsPlaying}"
+                                           IsActive="{Binding IsVideoActive}"/>
+                </Border>
+                <Button Classes="tiny" Content="{l:Tr '在 YouTube 開啟'}" Margin="8"
+                        Background="#b3100d2c" Foreground="White"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                        IsVisible="{Binding HasVideoUrl}" Command="{Binding OpenVideoInBrowserCommand}"/>
+            </Panel>
+        </Border>
+        </Grid>
 
         <GridSplitter Grid.Column="3" Background="Transparent" ResizeDirection="Columns"/>
 

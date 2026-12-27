@@ -92,6 +92,24 @@ def have_ffmpeg() -> bool:
         return False
 
 
+def probe_video(path: str) -> dict | None:
+    """本機檔案有沒有畫面。回傳寬、高、fps;只有封面圖的音樂檔算沒有。"""
+    import re
+
+    with procs.child([ffmpeg_path(), "-hide_banner", "-i", path], None,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) as proc:
+        _, errors = proc.communicate()
+    for line in errors.decode("utf-8", "replace").splitlines():
+        if "Video:" not in line or "attached pic" in line:
+            continue
+        size = re.search(r"[ ,](\d{2,5})x(\d{2,5})[ ,]", line)
+        if size:
+            rate = re.search(r"([\d.]+) fps", line)
+            return {"width": int(size.group(1)), "height": int(size.group(2)),
+                    "fps": float(rate.group(1)) if rate else 0.0}
+    return None
+
+
 def decode_to_array(path: str, samplerate: int = 48000,
                     channels: int = 2,
                     cancel: Callable[[], bool] | None = None) -> np.ndarray:

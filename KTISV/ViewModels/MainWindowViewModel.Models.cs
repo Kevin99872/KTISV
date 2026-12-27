@@ -42,6 +42,7 @@ namespace KTISV.ViewModels
         [RelayCommand]
         private async Task RefreshModelChoicesAsync()
         {
+            if (!IsConnected) return;   // 還沒連上:InitializeAsync 連上後會再讀一次
             try
             {
                 var custom = await _client.CallAsync("list_custom_models");

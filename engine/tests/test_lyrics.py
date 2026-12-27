@@ -326,11 +326,42 @@ def test_auto_caption_pick() -> None:
     check("沒有自動字幕回 None", L.pick_auto_caption({}) is None)
 
 
+def test_original_first() -> None:
+    """沒指定語言時,跟著歌手唱的語言走。"""
+    print("原始語言優先")
+
+    def first(manual, automatic=(), language=None, wanted=""):
+        info = {"subtitles": dict.fromkeys(manual, []),
+                "automatic_captions": dict.fromkeys(automatic, []), "language": language}
+        order = L._caption_order(info, wanted)
+        return order[0] if order else None
+
+    machine = ("en-orig", "en", "zh-Hant", "ja")
+    check("英文歌不拿日文翻譯",
+          first(("en", "de-DE", "ja"), machine, "en") == ("subtitles", "en"))
+    check("英文歌也不拿中文翻譯",
+          first(("zh", "en", "ko"), machine, "en") == ("subtitles", "en"))
+    check("上傳者只給翻譯時用自動生成的原文",
+          first(("ja",), machine, "en") == ("automatic_captions", "en-orig"))
+    check("只有地區變體也算原文",
+          first(("en-US", "ja"), (), "en") == ("subtitles", "en-US"))
+    check("中文歌有繁體就拿繁體",
+          first(("en", "zh-Hans", "zh-Hant"), (), "zh") == ("subtitles", "zh-Hant"))
+    check("粵語歌對得上 zh-HK",
+          first(("en", "zh-HK"), (), "yue") == ("subtitles", "zh-HK"))
+    check("不知道原始語言時照偏好順序",
+          first(("en", "zh", "ja")) == ("subtitles", "zh"))
+    check("手動指定的語言仍然優先",
+          first(("en", "ja"), machine, "en", "ja") == ("subtitles", "ja"))
+    check("完全沒有字幕時不嘗試", first(()) is None)
+
+
 def main() -> int:
     tests = (test_lrc, test_vtt, test_srt, test_plain, test_auto_detect,
              test_dedupe, test_sidecar, test_language_pick_basic, test_current_index,
              test_ass, test_ttml, test_json3,
-             test_auto_detect_new, test_language_pick, test_auto_caption_pick)
+             test_auto_detect_new, test_language_pick, test_auto_caption_pick,
+             test_original_first)
     for fn in tests:
         fn()
         print()

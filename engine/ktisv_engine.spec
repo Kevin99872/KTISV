@@ -9,6 +9,10 @@
 會被前端反覆冷啟動的常駐程式來說又慢又容易被防毒攔;onedir 啟動快得多。
 """
 
+import os
+import re
+import sys
+
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 datas = []
@@ -63,6 +67,38 @@ hiddenimports += collect_submodules("ktisv_engine.media.melband_roformer")
 hiddenimports += collect_submodules("beartype")
 hiddenimports += collect_submodules("rotary_embedding_torch")
 
+# Windows 的檔案內容(公司、產品、版本)與圖示。沒有的話,工作管理員與防毒軟體看到的是
+# 一個來路不明的 exe。版本號讀前端的 csproj,兩邊才不會各寫各的。
+version_info = None
+icon = None
+if sys.platform == "win32":
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct,
+        VSVersionInfo)
+
+    app_dir = os.path.join(SPECPATH, "..", "KTISV")
+    with open(os.path.join(app_dir, "KTISV.csproj"), encoding="utf-8-sig") as f:
+        match = re.search(r"<Version>(\d+)\.(\d+)\.(\d+)</Version>", f.read())
+    if not match:
+        raise SystemExit("打包中止:KTISV.csproj 裡找不到 <Version>x.y.z</Version>。")
+    numbers = (*map(int, match.groups()), 0)
+    version = ".".join(match.groups())
+    icon = os.path.join(app_dir, "Assets", "ktisv.ico")
+    version_info = VSVersionInfo(
+        ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[
+            StringFileInfo([StringTable("040404B0", [
+                StringStruct("CompanyName", "KTISV"),
+                StringStruct("FileDescription", "KTISV Audio Engine"),
+                StringStruct("FileVersion", version),
+                StringStruct("InternalName", "ktisv-engine"),
+                StringStruct("OriginalFilename", "ktisv-engine.exe"),
+                StringStruct("ProductName", "KTISV"),
+                StringStruct("ProductVersion", version),
+            ])]),
+            VarFileInfo([VarStruct("Translation", [0x0404, 1200])]),
+        ])
+
 block_cipher = None
 
 a = Analysis(
@@ -95,6 +131,8 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
+    version=version_info,
+    icon=icon,
     console=True,          # 引擎靠 stdout 送握手訊息,必須保留 console
     disable_windowed_traceback=False,
     argv_emulation=False,

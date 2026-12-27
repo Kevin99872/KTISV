@@ -54,8 +54,11 @@ $pub = Join-Path $root "KTISV\bin\Release\net10.0\win-x64\publish"
 # 授權聲明要跟著每一種散布形式走(免安裝 zip 就是把這個資料夾壓起來)
 Copy-Item (Join-Path $root "NOTICE.md") (Join-Path $pub "NOTICE.md") -Force
 Copy-Item (Join-Path $root "KTISV\LICENSE") (Join-Path $pub "LICENSE.txt") -Force
+# 免安裝版也能在 App 裡一鍵安裝 VB-CABLE
+New-Item -ItemType Directory -Force (Join-Path $pub "driver") | Out-Null
+Copy-Item (Join-Path $root "driver\install-vbcable.ps1") (Join-Path $pub "driver") -Force
 Write-Host "`n完成。整包在:" -ForegroundColor Green
 Write-Host "  $pub"
 Write-Host "`n把整個 publish 資料夾壓成 zip 就能散布。對方解壓後雙擊 KTISV.exe 即可,"
 Write-Host "不需要另外安裝 Python 或 .NET。" -ForegroundColor Green
-Write-Host "`n提醒:免安裝版不含虛擬麥克風元件,要送音訊給 Discord 請用安裝檔,或另外裝 VB-CABLE。" -ForegroundColor Yellow
+Write-Host "`n提醒:VB-CABLE 是必要元件,免安裝版第一次開啟時按「下載並安裝 VB-CABLE」。" -ForegroundColor Yellow

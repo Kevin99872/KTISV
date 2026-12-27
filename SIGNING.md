@@ -47,9 +47,20 @@ EV 憑證能立即略過警告的特權,微軟在 2024 年已經取消,不值得
 | Microsoft Store(MSIX) | 免費,而且沒有警告 | ❌ MSIX 不支援驅動程式,裝不了虛擬麥克風 |
 | 自簽 | 免費 | ❌ 對別人的電腦沒有用,除非要求對方信任你的根憑證 |
 
+### SmartScreen 和 Defender 防毒是兩回事
+
+| | Defender 防毒 | SmartScreen |
+|---|---|---|
+| 看什麼 | 檔案內容是不是惡意程式 | 簽章身分與下載信譽 |
+| 目前狀態 | `build-installer.ps1` 編譯完會自動掃描,有威脅就中止 | 未簽章,會警告 |
+| 處理方式 | 誤判時到 [Microsoft 檔案提交](https://www.microsoft.com/wdsi/filesubmission) 申訴 | 簽章並累積信譽;[微軟不提供人工加速](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation) |
+
+版本資訊(公司、產品、版本)讓使用者看得出檔案是誰的,但**不能取代簽章**,也不會消除 SmartScreen 警告。
+開著 Smart App Control 的 Windows 11 更嚴格:沒有信譽的未簽章程式會直接被擋下,沒有「仍要執行」可按。
+
 ### 拿到憑證後怎麼用
 
-建置安裝檔時直接帶憑證即可,會依序簽 `KTISV.exe`、`KTISV.dll`、`ktisv-engine.exe`,
+建置安裝檔時直接帶憑證即可,會依序簽 `KTISV.exe`、`KTISV.dll`、`KTISV.Native.dll`、`ktisv-engine.exe`,
 安裝檔與解除安裝程式則由 Inno Setup 在編譯時簽:
 
 ```powershell

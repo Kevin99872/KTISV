@@ -12,3 +12,6 @@ obj/
 # 虛擬麥克風元件:打包前由 driver/fetch-driver.ps1 下載
 driver/USBip-*.exe
 driver/*.part
+
+# VB-CABLE 原廠套件:打包時下載,不進版本庫
+driver/VBCABLE_Driver_Pack*.zip

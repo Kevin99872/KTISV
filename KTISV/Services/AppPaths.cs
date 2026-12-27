@@ -21,7 +21,12 @@ namespace KTISV.Services
             {
                 var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 string dir;
-                if (OperatingSystem.IsWindows())
+                // 和引擎的 paths.py 同一個變數,兩邊才會一起換位置
+                if (Environment.GetEnvironmentVariable("KTISV_DATA_DIR") is { Length: > 0 } custom)
+                {
+                    dir = custom;
+                }
+                else if (OperatingSystem.IsWindows())
                 {
                     dir = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

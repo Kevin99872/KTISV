@@ -76,18 +76,9 @@ if (-not (Test-Path (Join-Path $publishDir "KTISV.exe"))) {
     exit 1
 }
 
-# 提醒:driver 資料夾是選用的
-$driverDir = Join-Path $root "driver"
-$hasDriverFiles = (Test-Path $driverDir) -and
-                  (Get-ChildItem $driverDir -Filter "USBip-*-x64.exe" -ErrorAction SilentlyContinue)
-if ($hasDriverFiles) {
-    # 打包前再核對一次雜湊;不是釘住的那個檔案就不能出貨
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $driverDir "install-driver.ps1") -CheckOnly
-    if ($LASTEXITCODE -ne 0) { Write-Host "虛擬麥克風元件核對失敗,中止。" -ForegroundColor Red; exit 1 }
-    Write-Host "  將一併打包虛擬麥克風元件" -ForegroundColor DarkGray
-} else {
-    Write-Host "  driver 資料夾沒有元件安裝檔 —— 安裝檔不含虛擬麥克風(先跑 driver\fetch-driver.ps1)" -ForegroundColor Yellow
-    Write-Host "  (使用者仍可自行安裝 VB-CABLE)" -ForegroundColor Yellow
+# VB-CABLE 是必要元件,安裝檔要內附原廠套件
+if (-not (Get-ChildItem (Join-Path $root "driver") -Filter "VBCABLE_Driver_Pack*.zip")) {
+    & (Join-Path $root "driver\fetch-driver.ps1")
 }
 
 # --- 2. 編譯安裝檔 ---
@@ -95,7 +86,7 @@ $isccArgs = @()
 if ($sign) {
     Write-Host "`n簽署本專案的程式…" -ForegroundColor Cyan
     # 只簽自己建出來的檔案;第三方的 DLL 保留原廠簽章(或維持原狀)
-    $own = @("KTISV.exe", "KTISV.dll", "engine-bin\ktisv-engine.exe") |
+    $own = @("KTISV.exe", "KTISV.dll", "KTISV.Native.dll", "engine-bin\ktisv-engine.exe") |
         ForEach-Object { Join-Path $publishDir $_ } | Where-Object { Test-Path $_ }
     foreach ($file in $own) {
         & $signScript -Path $file
@@ -122,3 +113,25 @@ if (Test-Path $output) {
     Write-Host "編譯結束但找不到輸出檔。" -ForegroundColor Red
     exit 1
 }
+
+# --- 3. 用 Defender 掃過才算完成 ---
+#
+# 只掃描、不處理(-DisableRemediation)。MpCmdRun 的結束碼 2 同時代表「有威脅」與
+# 「掃描失敗」,所以要看輸出:真的有威脅才中止,沒有 Defender 的電腦只提醒。
+# 這裡查的是惡意程式誤判;SmartScreen 看的是簽章與信譽,見 SIGNING.md。
+Write-Host "`nDefender 掃描…" -ForegroundColor Cyan
+$mpCmd = Join-Path $env:ProgramFiles "Windows Defender\MpCmdRun.exe"
+$scan = if (Test-Path $mpCmd) {
+    & $mpCmd -Scan -ScanType 3 -File $output -DisableRemediation 2>&1 | Out-String
+} else { "" }
+if ($scan -match "found no threats") {
+    Write-Host "  [OK] 沒有偵測到威脅" -ForegroundColor Green
+} elseif ($scan -match "found \d+ threats?") {
+    Write-Host $scan
+    Write-Host "Defender 回報威脅,不要散布這個檔案。確定是誤判時到這裡申訴:" -ForegroundColor Red
+    Write-Host "  https://www.microsoft.com/wdsi/filesubmission" -ForegroundColor Red
+    exit 1
+} else {
+    Write-Host "  [!]  Defender 沒有完成掃描,請自行確認" -ForegroundColor Yellow
+}
+exit 0

@@ -146,7 +146,7 @@ export function Stage() {
         </div>
       </div>
       <div className="desk">
-        <button type="button" className="button play" onClick={toggle} aria-busy={status === 'loading'}>
+        <button type="button" className={status === 'playing' ? 'button play on' : 'button play'} onClick={toggle} aria-busy={status === 'loading'}>
           {status === 'playing' ? <StopIcon /> : <PlayIcon />}
           {status === 'playing' ? t.stop : status === 'loading' ? t.loading : t.play}
         </button>

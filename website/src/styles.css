@@ -241,3 +241,45 @@ a:hover { text-decoration-thickness: 2px; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 @media print { .big-play, .top nav, .desk { display: none; } }
+
+/* 試聽泡泡:底層的色塊套 gooey 濾鏡做出分裂的黏連感,按鈕本身疊在上面保持清晰。 */
+.listen { --gap: 14px; --size: min(96px, calc((100vw - 64px - (var(--n) - 1) * var(--gap)) / var(--n))); }
+.listen h3 { margin: 0 0 4px; }
+.bubbles { position: relative; display: grid; grid-template-columns: repeat(var(--n), var(--size)); gap: var(--gap); padding: 14px 0; }
+.goo-def { position: absolute; width: 0; height: 0; }
+.goo { position: absolute; inset: 14px 0; display: grid; grid-template-columns: inherit; gap: var(--gap); }
+.goo span, .bubble {
+  height: var(--size); border-radius: 50%;
+  transform: translateX(calc(var(--i) * (-1 * (var(--size) + var(--gap)))));
+}
+.goo span { background: var(--accent); }
+.bubble {
+  position: relative; grid-row: 1; grid-column: calc(var(--i) + 1); display: grid; place-content: center; justify-items: center; gap: 4px;
+  padding: 0; border: 0; background: none; color: var(--accent-fg); font: 700 14px/1.2 inherit; font-family: inherit; cursor: pointer;
+}
+.bubble svg { width: 24px; height: 24px; }
+.bubble:not(:first-of-type) { opacity: 0; }
+.listen[data-open] :is(.goo span, .bubble) { transform: none; opacity: 1; }
+.bubble[data-on]::before {
+  content: ''; position: absolute; inset: 5px; border-radius: 50%;
+  background: conic-gradient(currentColor calc(var(--p) * 1turn), #0000 0);
+  mask: radial-gradient(farthest-side, #0000 calc(100% - 4px), #000 calc(100% - 3px));
+}
+.bubble[data-on]::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); }
+.play { position: relative; }
+.play::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #fff; opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .goo span, .bubble { transition: transform .7s cubic-bezier(.34, 1.45, .5, 1) calc(var(--i) * 70ms), opacity .25s ease calc(var(--i) * 70ms + .15s), scale .2s ease; }
+  .bubble:active { scale: .92; }
+  .goo span[data-on] { animation: blob 1.3s ease-in-out infinite; }
+  .bubble[data-on]::after, .play.on::after { animation: ripple 1.3s ease-out infinite; }
+  .listen:not([data-open]) .goo span:first-child { animation: blob 2.6s ease-in-out infinite; }
+}
+@keyframes blob {
+  0%, 100% { border-radius: 50%; scale: 1; }
+  33% { border-radius: 44% 56% 52% 48% / 54% 46% 54% 46%; scale: 1.07; }
+  66% { border-radius: 55% 45% 46% 54% / 45% 55% 45% 55%; scale: .98; }
+}
+@keyframes ripple { from { opacity: .8; transform: none; } to { opacity: 0; transform: scale(1.35); } }
+
+.listen { margin-top: 24px; }

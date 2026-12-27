@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:l="using:KTISV.Localizing"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:KTISV.Controls"
              xmlns:vm="using:KTISV.ViewModels"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,110 +10,286 @@
              x:DataType="vm:MainWindowViewModel"
              IsVisible="{Binding ShowSetupWizard}">
 
-    <Border Background="#cc000000">
-        <Border Background="{DynamicResource Ktisv.Card}" BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="1"
-                CornerRadius="10" Padding="24" Width="620"
-                HorizontalAlignment="Center" VerticalAlignment="Center">
-            <ScrollViewer MaxHeight="620">
-                <StackPanel Spacing="14">
+    <!--
+        初始設定:一次一步,只能依序前進或後退。
+        步驟內容與按鈕分開,切換步驟時按鈕不會移動。
+    -->
+    <UserControl.Styles>
+        <Style Selector="TextBlock.wizardTitle">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextStrong}"/>
+        </Style>
+        <Style Selector="TextBlock.wizardLead">
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="LineHeight" Value="21"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,-6,0,8"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextMuted}"/>
+        </Style>
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource Ktisv.Panel}"/>
+        </Style>
+        <Style Selector="Border.badge.done, Border.badge.current">
+            <Setter Property="Background" Value="{DynamicResource Ktisv.AccentGradient}"/>
+        </Style>
+        <Style Selector="StackPanel.step">
+            <Setter Property="Opacity" Value="0.5"/>
+            <Setter Property="Transitions">
+                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.25"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="StackPanel.step.done, StackPanel.step.current">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+    </UserControl.Styles>
 
-                    <TextBlock Text="{l:Tr '設定虛擬麥克風'}" FontSize="19" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Ktisv.TextStrong}"/>
+    <Border Background="{DynamicResource Ktisv.Scrim}">
+        <Border Background="{DynamicResource Ktisv.Dialog}" BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="1"
+                CornerRadius="20" Padding="30,26" MaxWidth="820" MaxHeight="620" Margin="24">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="24">
 
-                    <TextBlock Classes="hint" FontSize="12.5"
-                               Text="{l:Tr 'KTISV 現在就能用 —— 耳機那一路完全正常。但要把混音送進 Discord,需要一個「虛擬麥克風」。'}"/>
+                <ItemsControl Grid.Row="0" ItemsSource="{Binding WizardSteps}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WizardStepViewModel">
+                            <StackPanel Classes="step" Classes.done="{Binding IsDone}" Classes.current="{Binding IsCurrent}"
+                                        Orientation="Horizontal" Spacing="8">
+                                <Border Classes="badge" Classes.done="{Binding IsDone}" Classes.current="{Binding IsCurrent}"
+                                        Width="26" Height="26" CornerRadius="13">
+                                    <TextBlock Text="{Binding Badge}" FontSize="12" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Ktisv.TextStrong}"/>
+                                </Border>
+                                <TextBlock Text="{Binding Title}" FontSize="12.5" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Ktisv.TextStrong}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
-                    <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
-                            CornerRadius="6" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr '內建的虛擬麥克風(建議)'}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr '裝一次就好,之後 KTISV 開著時電腦就會多一支「KTISV Virtual Mic」,Discord 的輸入裝置選它。使用 Microsoft 簽章的開源元件 usbip-win2,不必關閉 Secure Boot。'}"/>
-                            <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
-                                       IsVisible="{Binding CanInstallBundledDriver}"
-                                       Text="{l:Tr '安裝時 USB 裝置(滑鼠、鍵盤、隨身碟)會斷線一兩秒,請先停止複製檔案;裝完可能需要重新開機。'}"/>
-                            <Button Classes="accent" Content="{l:Tr '安裝虛擬麥克風(需要系統管理員權限)'}"
-                                    HorizontalAlignment="Left"
-                                    IsVisible="{Binding CanInstallBundledDriver}"
-                                    Command="{Binding InstallDriverCommand}"
-                                    IsEnabled="{Binding !IsInstallingDriver}"/>
-                            <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.TextMuted}"
-                                       IsVisible="{Binding !CanInstallBundledDriver}"
-                                       Text="{l:Tr '這個版本沒有附元件,請改用下面的 VB-CABLE。(從原始碼建置的開發者:執行 driver\\fetch-driver.ps1 後重新開啟這個精靈。)'}"/>
+                <controls:PageHost Grid.Row="1" SelectedIndex="{Binding WizardStep}" Travel="64"
+                                   IsAnimated="{Binding MotionEnabled}">
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr '歡迎使用 KTISV'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '接下來會依序設定外觀、聲音裝置、虛擬麥克風與 YouTube,大約一分鐘。每一步都可以回上一步修改。'}"/>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '語言'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding Languages}" SelectedIndex="{Binding LanguageIndex}"/>
+                            </Grid>
                         </StackPanel>
-                    </Border>
+                    </ScrollViewer>
 
-                    <Border Classes="panel" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr '或者:自行安裝 VB-CABLE'}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Text}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr '另一家的虛擬音效卡,個人使用免費。安裝後重開機,回來按「重新偵測」;Discord 的輸入裝置選 CABLE Output。'}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="{l:Tr '開啟下載頁'}"
-                                        Command="{Binding OpenUrlCommand}"
-                                        CommandParameter="https://vb-audio.com/Cable/"/>
-                                <Button Content="{l:Tr '我裝好了,重新偵測'}"
-                                        Command="{Binding RecheckDevicesCommand}"/>
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr '選一個喜歡的外觀'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '改了會立刻套用,之後也能在「其他設定」調整。'}"/>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '主題'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeModeIndex}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '背景色調'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding Tones}" SelectedIndex="{Binding ToneIndex}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '強調色'}"/>
+                                <ListBox Grid.Column="1" Classes="swatches" Background="Transparent"
+                                         ItemsSource="{Binding AccentColors}" SelectedIndex="{Binding AccentIndex}">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Ellipse Width="24" Height="24" Fill="{Binding}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                            <CheckBox Content="{l:Tr '動態背景與過場動畫'}" IsChecked="{Binding MotionEnabled}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr '選擇聲音裝置'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '麥克風是你唱歌用的輸入,耳機是你自己聽的輸出。'}"/>
+                            <StackPanel Spacing="6" IsVisible="{Binding !IsConnected}">
+                                <TextBlock Classes="hint" Text="{Binding StatusText}"/>
+                                <ProgressBar IsIndeterminate="True" Height="3"/>
+                            </StackPanel>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '麥克風'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsEnabled="{Binding IsConnected}"
+                                          ItemsSource="{Binding InputDevices}" SelectedItem="{Binding MicDevice}"
+                                          DisplayMemberBinding="{Binding Display}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '耳機(自己聽)'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsEnabled="{Binding IsConnected}"
+                                          ItemsSource="{Binding OutputDevices}" SelectedItem="{Binding HeadphoneDevice}"
+                                          DisplayMemberBinding="{Binding Display}"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <CheckBox Content="{l:Tr '聆聽自己的聲音(耳機監聽)'}" IsChecked="{Binding MonitorSelf}"/>
+                                <controls:HelpButton Text="{l:Tr '監聽只送到耳機,不會影響 Discord 那一路。用喇叭時請關掉,否則會回授嘯叫。'}"/>
+                            </StackPanel>
+                            <Button Content="{l:Tr '重新掃描裝置'}" Command="{Binding RefreshDevicesCommand}"
+                                    IsEnabled="{Binding IsConnected}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr '設定虛擬麥克風'}"/>
+                            <TextBlock Classes="wizardLead" IsVisible="{Binding IsWindowsPlatform}" Text="{l:Tr '虛擬麥克風負責把混音送進 Discord 和 OBS,是必要元件。裝好並偵測到之後才能繼續。'}"/>
+                            <TextBlock Classes="wizardLead" IsVisible="{Binding !IsWindowsPlatform}" Text="{l:Tr '虛擬麥克風負責把混音送進 Discord 和 OBS。只在自己電腦上唱的話,可以直接按「下一步」。'}"/>
+                            <Border Classes="panel" Padding="12" IsVisible="{Binding VirtualMicReady}">
+                                <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Good}" Text="{Binding VirtualStatusText}"/>
+                            </Border>
+                            <StackPanel Spacing="14" IsVisible="{Binding !VirtualMicReady}">
+                                <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
+                                        CornerRadius="6" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="{l:Tr '安裝 VB-CABLE(必要元件)'}" FontSize="13"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
+                                        <TextBlock Classes="hint"
+                                                   Text="{l:Tr 'VB-CABLE 是 VB-Audio 的捐贈制虛擬音效卡(www.vb-cable.com,歡迎捐款支持)。按下面的按鈕安裝,Windows 詢問是否安裝驅動時請同意,裝完請重新開機。'}"/>
+                                        <Button Classes="accent" Content="{l:Tr '下載並安裝 VB-CABLE'}"
+                                                HorizontalAlignment="Left"
+                                                IsVisible="{Binding CanInstallBundledDriver}"
+                                                Command="{Binding InstallDriverCommand}"
+                                                IsEnabled="{Binding !IsInstallingDriver}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="{l:Tr '開啟下載頁'}"
+                                                    Command="{Binding OpenUrlCommand}"
+                                                    CommandParameter="https://vb-audio.com/Cable/"/>
+                                            <Button Content="{l:Tr '我裝好了,重新偵測'}"
+                                                    Command="{Binding RecheckDevicesCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
+                                        CornerRadius="6" Padding="12" IsVisible="{Binding IsLinuxPlatform}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="{l:Tr 'Linux:不需要安裝驅動'}" FontSize="13"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
+                                        <TextBlock Classes="hint"
+                                                   Text="{l:Tr 'PipeWire 與 PulseAudio 可以在執行時建立虛擬喇叭與虛擬麥克風。KTISV 啟動時會自動建立;如果沒有出現,按下面的按鈕再試一次。完成後,Discord 的輸入請選「KTISV Virtual Mic」。'}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="{l:Tr '建立虛擬麥克風'}"
+                                                    Command="{Binding CreateVirtualDevicesCommand}"
+                                                    IsEnabled="{Binding !IsInstallingDriver}"/>
+                                            <Button Content="{l:Tr '我裝好了,重新偵測'}"
+                                                    Command="{Binding RecheckDevicesCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
+                                        CornerRadius="6" Padding="12" IsVisible="{Binding IsMacPlatform}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="{l:Tr 'macOS:安裝 BlackHole'}" FontSize="13"
+                                                   FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
+                                        <TextBlock Classes="hint"
+                                                   Text="{l:Tr 'BlackHole 是免費、開源的虛擬音效卡。在終端機執行下面的指令,或到網站下載安裝程式;裝好後按「重新偵測」。之後這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}"/>
+                                        <SelectableTextBlock Text="{Binding MacInstallCommand}"
+                                                             FontFamily="Menlo,Consolas,monospace"
+                                                             Foreground="{DynamicResource Ktisv.TextStrong}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Content="{l:Tr '開啟下載頁'}"
+                                                    Command="{Binding OpenUrlCommand}"
+                                                    CommandParameter="https://existential.audio/blackhole/"/>
+                                            <Button Content="{l:Tr '我裝好了,重新偵測'}"
+                                                    Command="{Binding RecheckDevicesCommand}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <ProgressBar IsIndeterminate="True" Height="3"
+                                             IsVisible="{Binding IsInstallingDriver}"/>
+
+                                <Border Classes="panel" Padding="10,8"
+                                        IsVisible="{Binding SetupMessage,
+                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <TextBlock Classes="hint" Text="{Binding SetupMessage}"/>
+                                </Border>
                             </StackPanel>
                         </StackPanel>
-                    </Border>
+                    </ScrollViewer>
 
-                    <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
-                            CornerRadius="6" Padding="12" IsVisible="{Binding IsLinuxPlatform}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr 'Linux:不需要安裝驅動'}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr 'PipeWire 與 PulseAudio 可以在執行時建立虛擬喇叭與虛擬麥克風。KTISV 啟動時會自動建立;如果沒有出現,按下面的按鈕再試一次。完成後,Discord 的輸入請選「KTISV Virtual Mic」。'}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="{l:Tr '建立虛擬麥克風'}"
-                                        Command="{Binding CreateVirtualDevicesCommand}"
-                                        IsEnabled="{Binding !IsInstallingDriver}"/>
-                                <Button Content="{l:Tr '我裝好了,重新偵測'}"
-                                        Command="{Binding RecheckDevicesCommand}"/>
-                            </StackPanel>
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr 'YouTube 播放'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '影片畫面會顯示在歌詞下方,並跟著歌曲同步。'}"/>
+                            <CheckBox Content="{l:Tr '在歌詞下方顯示影片畫面'}" IsChecked="{Binding VideoEnabled}"/>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '影片畫質'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" IsEnabled="{Binding VideoEnabled}"
+                                          ItemsSource="{Binding VideoQualities}" SelectedIndex="{Binding VideoQualityIndex}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '瀏覽器登入'}"/>
+                                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                          ItemsSource="{Binding CookieBrowsers}" SelectedIndex="{Binding CookieBrowserIndex}"/>
+                            </Grid>
+                            <TextBlock Classes="hint" Text="{l:Tr 'YouTube 要求登入驗證或影片有年齡限制時,借用這個瀏覽器已登入的狀態來下載。平常選「不使用」即可。'}"/>
+                            <CheckBox Content="{l:Tr '播完自動下一首'}" IsChecked="{Binding AutoAdvance}"/>
                         </StackPanel>
-                    </Border>
+                    </ScrollViewer>
 
-                    <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
-                            CornerRadius="6" Padding="12" IsVisible="{Binding IsMacPlatform}">
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="{l:Tr 'macOS:安裝 BlackHole'}" FontSize="13"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
-                            <TextBlock Classes="hint"
-                                       Text="{l:Tr 'BlackHole 是免費、開源的虛擬音效卡。在終端機執行下面的指令,或到網站下載安裝程式;裝好後按「重新偵測」。之後這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}"/>
-                            <SelectableTextBlock Text="{Binding MacInstallCommand}"
-                                                 FontFamily="Menlo,Consolas,monospace"
-                                                 Foreground="{DynamicResource Ktisv.TextStrong}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="{l:Tr '開啟下載頁'}"
-                                        Command="{Binding OpenUrlCommand}"
-                                        CommandParameter="https://existential.audio/blackhole/"/>
-                                <Button Content="{l:Tr '我裝好了,重新偵測'}"
-                                        Command="{Binding RecheckDevicesCommand}"/>
-                            </StackPanel>
+                    <ScrollViewer>
+                        <StackPanel Spacing="14" Margin="4,0,14,0">
+                            <TextBlock Classes="wizardTitle" Text="{l:Tr '都準備好了'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '按「開始使用」就能搜尋第一首歌。'}"/>
+                            <Border Classes="panel" Padding="16">
+                                <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '麥克風'}"/>
+                                <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Ktisv.TextStrong}" Text="{Binding SummaryMic}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '耳機(自己聽)'}"/>
+                                <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Ktisv.TextStrong}" Text="{Binding SummaryHeadphone}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '虛擬麥克風'}"/>
+                                <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Ktisv.TextStrong}" Text="{Binding SummaryVirtual}"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="130,*">
+                                <TextBlock Grid.Column="0" Classes="label" Text="{l:Tr '影片畫面'}"/>
+                                <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Ktisv.TextStrong}" Text="{Binding SummaryVideo}"/>
+                            </Grid>
+                                </StackPanel>
+                            </Border>
+                            <CheckBox Content="{l:Tr '完成後立刻啟動音訊'}" IsChecked="{Binding WizardStartsAudio}"/>
                         </StackPanel>
-                    </Border>
+                    </ScrollViewer>
+                </controls:PageHost>
 
-                    <ProgressBar IsIndeterminate="True" Height="3"
-                                 IsVisible="{Binding IsInstallingDriver}"/>
-
-                    <Border Classes="panel" Padding="10,8"
-                            IsVisible="{Binding SetupMessage,
-                                Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <TextBlock Classes="hint" Text="{Binding SetupMessage}"/>
-                    </Border>
-
-                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
-                        <Button Grid.Column="0" Content="{l:Tr '先略過'}"
-                                Command="{Binding SkipSetupCommand}"/>
-                        <Button Grid.Column="2" Classes="accent" Content="{l:Tr '關閉'}"
-                                Command="{Binding CloseSetupWizardCommand}"/>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                    <Button Grid.Column="0" Content="{l:Tr '略過設定'}" Background="Transparent"
+                            IsVisible="{Binding !IsWizardLast}" Command="{Binding CloseSetupWizardCommand}"/>
+                    <TextBlock Grid.Column="1" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Text="{Binding WizardProgressText}"/>
+                    <Button Grid.Column="2" Content="{l:Tr '上一步'}" MinWidth="96" HorizontalContentAlignment="Center"
+                            IsEnabled="{Binding CanWizardBack}" Command="{Binding WizardBackCommand}"/>
+                    <Button Grid.Column="3" Classes="accent" Content="{Binding WizardNextText}" MinWidth="120"
+                            HorizontalContentAlignment="Center" IsDefault="True" IsEnabled="{Binding CanWizardNext}"
+                            Command="{Binding WizardNextCommand}"/>
+                </Grid>
+            </Grid>
         </Border>
     </Border>
 </UserControl>

@@ -81,14 +81,27 @@ namespace KTISV.Services
 
         private IEnumerable<LaunchSpec> LaunchSpecs(string? packaged)
         {
+#if DEBUG
+            // 開發建置:有現成的虛擬環境就直接跑原始碼。先跑 engine\dist 的話,
+            // 改了引擎卻忘記重新打包,看到的會一直是舊行為。
+            var preferSource = !string.IsNullOrEmpty(EngineDirectory)
+                && (File.Exists(Path.Combine(EngineDirectory, ".venv", "Scripts", "python.exe"))
+                    || File.Exists(Path.Combine(EngineDirectory, ".venv", "bin", "python")));
+#else
+            const bool preferSource = false;
+#endif
             // 打包好的 exe 優先:不需要使用者裝 Python
-            if (packaged is not null)
+            if (packaged is not null && !preferSource)
                 yield return new LaunchSpec(packaged, [], IsPackaged: true);
 
             // 原始碼模式:試各種 python
-            foreach (var (fileName, prefixArgs) in PythonCandidates())
-                yield return new LaunchSpec(fileName, [.. prefixArgs, "-m", "ktisv_engine"],
-                                            IsPackaged: false);
+            if (!string.IsNullOrEmpty(EngineDirectory))
+                foreach (var (fileName, prefixArgs) in PythonCandidates())
+                    yield return new LaunchSpec(fileName, [.. prefixArgs, "-m", "ktisv_engine"],
+                                                IsPackaged: false);
+
+            if (packaged is not null && preferSource)
+                yield return new LaunchSpec(packaged, [], IsPackaged: true);
         }
 
         private async Task<bool> TryStartAsync(LaunchSpec spec, CancellationToken cancellation)

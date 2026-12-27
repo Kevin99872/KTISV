@@ -25,7 +25,77 @@
     -->
     <LayoutTransformControl LayoutTransform="{Binding UiTransform}">
     <Panel>
+        <!-- 流動的紫藍光暈;面板半透明,光從底下透上來 -->
+        <controls:AuroraBackground IsAnimated="{Binding IsBackdropAnimated}"/>
+
         <DockPanel LastChildFill="True">
+
+            <!-- ══ 導覽列 ═════════════════════════════════════════════ -->
+            <Border DockPanel.Dock="Left" Width="188" Padding="12,18,12,14"
+                    Background="{DynamicResource Ktisv.Bar}"
+                    BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="0,0,1,0">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,0,22">
+                        <Border Width="30" Height="30" CornerRadius="9"
+                                Background="{DynamicResource Ktisv.AccentGradient}">
+                            <PathIcon Width="15" Height="15" Foreground="White"
+                                      Data="M12 3v10.55A4 4 0 1 0 14 17V7h4V3z"/>
+                        </Border>
+                        <TextBlock Text="KTISV" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Ktisv.TextStrong}"/>
+                    </StackPanel>
+
+                    <Button DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Padding="10,9"
+                            HorizontalContentAlignment="Center"
+                            Command="{Binding ToggleAudioCommand}" Content="{Binding AudioButtonText}"
+                            IsEnabled="{Binding IsUiUnlocked}"/>
+
+                    <Panel VerticalAlignment="Top">
+                        <Border Name="NavIndicator" Height="42" VerticalAlignment="Top" CornerRadius="11"
+                                Background="{DynamicResource Ktisv.NavSelected}"
+                                BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="1"/>
+                        <ListBox Classes="nav" Background="Transparent"
+                                 SelectedIndex="{Binding SelectedTabIndex}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '點歌與歌詞'}" IsEnabled="{Binding IsUiUnlocked}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zM9.5 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>
+                                    <TextBlock Text="{l:Tr '點歌與歌詞'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '卡拉 OK'}" IsEnabled="{Binding IsUiUnlocked}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/>
+                                    <TextBlock Text="{l:Tr '卡拉 OK'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '分離模型'}" IsEnabled="{Binding IsUiUnlocked}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M12 2 1 8l11 6 11-6zM1 12.5 12 18.5l11-6v2.6l-11 6-11-6z"/>
+                                    <TextBlock Text="{l:Tr '分離模型'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                            <ListBoxItem AutomationProperties.Name="{l:Tr 'EQ 調整'}" IsEnabled="{Binding IsUiUnlocked}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M10 20h4V4h-4zM4 20h4v-8H4zM16 9v11h4V9z"/>
+                                    <TextBlock Text="{l:Tr 'EQ 調整'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '其他設定'}" IsEnabled="{Binding IsUiUnlocked}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/>
+                                    <TextBlock Text="{l:Tr '其他設定'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '使用說明'}">
+                                <StackPanel Orientation="Horizontal" Spacing="11">
+                                    <PathIcon Data="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26A2 2 0 1 0 10 9H8a4 4 0 1 1 7.07 2.25z"/>
+                                    <TextBlock Text="{l:Tr '使用說明'}"/>
+                                </StackPanel>
+                            </ListBoxItem>
+                        </ListBox>
+                    </Panel>
+                </DockPanel>
+            </Border>
 
             <!-- ══ 狀態列(永遠可見)══════════════════════════════════ -->
             <Border DockPanel.Dock="Bottom" Background="{DynamicResource Ktisv.StatusBar}" Padding="14,7"
@@ -48,19 +118,20 @@
 
             <!-- ══ 傳輸列(永遠可見,不隨分頁切換)════════════════════ -->
             <Border DockPanel.Dock="Top" Background="{DynamicResource Ktisv.Bar}" Padding="16,10"
+                    IsEnabled="{Binding IsUiUnlocked}"
                     BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="0,0,0,1">
                 <StackPanel Spacing="8">
 
                     <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
                           ColumnSpacing="8">
-                        <Button Grid.Column="0" Classes="transport" Content="⏮"
+                        <Button Grid.Column="0" Classes="transport" Content="⏮&#xFE0E;"
                                 ToolTip.Tip="{l:Tr '上一首'}"
                                 Command="{Binding PlayPreviousCommand}"
                                 IsVisible="{Binding HasPlaylist}"/>
                         <Button Grid.Column="1" Classes="transport accent"
                                 Content="{Binding PlayPauseGlyph}"
                                 Command="{Binding PlayPauseCommand}"/>
-                        <Button Grid.Column="2" Classes="transport" Content="⏭"
+                        <Button Grid.Column="2" Classes="transport" Content="⏭&#xFE0E;"
                                 ToolTip.Tip="{l:Tr '下一首'}"
                                 Command="{Binding PlayNextCommand}"
                                 IsVisible="{Binding HasPlaylist}"/>
@@ -123,26 +194,22 @@
             </Border>
 
             <!-- ══ 分頁 ═══════════════════════════════════════════════ -->
-            <TabControl Classes="main" SelectedIndex="{Binding SelectedTabIndex}">
-                <TabItem Header="{l:Tr '  YouTube 搜尋'}">
+            <Panel>
+                <controls:PageHost SelectedIndex="{Binding SelectedTabIndex}"
+                                   IsAnimated="{Binding MotionEnabled}"
+                                   IsVisible="{Binding !ShowRequiredGate}">
                     <views:YouTubeTab/>
-                </TabItem>
-                <TabItem Header="{l:Tr '  卡拉 OK 設定'}">
                     <views:KaraokeTab/>
-                </TabItem>
-                <TabItem Header="{l:Tr '  分離模型'}">
                     <views:ModelsTab/>
-                </TabItem>
-                <TabItem Header="{l:Tr '  EQ 調整'}">
                     <views:EqTab/>
-                </TabItem>
-                <TabItem Header="{l:Tr '  其他設定'}">
                     <views:SettingsTab/>
-                </TabItem>
-            </TabControl>
+                    <views:HelpTab/>
+                </controls:PageHost>
+                <views:RequiredComponentView IsVisible="{Binding ShowRequiredGate}"/>
+            </Panel>
         </DockPanel>
 
-        <!-- ══ 首次啟動精靈(覆蓋層)═══════════════════════════════════ -->
+        <!-- ══ 初始設定精靈(覆蓋層)═══════════════════════════════════ -->
         <views:SetupWizard/>
     </Panel>
     </LayoutTransformControl>

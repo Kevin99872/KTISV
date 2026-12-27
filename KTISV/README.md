@@ -112,15 +112,13 @@ KTISV\bin\Release\net10.0\win-x64\publish\
 
 ### 2. 虛擬音效卡(要送給 Discord 的話必要)
 
-Windows 沒有內建「把程式輸出變成麥克風」的功能。安裝檔可以一併裝好內建的虛擬麥克風(也可以事後從
-「設定虛擬麥克風」精靈安裝),之後 KTISV 開著時就有「KTISV Virtual Mic」,KTISV 的「虛擬麥克風」與
-Discord 的輸入裝置都選它即可。原理與限制見 [driver/README.md](../driver/README.md)。
+Windows 沒有內建「把程式輸出變成麥克風」的功能,需要虛擬音效卡。KTISV 用 **VB-CABLE**,它是必要元件:
+安裝檔內附原廠套件並在安裝時執行;免安裝版在程式裡按「下載並安裝 VB-CABLE」。裝完重新開機,
+裝置清單裡會出現 `CABLE Input` 與 `CABLE Output`。沒偵測到時,除了「使用說明」以外的介面都停用。
 
-#### 改用 VB-CABLE
+VB-CABLE 是 VB-Audio 的捐贈制（donationware）軟體，來源 [www.vb-cable.com](https://www.vb-cable.com)，覺得好用請支持原作者。
 
-免安裝版沒有附元件,或你已經在用 VB-CABLE 的話:
-安裝 [VB-CABLE](https://vb-audio.com/Cable/)(免費)後重開機,裝置清單裡會出現
-`CABLE Input` 與 `CABLE Output`。
+舊版安裝過的「KTISV Virtual Mic」(usbip-win2)仍可使用,但不再隨安裝檔提供。
 
 接線方式:
 
@@ -413,6 +411,7 @@ python -m tests.test_lyrics     # 歌詞格式解析與字幕語言挑選
 python -m tests.test_devices    # 實體裝置:真的開 WASAPI 串流(全程靜音)
 python -m tests.test_loopback   # VB-CABLE 回送:從 CABLE Output 錄回來驗證對端收到什麼
 python -m tests.test_latency    # 耳返延遲:拆解各段延遲,掃描 block 大小與獨佔模式
+python -m tests.bench_performance   # 效能基準:即時負載、分離的時間與記憶體(--save / --compare 比較修改前後)
 ```
 
 `test_dsp` 不開任何音訊裝置,所以隨時可以跑;它涵蓋每一個 DSP 元件,包括
@@ -441,14 +440,13 @@ XAML 用編譯期繫結(`AvaloniaUseCompiledBindingsByDefault`),所以繫結路�
 建虛擬環境(會被自動偵測)。詳細錯誤在「記錄」分頁。
 
 **Discord 那邊沒聲音**
-確認 KTISV 的「虛擬麥克風」與 Discord 的輸入裝置都選 `KTISV Virtual Mic`(用 VB-CABLE 的話,
-KTISV 選 `CABLE Input`、Discord 選 `CABLE Output`)。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
-問題在 Discord 的設定。要更明確的話跑 `python -m tests.test_usbmic_live`(VB-CABLE 則是 `tests.test_loopback`),它會直接告訴你
+確認 KTISV 的「虛擬麥克風」選 `CABLE Input`、
+Discord 的輸入裝置選 `CABLE Output`。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
+問題在 Discord 的設定。要更明確的話跑 `python -m tests.test_loopback`,它會直接告訴你
 對端到底收到什麼。
 
-**Discord 裡找不到 KTISV Virtual Mic**
-它只在 KTISV 開著時存在。KTISV 開著仍然沒有的話,重新開機一次,或從「其他設定」開啟虛擬麥克風的
-設定精靈重裝。免安裝版沒有附這個元件。
+**Discord 裡找不到 CABLE Output**
+VB-CABLE 裝完要重新開機。開機後仍沒有的話,把 Discord 完全關閉再開,或重新安裝 VB-CABLE。
 
 **自己的耳機突然什麼都聽不到 / 對方聽得到我的瀏覽器聲音**
 Windows 預設播放裝置被 VB-CABLE 搶走了。設定 → 系統 → 音效 → 輸出,改回你的耳機。

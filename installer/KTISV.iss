@@ -11,17 +11,17 @@
 #define AppPublisher "KTISV"
 #define AppExeName "KTISV.exe"
 #define PublishDir "..\KTISV\bin\Release\net10.0\win-x64\publish"
-; 虛擬麥克風元件(driver\fetch-driver.ps1 抓的)。沒有也編得出安裝檔,只是少了那個選項
-#define MicSetup "USBip-0.9.8.1-x64.exe"
-#if FileExists(AddBackslash(SourcePath) + "..\driver\" + MicSetup)
-  #define HasMic
-#endif
-
 [Setup]
 AppId={{0BE1CED2-811A-4EA2-BE0F-AABA01FB356F}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
+SetupIconFile=..\KTISV\Assets\ktisv.ico
+VersionInfoVersion={#AppVersion}
+VersionInfoCompany={#AppPublisher}
+VersionInfoProductName={#AppName}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoDescription={#AppName} 安裝程式
 ; 裝到使用者自己的 AppData,而不是 Program Files。
 ;
 ; 這樣安裝完全不需要管理員權限 —— 不跳 UAC,也少掉一層系統層級的稽核。
@@ -53,10 +53,6 @@ Name: "chinesetrad"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "附加工作:"
-#ifdef HasMic
-Name: "virtualmic"; Description: "安裝虛擬麥克風,讓 Discord 聽得到混音(會要求系統管理員權限,USB 裝置會斷線一兩秒)"; \
-    GroupDescription: "Discord:"; Check: NeedsMic
-#endif
 
 [Files]
 ; 整個發佈資料夾(自包含,不需要目標電腦裝 .NET / Python)。
@@ -68,23 +64,20 @@ Name: "virtualmic"; Description: "安裝虛擬麥克風,讓 Discord 聽得到混
 Source: "{#PublishDir}\*"; DestDir: "{app}"; \
     Flags: ignoreversion recursesubdirs createallsubdirs
 
-; 虛擬麥克風元件 usbip-win2(BSD-2-Clause,Microsoft 簽章)與安裝腳本。
-;
-; KTISV 本身維持 PrivilegesRequired=lowest,不跳 UAC。元件要動核心驅動,所以是
-; 獨立的勾選項目,只有那一步單獨提權(見 [Code] 的 InstallMic);沒勾的人之後
-; 也能從 App 的設定精靈安裝(Services\DriverInstaller.cs)。
-;
-; skipifsourcedoesntexist:沒跑過 driver\fetch-driver.ps1 時仍要編得出安裝檔。
-; Excludes fetch-driver.ps1:那是建置時用的下載腳本,對使用者沒有用途。
+; VB-CABLE(捐贈制,www.vb-cable.com)依 VB-Audio 授權內附原廠套件,
+; 打包前由 driver\fetch-driver.ps1 下載。
+; install-driver.ps1 只留給解除安裝時移除舊版裝過的 usbip-win2。
 Source: "..\driver\*"; DestDir: "{app}\driver"; \
-    Excludes: "fetch-driver.ps1,*.part"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
+    Excludes: "fetch-driver.ps1,*.part,USBip-*.exe"; \
+    Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; 授權聲明跟著安裝檔走(驅動的授權檔在上面的 driver\* 裡)
 Source: "..\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\KTISV\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [InstallDelete]
+; 改用 VB-CABLE 之後不再附 usbip-win2 的安裝檔
+Type: files; Name: "{app}\driver\USBip-*.exe"
 ; 2.0.0 附的舊驅動(Virtual Audio Driver)沒有 Microsoft 簽章,裝了也載不起來
 Type: files; Name: "{app}\driver\VirtualAudioDriver.*"
 Type: files; Name: "{app}\driver\nefconw.exe"
@@ -130,36 +123,48 @@ begin
     Result := -1;
 end;
 
-#ifdef HasMic
-procedure InstallMic;
+function VbCableInstalled: Boolean;
+var
+  Names: TArrayOfString;
+  Path: String;
+  I: Integer;
+begin
+  Result := False;
+  if not RegGetSubkeyNames(HKLM, 'SYSTEM\CurrentControlSet\Services', Names) then Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\' + Names[I], 'ImagePath', Path)
+       and (Pos('vbaudio_cable', Lowercase(Path)) > 0) then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+// VB-CABLE 是必要元件。KTISV 本身不提權,只有這一步跳 UAC。
+// 靜默安裝時沒有人能回應,留給 App 第一次開啟時處理。
+procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
-  WizardForm.StatusLabel.Caption := '正在安裝虛擬麥克風元件,約需一分鐘…';
-  ResultCode := RunDriverScript('');
+  if (CurStep <> ssPostInstall) or WizardSilent or VbCableInstalled then Exit;
+  MsgBox('KTISV 需要 VB-CABLE(VB-Audio 的捐贈制虛擬音效卡,www.vb-cable.com,歡迎捐款支持)。' + #13#10 + #13#10 +
+         '接下來會安裝它:請在 UAC 對話框按「是」,' + #13#10 +
+         'Windows 詢問是否安裝驅動時請同意(若出現 VB-CABLE 視窗,按「Install Driver」)。', mbInformation, MB_OK);
+  WizardForm.StatusLabel.Caption := '正在安裝 VB-CABLE…';
+  if not ShellExec('runas', ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+                   '-NoProfile -ExecutionPolicy Bypass -File "' +
+                   ExpandConstant('{app}\driver\install-vbcable.ps1') + '"',
+                   '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    ResultCode := -1;
   case ResultCode of
-    0: MsgBox('虛擬麥克風裝好了。' + #13#10 + #13#10 +
-              'KTISV 開著的時候,Discord 的輸入裝置請選「KTISV Virtual Mic」。',
-              mbInformation, MB_OK);
-    10: MsgBox('虛擬麥克風裝好了,但要重新開機才能用。' + #13#10 + #13#10 +
-               '重開機後開啟 KTISV,Discord 的輸入裝置請選「KTISV Virtual Mic」。',
-               mbInformation, MB_OK);
-    -1: MsgBox('沒有安裝虛擬麥克風(未同意系統管理員權限)。' + #13#10 + #13#10 +
-               'KTISV 仍然可以用耳機唱。之後可從「設定 → 設定虛擬麥克風」再安裝。',
-               mbInformation, MB_OK);
+    0: ;
+    10: MsgBox('VB-CABLE 裝好了,請重新開機後再使用。' + #13#10 + #13#10 +
+               'Discord 與 OBS 的輸入裝置選「CABLE Output」。', mbInformation, MB_OK);
   else
-    MsgBox('虛擬麥克風沒有安裝成功(結束碼 ' + IntToStr(ResultCode) + ')。' + #13#10 + #13#10 +
-           'KTISV 仍然可以用耳機唱。可從「設定 → 設定虛擬麥克風」再試一次,或改用 VB-CABLE。',
-           mbError, MB_OK);
+    MsgBox('VB-CABLE 沒有裝成功。' + #13#10 + #13#10 +
+           'KTISV 在裝好之前無法使用;開啟 KTISV 後可以再安裝一次。', mbError, MB_OK);
   end;
 end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('virtualmic') then
-    InstallMic;
-end;
-#endif
 
 // 解除安裝時問要不要一併移除元件:別的軟體可能也在用 USB/IP,而且移除要提權,
 // 不該無聲進行。靜默解除安裝時保留。

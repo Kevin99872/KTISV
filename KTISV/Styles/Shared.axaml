@@ -77,17 +77,26 @@
     </Style>
 
     <Style Selector="Button.accent">
-        <Setter Property="Background" Value="{DynamicResource Ktisv.Accent}"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentGradient}"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="Button.accent /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentGradient}"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
     <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentHover}"/>
+        <Setter Property="Background" Value="{DynamicResource Ktisv.AccentGradientHover}"/>
         <Setter Property="Foreground" Value="White"/>
     </Style>
     <Style Selector="Button.accent:pressed /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource Ktisv.AccentPressed}"/>
         <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <!-- 主色按鈕的底色蓋掉了內建的停用外觀,停用時自己調淡 -->
+    <Style Selector="Button.accent:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
     </Style>
 
     <Style Selector="Button.tiny">
@@ -96,11 +105,43 @@
         <Setter Property="MinWidth" Value="0"/>
     </Style>
 
-    <!-- 分頁列:大一點、好點 -->
-    <Style Selector="TabControl.main > TabItem">
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="Padding" Value="{DynamicResource Ktisv.TabPadding}"/>
+    <!-- 按下去的回饋。只縮放,不改大小,旁邊的東西不會跟著動 -->
+    <Style Selector="Button">
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="RenderTransform" Value="scale(1)"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button:pressed">
+        <Setter Property="RenderTransform" Value="scale(0.96)"/>
+    </Style>
+
+    <!-- 主視窗左側導覽。42 高 + 4 間距 = MainWindow.axaml.cs 的 NavItemHeight -->
+    <Style Selector="ListBox.nav > ListBoxItem">
+        <Setter Property="Height" Value="42"/>
         <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="0,0,0,4"/>
+        <Setter Property="Padding" Value="13,0"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextMuted}"/>
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem PathIcon">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="ListBox.nav > ListBoxItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextStrong}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <!-- 選取底色由會滑動的 NavIndicator 畫 -->
+    <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextStrong}"/>
     </Style>
 
     <!-- 強調色色票 -->

@@ -248,6 +248,9 @@ def _cpu_session(model_path: str):
     threads = max(1, (os.cpu_count() or 2) // 2)
     opts.intra_op_num_threads = threads
     opts.inter_op_num_threads = 1
+    # 預先規劃的記憶體樣式會和 arena 各佔一份:16 秒的歌實測峰值 3516 → 1985 MB,
+    # 輸出逐位元相同、速度沒有差別。連 arena 也關掉可以再少 300 MB,但慢三成,不划算。
+    opts.enable_mem_pattern = False
     return ort.InferenceSession(model_path, opts,
                                 providers=["CPUExecutionProvider"])
 
@@ -412,14 +415,16 @@ def separate(path: str,
     channels = channels if isinstance(channels, int) else 2
     if refine is None:
         refine = _is_gpu(session)
-    holder = [session, model_path]
     started_on_gpu = _is_gpu(session)
-
-    if progress:
-        progress("解碼音訊", 0.05)
     # 模型是用某個取樣率訓練的,而 export.py 預設 44100。先照模型的取樣率
     # 推論,最後再轉成引擎要的取樣率 —— 不能拿 48k 的資料餵給 44.1k 訓的模型。
     model_sr = _model_samplerate(session)
+    # 之後只有 holder 拿著模型:清掉它,記憶體與顯存就立刻還給系統
+    holder = [session, model_path]
+    del session
+
+    if progress:
+        progress("解碼音訊", 0.05)
     audio = ffmpeg.decode_to_array(path, model_sr, channels, cancel=cancel)   # (n, ch)
     total = len(audio)
     if total == 0:
@@ -432,6 +437,7 @@ def separate(path: str,
             return None
         return lambda f: progress(label, 0.05 + (index + f) * share)
 
+    fall_back = False
     try:
         vocals, instrumental = _run_chunks(holder, audio, seg, channels, cancel,
                                            stage(0, "分離中"), cpu_fallback_model)
@@ -447,6 +453,11 @@ def separate(path: str,
                 beta=_meta_float(holder[0], "decorrelate_beta", _DEC_BETA),
                 cancel=cancel, samplerate=model_sr)
     except _CpuFallback:
+        fall_back = True
+    # 後面的抑制與重取樣用不到模型,先放掉。改用 CPU 重來也要等離開 except 才做:
+    # 例外還活著的話會連帶抓住 GPU 模型,變成兩個模型同時佔記憶體。
+    holder.clear()
+    if fall_back:
         return separate(path, cpu_fallback_model, samplerate, suppression, progress, cancel,
                         refine=False)
 

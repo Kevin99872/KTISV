@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:l="using:KTISV.Localizing"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:KTISV.ViewModels"
+             x:Class="KTISV.Views.RequiredComponentView"
+             x:DataType="vm:MainWindowViewModel">
+
+    <!-- 缺 VB-CABLE 時蓋住分頁區:只留安裝、重新偵測與使用說明 -->
+    <ScrollViewer>
+        <Border Classes="card" MaxWidth="560" Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="14">
+                <TextBlock Classes="heading" FontSize="18" Text="{l:Tr '需要先安裝 VB-CABLE'}"/>
+                <TextBlock Classes="hint" TextWrapping="Wrap"
+                           Text="{l:Tr 'KTISV 靠 VB-CABLE 把混音送進 Discord 和 OBS。裝好並重新開機後,其他功能就會開啟。VB-CABLE 是 VB-Audio 的捐贈制軟體(www.vb-cable.com,歡迎捐款支持)。'}"/>
+                <Button Classes="accent" Content="{l:Tr '下載並安裝 VB-CABLE'}" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        IsVisible="{Binding CanInstallBundledDriver}"
+                        Command="{Binding InstallDriverCommand}"
+                        IsEnabled="{Binding !IsInstallingDriver}"/>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" Content="{l:Tr '開啟下載頁'}" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Command="{Binding OpenUrlCommand}" CommandParameter="https://vb-audio.com/Cable/"/>
+                    <Button Grid.Column="1" Content="{l:Tr '我裝好了,重新偵測'}" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Command="{Binding RecheckDevicesCommand}"/>
+                </Grid>
+                <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsInstallingDriver}"/>
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding SetupMessage}"
+                           IsVisible="{Binding SetupMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>
