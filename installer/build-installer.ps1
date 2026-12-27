@@ -76,10 +76,8 @@ if (-not (Test-Path (Join-Path $publishDir "KTISV.exe"))) {
     exit 1
 }
 
-# VB-CABLE 是必要元件,安裝檔要內附原廠套件
-if (-not (Get-ChildItem (Join-Path $root "driver") -Filter "VBCABLE_Driver_Pack*.zip")) {
-    & (Join-Path $root "driver\fetch-driver.ps1")
-}
+# 安裝檔要內附虛擬麥克風元件;fetch-driver.ps1 會核對 SHA256,不符就中止
+& (Join-Path $root "driver\fetch-driver.ps1")
 
 # --- 2. 編譯安裝檔 ---
 $isccArgs = @()

@@ -112,24 +112,22 @@ KTISV\bin\Release\net10.0\win-x64\publish\
 
 ### 2. 虛擬音效卡(要送給 Discord 的話必要)
 
-Windows 沒有內建「把程式輸出變成麥克風」的功能,需要虛擬音效卡。KTISV 用 **VB-CABLE**,它是必要元件:
-安裝檔內附原廠套件並在安裝時執行;免安裝版在程式裡按「下載並安裝 VB-CABLE」。裝完重新開機,
-裝置清單裡會出現 `CABLE Input` 與 `CABLE Output`。沒偵測到時,除了「使用說明」以外的介面都停用。
+Windows 沒有內建「把程式輸出變成麥克風」的功能。KTISV 自己模擬一支 USB 麥克風「KTISV Virtual Mic」,
+**開著軟體時才出現,關掉就消失**。它需要裝一次元件 usbip-win2(Microsoft 簽章,見 [driver/README.md](../driver/README.md)):
+安裝檔會自動安裝,免安裝版在程式裡按「安裝虛擬麥克風」。沒偵測到時,除了「使用說明」以外的介面都停用。
 
-VB-CABLE 是 VB-Audio 的捐贈制（donationware）軟體，來源 [www.vb-cable.com](https://www.vb-cable.com)，覺得好用請支持原作者。
-
-舊版安裝過的「KTISV Virtual Mic」(usbip-win2)仍可使用,但不再隨安裝檔提供。
+自己裝了 [VB-CABLE](https://www.vb-cable.com) 也能用,下面括號裡是它的選法。
 
 接線方式:
 
 | 位置 | 選什麼 |
 |---|---|
-| KTISV → 「虛擬麥克風」 | **CABLE Input** |
-| Discord → 設定 → 語音與視訊 → 輸入裝置 | **CABLE Output** |
+| KTISV → 「虛擬麥克風」 | **KTISV Virtual Mic**(VB-CABLE:`CABLE Input`) |
+| Discord → 設定 → 語音與視訊 → 輸入裝置 | **KTISV Virtual Mic**(VB-CABLE:`CABLE Output`) |
 | KTISV → 「耳機」 | 你真正的耳機 |
 | KTISV → 「麥克風」 | 你真正的麥克風 |
 
-> **裝完一定要做:把 Windows 預設播放裝置改回耳機。**
+> **用 VB-CABLE 的話,裝完一定要把 Windows 預設播放裝置改回耳機。**
 > VB-CABLE 安裝後常常會把系統預設輸出搶成 `CABLE Input`。沒改回來的話,所有系統聲音
 > (瀏覽器、遊戲、通知音)都會灌進這條線路讓對方聽到,而且你自己什麼都聽不到。
 > 位置:設定 → 系統 → 音效 → 輸出。`test_loopback` 會檢查這一項。
@@ -137,7 +135,7 @@ VB-CABLE 是 VB-Audio 的捐贈制（donationware）軟體，來源 [www.vb-cabl
 > Discord 的**回音消除 / 噪音抑制**會把音樂當成噪音削掉,請在語音設定裡關掉它們,
 > 否則對方聽到的歌會斷斷續續。
 
-> 兩端取樣率要一致。在「音效 → 進階 → 裝置內容」把 `CABLE Input` 與 `CABLE Output`
+> 用 VB-CABLE 時,兩端取樣率要一致。在「音效 → 進階 → 裝置內容」把 `CABLE Input` 與 `CABLE Output`
 > 的預設格式都設成 48000 Hz,和引擎一致,否則會破音或音調跑掉。
 
 ### Linux 與 macOS
@@ -440,13 +438,16 @@ XAML 用編譯期繫結(`AvaloniaUseCompiledBindingsByDefault`),所以繫結路�
 建虛擬環境(會被自動偵測)。詳細錯誤在「記錄」分頁。
 
 **Discord 那邊沒聲音**
-確認 KTISV 的「虛擬麥克風」選 `CABLE Input`、
-Discord 的輸入裝置選 `CABLE Output`。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
+確認 KTISV 的「虛擬麥克風」和 Discord 的輸入裝置都選 `KTISV Virtual Mic`
+(用 VB-CABLE 則是 `CABLE Input` 與 `CABLE Output`)。看 KTISV 的「虛擬麥克風輸出」電平表有沒有在動 —— 有動就代表 KTISV 這側正常,
 問題在 Discord 的設定。要更明確的話跑 `python -m tests.test_loopback`,它會直接告訴你
 對端到底收到什麼。
 
-**Discord 裡找不到 CABLE Output**
-VB-CABLE 裝完要重新開機。開機後仍沒有的話,把 Discord 完全關閉再開,或重新安裝 VB-CABLE。
+**Discord 裡找不到 KTISV Virtual Mic**
+KTISV 要開著它才會出現。剛裝好元件的話先重新開機;仍沒有就把 Discord 完全關閉再開。
+
+**裝了 VB-CABLE 卻偵測不到**
+到裝置管理員看「VB-Audio Virtual Cable」有沒有警告圖示。有的話重新開機,或在上面按右鍵停用再啟用。
 
 **自己的耳機突然什麼都聽不到 / 對方聽得到我的瀏覽器聲音**
 Windows 預設播放裝置被 VB-CABLE 搶走了。設定 → 系統 → 音效 → 輸出,改回你的耳機。

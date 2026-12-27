@@ -747,30 +747,37 @@ namespace KTISV.ViewModels
 
         /// <summary>裝置清單讀到之前不下判斷,免得啟動時介面先鎖一下。</summary>
         private bool _devicesKnown;
+        /// <summary>KTISV 自己的虛擬麥克風已經接上(引擎開著時才存在)。</summary>
+        private bool _hasOwnMic;
         private bool _hasVbCable;
 
-        /// <summary>Windows 上 VB-CABLE 是必要元件;其他平台看有沒有虛擬麥克風。</summary>
+        /// <summary>Windows 上要有 KTISV 自己的麥克風或 VB-CABLE;其他平台看有沒有虛擬麥克風。</summary>
         public bool VirtualMicReady => OperatingSystem.IsWindows()
-            ? _hasVbCable
+            ? _hasOwnMic || _hasVbCable
             : HasVirtualInput && HasVirtualOutput;
 
-        /// <summary>缺 VB-CABLE:除了「使用說明」以外的介面都停用。</summary>
-        public bool NeedsVbCable => OperatingSystem.IsWindows() && _devicesKnown && !_hasVbCable;
+        /// <summary>Windows 上沒有虛擬麥克風:除了「使用說明」以外的介面都停用。</summary>
+        public bool NeedsVirtualMic => OperatingSystem.IsWindows() && _devicesKnown && !VirtualMicReady;
 
-        public bool IsUiUnlocked => !NeedsVbCable;
-        public bool ShowRequiredGate => NeedsVbCable && SelectedTabIndex != HelpTabIndex;
+        public bool IsUiUnlocked => !NeedsVirtualMic;
+        public bool ShowRequiredGate => NeedsVirtualMic && SelectedTabIndex != HelpTabIndex;
         public const int HelpTabIndex = 5;
 
         /// <summary>Discord / OBS 要選的那支麥克風的名稱。</summary>
-        public string VirtualMicName => OperatingSystem.IsWindows() ? "CABLE Output (VB-Audio Virtual Cable)"
+        public string VirtualMicName => UsesVbCable ? "CABLE Output (VB-Audio Virtual Cable)"
             : OperatingSystem.IsMacOS() ? "BlackHole 2ch" : "KTISV Virtual Mic";
+
+        /// <summary>聲音送進 VB-CABLE,而不是 KTISV 自己的麥克風。</summary>
+        public bool UsesVbCable => OperatingSystem.IsWindows() && _hasVbCable
+            && (!_hasOwnMic || VirtualDevice?.Name.StartsWith("CABLE", StringComparison.OrdinalIgnoreCase) == true);
 
         private void RaiseVirtualMicState()
         {
             foreach (var name in new[]
                      {
-                         nameof(VirtualMicReady), nameof(NeedsVbCable), nameof(IsUiUnlocked),
+                         nameof(VirtualMicReady), nameof(NeedsVirtualMic), nameof(IsUiUnlocked),
                          nameof(ShowRequiredGate), nameof(SummaryVirtual), nameof(CanWizardNext),
+                         nameof(VirtualMicName), nameof(UsesVbCable),
                      })
                 OnPropertyChanged(name);
         }
@@ -881,7 +888,12 @@ namespace KTISV.ViewModels
         }
 
         partial void OnHeadphoneDeviceChanged(AudioDevice? value) => PushDevices();
-        partial void OnVirtualDeviceChanged(AudioDevice? value) => PushDevices();
+        partial void OnVirtualDeviceChanged(AudioDevice? value)
+        {
+            OnPropertyChanged(nameof(VirtualMicName));
+            OnPropertyChanged(nameof(UsesVbCable));
+            PushDevices();
+        }
         partial void OnMicDeviceChanged(AudioDevice? value) => PushDevices();
 
         private void PushDevices()
@@ -2213,6 +2225,8 @@ namespace KTISV.ViewModels
                 HasVirtualInput = devices.HasVirtualInput;
                 VirtualFamilies = devices.VirtualFamilies is { Length: > 0 } f
                     ? L.List(f) : "";
+                // 只有真的接上時,引擎才會把自己的麥克風列進輸出(host API 是 "KTISV")
+                _hasOwnMic = devices.Outputs.Any(d => d.HostApi == "KTISV");
                 _hasVbCable = devices.VirtualFamilies?.Contains("VB-CABLE") == true;
                 _devicesKnown = true;
                 OnPropertyChanged(nameof(VirtualStatusText));
@@ -2298,6 +2312,13 @@ namespace KTISV.ViewModels
             SetupMessage = L.T("重新掃描裝置…");
             SetupFailed = false;
             await RefreshDevicesAsync();
+            string? reason = null;
+            if (NeedsVirtualMic)
+            {
+                // 元件裝了但麥克風沒接上(例如剛重裝完):請引擎再接一次
+                reason = await AttachVirtualMicAsync();
+                if (reason is null) await RefreshDevicesAsync();
+            }
 
             if (VirtualMicReady)
             {
@@ -2308,7 +2329,8 @@ namespace KTISV.ViewModels
             else
             {
                 SetupFailed = true;
-                SetupMessage = L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
+                SetupMessage = reason
+                    ?? L.T("還是沒有偵測到虛擬麥克風。剛裝好的驅動可能需要重新開機才會出現。");
             }
         }
 
@@ -2320,6 +2342,28 @@ namespace KTISV.ViewModels
         public bool IsLinuxPlatform => OperatingSystem.IsLinux();
         public bool IsMacPlatform => OperatingSystem.IsMacOS();
         public string MacInstallCommand => "brew install blackhole-2ch";
+
+        /// <summary>
+        /// Windows:請引擎接上虛擬麥克風。
+        /// 回傳失敗原因;已接上或還沒裝元件都回傳 null。
+        /// </summary>
+        private async Task<string?> AttachVirtualMicAsync()
+        {
+            try
+            {
+                var result = await _client.CallAsync("virtual_device", new { action = "create" });
+                if (result.TryGetProperty("ok", out var ok) && ok.GetBoolean()) return null;
+                var installed = result.TryGetProperty("driver_installed", out var flag)
+                    && flag.GetBoolean();
+                return installed && result.TryGetProperty("message", out var text)
+                    ? L.FromEngine(text.GetString()) : null;
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"virtual_device: {ex.Message}");
+                return null;
+            }
+        }
 
         /// <summary>Linux:請引擎用 pactl 建立虛擬喇叭與虛擬麥克風。</summary>
         [RelayCommand]
@@ -2359,7 +2403,7 @@ namespace KTISV.ViewModels
         {
             IsInstallingDriver = true;
             SetupFailed = false;
-            SetupMessage = L.T("正在安裝 VB-CABLE…請在 UAC 對話框按「是」,並同意安裝驅動。");
+            SetupMessage = L.T("正在安裝虛擬麥克風元件,約需一分鐘…請在 UAC 對話框按「是」。");
 
             try
             {
@@ -2374,7 +2418,19 @@ namespace KTISV.ViewModels
                     && result.ExitCode != DriverInstaller.ExitRebootRequired;
                 if (!result.Success) return;
 
+                var reason = await AttachVirtualMicAsync();
                 await RefreshDevicesAsync();
+                if (reason is null && _hasOwnMic)
+                {
+                    _uiSettings.SetupCompleted = true;
+                    _uiSettings.Save();
+                    SetupMessage = L.T("完成!Discord 的輸入裝置請選「KTISV Virtual Mic」。");
+                }
+                else
+                {
+                    SetupMessage = reason
+                        ?? L.T("元件已安裝,但麥克風還沒出現 —— 通常重新開機後就會好。");
+                }
             }
             catch (Exception ex)
             {

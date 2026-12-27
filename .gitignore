@@ -13,5 +13,5 @@ obj/
 driver/USBip-*.exe
 driver/*.part
 
-# VB-CABLE 原廠套件:打包時下載,不進版本庫
+# 2.2.0 打包時下載的 VB-CABLE 原廠套件,不進版本庫
 driver/VBCABLE_Driver_Pack*.zip

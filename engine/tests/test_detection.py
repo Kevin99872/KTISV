@@ -112,6 +112,13 @@ def test_output_preference() -> None:
     ])
     check("VB-CABLE 優先於其他家族", idx == 1, f"選了 #{idx}")
 
+    # KTISV 自己的麥克風不必另外裝音效卡,兩個都有時以它為主
+    idx = pick([
+        ("CABLE Input (VB-Audio Virtual Cable)", "Windows WASAPI"),
+        ("KTISV Virtual Mic", "KTISV"),
+    ])
+    check("KTISV Virtual Mic 優先於 VB-CABLE", idx == 1, f"選了 #{idx}")
+
     # 同一裝置有多個 host API 時偏好 WASAPI(延遲較低)
     idx = pick([
         ("CABLE Input (VB-Audio Virtual Cable)", "MME"),

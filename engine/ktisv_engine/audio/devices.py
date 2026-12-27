@@ -75,8 +75,8 @@ KNOWN_FAMILIES = (
 # KTISV 要寫入的那一端(虛擬「喇叭」)的名稱關鍵字,依偏好排序。
 _OUTPUT_PRIORITY = (
     "ktisv virtual speaker",  # Linux:KTISV 自己建立的
-    "cable input",            # VB-CABLE(Windows 的必要元件)
-    "ktisv virtual mic",      # Windows:舊版裝過的 KTISV USB 麥克風
+    "ktisv virtual mic",      # Windows:KTISV 自己的 USB 麥克風
+    "cable input",            # VB-CABLE
     "blackhole",              # macOS
     "voicemeeter input",
     "voicemeeter aux input",

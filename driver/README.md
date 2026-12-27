@@ -1,12 +1,9 @@
-> **2026-12 起**:Windows 改用 VB-CABLE 作為必要元件(`fetch-driver.ps1` 下載、`install-vbcable.ps1` 安裝)。
-> 下面關於 usbip-win2 的內容是舊方案,安裝檔不再附它。
-
 # Windows 虛擬麥克風
 
 > **這個資料夾只和 Windows 有關。** Linux 由引擎執行時用 `pactl` 建立虛擬裝置,macOS 請安裝 BlackHole ——
 > 兩者的說明見根目錄 README 的「支援平台」。
 
-KTISV 沒有它也能跑(耳機那一路完全正常),只是無法把混音送進 Discord。
+安裝檔會自動裝好它;免安裝版在第一次開啟時安裝。沒有它(也沒有 VB-CABLE)時,KTISV 會停在安裝畫面。
 
 ## 怎麼運作
 
@@ -78,7 +75,7 @@ USB 廠商 / 產品編號目前借用 Linux USB gadget 的「Audio Gadget」(1D6
 
 | 方案 | 能否內附 | 備註 |
 |---|---|---|
-| **VB-CABLE** | ✅ 有條件(標明來源與捐贈制) | **目前的必要元件**,見 `install-vbcable.ps1` |
-| **VoiceMeeter** | ❌ 同上 | 功能多但較重 |
+| **VB-CABLE** | ✅ 有條件(標明來源與捐贈制) | 2.2.0 內附過。現在不附,使用者自己裝了也能用 |
+| **VoiceMeeter** | ❌ 需 VB-Audio 授權 | 功能多但較重 |
 | **VAC** | ❌ 需 OEM 授權 | 付費 |
 | Virtual Audio Driver | ✅ MIT | 2.0.0 內附過。沒有 Microsoft 核心簽章,開著 Secure Boot 載不起來,已移除 |

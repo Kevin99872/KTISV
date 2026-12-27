@@ -17,34 +17,43 @@ namespace KTISV.Services
         bool Cancelled = false);
 
     /// <summary>
-    /// 安裝 Windows 上必要的虛擬音效卡 VB-CABLE。
+    /// 安裝虛擬麥克風元件(usbip-win2,Microsoft 簽章的虛擬 USB 控制器)。
     ///
-    /// 實際工作交給 driver\install-vbcable.ps1(需要系統管理員權限):向 VB-Audio 官網
-    /// 下載原廠套件、核對簽章、開啟原廠安裝程式。KTISV 本身不轉散布 VB-CABLE。
+    /// 實際工作交給 driver\install-driver.ps1(需要系統管理員權限),
+    /// 這裡負責定位資料夾、以 UAC 提權執行、把結束碼翻成看得懂的訊息。
+    /// 裝好之後麥克風由引擎每次啟動時自己接上,不再需要管理員。
     /// </summary>
     public sealed class DriverInstaller
     {
         /// <summary>驅動資料夾;找不到時為 null。</summary>
         public string? DriverDirectory { get; private set; }
 
-        /// <summary>裝好了,但要重新開機才能用(install-vbcable.ps1 的結束碼)。</summary>
+        /// <summary>資料夾裡有沒有元件安裝檔(跑過 fetch-driver.ps1 才會有)。</summary>
+        public bool HasSetup { get; private set; }
+
+        /// <summary>裝好了,但要重新開機才能用(install-driver.ps1 的結束碼)。</summary>
         public const int ExitRebootRequired = 10;
 
         public DriverInstaller() => Refresh();
 
-        public void Refresh() => DriverDirectory = LocateDriverDirectory();
+        public void Refresh()
+        {
+            DriverDirectory = LocateDriverDirectory();
+            HasSetup = DriverDirectory is not null
+                && Directory.EnumerateFiles(DriverDirectory, "USBip-*-x64.exe").Any();
+        }
 
         public string ScriptPath =>
             DriverDirectory is null ? "" : Path.Combine(DriverDirectory, ScriptName);
 
-        private const string ScriptName = "install-vbcable.ps1";
+        private const string ScriptName = "install-driver.ps1";
 
-        public bool CanInstall => OperatingSystem.IsWindows() && File.Exists(ScriptPath);
+        public bool CanInstall => OperatingSystem.IsWindows() && HasSetup && File.Exists(ScriptPath);
 
         public async Task<DriverInstallResult> InstallAsync()
         {
             if (!CanInstall)
-                return new DriverInstallResult(false, -1, L.T("找不到安裝腳本。請重新安裝 KTISV。"), "");
+                return new DriverInstallResult(false, -1, L.T("這個版本沒有附虛擬麥克風元件。"), "");
 
             var logPath = Path.Combine(Path.GetTempPath(),
                                        $"ktisv-driver-{Guid.NewGuid():N}.log");
@@ -81,7 +90,7 @@ namespace KTISV.Services
             var log = Quote(logPath);
             var command =
                 "$code = 1; " +
-                $"try {{ & {Quote(ScriptPath)} *> {log}; " +
+                $"try {{ & {Quote(ScriptPath)} -DriverPath {Quote(DriverDirectory!)} *> {log}; " +
                 "$code = $LASTEXITCODE } " +
                 $"catch {{ $_ | Out-File -Append -FilePath {log}; $code = 1 }}; " +
                 "exit $code";
@@ -130,20 +139,19 @@ namespace KTISV.Services
         /// <summary>PowerShell 單引號字串:內部的單引號要成對加倍。</summary>
         private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
 
-        /// <summary>把腳本的結束碼翻成使用者看得懂的說明(對應 install-vbcable.ps1 開頭的說明)。</summary>
+        /// <summary>把腳本的結束碼翻成使用者看得懂的說明(對應 install-driver.ps1 開頭的說明)。</summary>
         private static DriverInstallResult Interpret(int exitCode, string log) => exitCode switch
         {
-            0 => new DriverInstallResult(true, 0, L.T("VB-CABLE 已安裝。"), log),
+            0 => new DriverInstallResult(true, 0, L.T("元件安裝完成。"), log),
             2 => new DriverInstallResult(false, 2, L.T("需要系統管理員權限才能安裝。"), log),
-            3 => new DriverInstallResult(false, 3,
-                L.T("VB-CABLE 下載失敗。請檢查網路,或按「開啟下載頁」手動安裝。"), log),
-            4 => new DriverInstallResult(false, 4,
-                L.T("下載到的安裝程式簽章不符,已中止。請按「開啟下載頁」手動安裝。"), log),
+            3 or 4 => new DriverInstallResult(false, exitCode,
+                L.T("元件安裝檔不見了或內容不對。請重新安裝 KTISV,或改用 VB-CABLE。"), log),
             9 => new DriverInstallResult(false, 9,
-                L.T("VB-CABLE 沒有裝上。請再試一次,並在安裝程式裡按「Install Driver」。"), log),
+                L.T("元件裝好了,但沒有啟動。請重新開機再試一次;仍然不行就改用 VB-CABLE。"), log),
             ExitRebootRequired => new DriverInstallResult(false, exitCode,
-                L.T("VB-CABLE 裝好了。請重新開機,再開啟 KTISV。"), log),
-            12 => new DriverInstallResult(false, 12, L.T("需要 64 位元的 Windows。"), log),
+                L.T("裝好了。請重新開機,之後開啟 KTISV 就會自動接上。"), log),
+            12 => new DriverInstallResult(false, 12,
+                L.T("需要 64 位元的 Windows 10(1903)以上。請改用 VB-CABLE。"), log),
             _ => new DriverInstallResult(false, exitCode,
                 L.F("安裝失敗(結束碼 {0})。詳見記錄。", exitCode), log),
         };

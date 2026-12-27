@@ -157,17 +157,21 @@
                                 <Border Background="{DynamicResource Ktisv.InfoBg}" BorderBrush="{DynamicResource Ktisv.Accent}" BorderThickness="1"
                                         CornerRadius="6" Padding="12" IsVisible="{Binding IsWindowsPlatform}">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="{l:Tr '安裝 VB-CABLE(必要元件)'}" FontSize="13"
+                                        <TextBlock Text="{l:Tr '內建的虛擬麥克風(建議)'}" FontSize="13"
                                                    FontWeight="SemiBold" Foreground="{DynamicResource Ktisv.Info}"/>
                                         <TextBlock Classes="hint"
-                                                   Text="{l:Tr 'VB-CABLE 是 VB-Audio 的捐贈制虛擬音效卡(www.vb-cable.com,歡迎捐款支持)。按下面的按鈕安裝,Windows 詢問是否安裝驅動時請同意,裝完請重新開機。'}"/>
-                                        <Button Classes="accent" Content="{l:Tr '下載並安裝 VB-CABLE'}"
+                                                   Text="{l:Tr '裝一次就好,之後 KTISV 開著時電腦就會多一支「KTISV Virtual Mic」,Discord 的輸入裝置選它。使用 Microsoft 簽章的開源元件 usbip-win2,不必關閉 Secure Boot。'}"/>
+                                        <TextBlock Classes="hint" IsVisible="{Binding CanInstallBundledDriver}"
+                                                   Text="{l:Tr '安裝時 USB 裝置(滑鼠、鍵盤、隨身碟)會斷線一兩秒,請先停止複製檔案;裝完可能需要重新開機。'}"/>
+                                        <Button Classes="accent" Content="{l:Tr '安裝虛擬麥克風(需要系統管理員權限)'}"
                                                 HorizontalAlignment="Left"
                                                 IsVisible="{Binding CanInstallBundledDriver}"
                                                 Command="{Binding InstallDriverCommand}"
                                                 IsEnabled="{Binding !IsInstallingDriver}"/>
+                                        <TextBlock Classes="hint" IsVisible="{Binding !CanInstallBundledDriver}"
+                                                   Text="{l:Tr '這個版本沒有附虛擬麥克風元件。'}"/>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Button Content="{l:Tr '開啟下載頁'}"
+                                            <Button Content="{l:Tr '改用 VB-CABLE(開啟下載頁)'}"
                                                     Command="{Binding OpenUrlCommand}"
                                                     CommandParameter="https://vb-audio.com/Cable/"/>
                                             <Button Content="{l:Tr '我裝好了,重新偵測'}"

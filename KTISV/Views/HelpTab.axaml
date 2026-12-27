@@ -20,7 +20,7 @@
                     <TextBlock Classes="heading" Text="{l:Tr '開始之前'}"/>
                     <TextBlock Classes="label" Text="{l:Tr '1. 在「卡拉 OK」頁確認「虛擬麥克風」已選好,耳機和麥克風選你的實體裝置。'}"/>
                     <TextBlock Classes="label" Text="{l:Tr '2. 按左下角「啟動音訊」。KTISV 要開著,Discord 和 OBS 才收得到聲音。'}"/>
-                    <TextBlock Classes="label" Text="{l:Tr '3. Windows 的預設輸出維持你的耳機,不要改成 CABLE Input。'}" IsVisible="{Binding IsWindowsPlatform}"/>
+                    <TextBlock Classes="label" Text="{l:Tr '3. Windows 的預設輸出維持你的耳機,不要改成 CABLE Input。'}" IsVisible="{Binding UsesVbCable}"/>
                     <TextBlock Classes="hint" Text="{l:Tr '下面兩個軟體要選的麥克風名稱:'}"/>
                     <SelectableTextBlock Text="{Binding VirtualMicName}" FontSize="15" FontWeight="SemiBold"
                                          Foreground="{DynamicResource Ktisv.TextStrong}"/>

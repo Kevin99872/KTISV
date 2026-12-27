@@ -145,7 +145,7 @@
                                            Text="{l:Tr '沒有偵測到虛擬麥克風。要讓 Discord 聽到混音,請按下面的按鈕設定。'}"/>
                                 <controls:HelpButton Text="{l:Tr '建議 BlackHole(免費):安裝後把這裡的「虛擬麥克風」與 Discord 的輸入都選 BlackHole 2ch。'}" IsVisible="{Binding IsMacPlatform}"/>
                                 <controls:HelpButton Text="{l:Tr 'KTISV 啟動時會自動建立「KTISV Virtual Mic」。沒有出現的話,到設定精靈按「建立虛擬麥克風」。'}" IsVisible="{Binding IsLinuxPlatform}"/>
-                                <controls:HelpButton Text="{l:Tr '安裝 VB-CABLE 並重新開機後,Discord 與 OBS 的輸入裝置選「CABLE Output」。'}" IsVisible="{Binding IsWindowsPlatform}"/>
+                                <controls:HelpButton Text="{l:Tr '裝一次內建元件之後,KTISV 開著時就會有「KTISV Virtual Mic」,Discord 的輸入裝置選它。也可以改用 VB-CABLE。'}" IsVisible="{Binding IsWindowsPlatform}"/>
                             </StackPanel>
                         </Border>
 
