@@ -64,6 +64,8 @@ namespace KTISV.Views
             base.OnPropertyChanged(change);
             if (change.Property == WindowStateProperty && ViewModel is { } viewModel)
                 viewModel.IsWindowShown = WindowState != WindowState.Minimized;
+            else if (change.Property == IsActiveProperty && ViewModel is { } model)
+                model.IsWindowFocused = IsActive;
         }
 
         private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;

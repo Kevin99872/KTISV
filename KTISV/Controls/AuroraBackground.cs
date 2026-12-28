@@ -13,7 +13,7 @@ namespace KTISV.Controls
     ///
     /// 動畫跑在渲染執行緒上,UI 執行緒忙的時候也不會停頓。光暈移動得很慢,
     /// 每秒 15 格就看不出差別,所以刻意不跑滿更新率 —— 省下來的留給音訊。
-    /// 視窗最小化或關掉動態效果時完全不重畫。
+    /// 視窗最小化、切到別的程式或關掉動態效果時完全不重畫。
     /// </summary>
     public sealed class AuroraBackground : Control
     {
@@ -67,6 +67,8 @@ namespace KTISV.Controls
         {
             private static readonly TimeSpan FrameGap = TimeSpan.FromMilliseconds(1000.0 / 15 - 4);
 
+            private static readonly TimeSpan LongestStep = TimeSpan.FromMilliseconds(200);
+
             private static readonly Blob[] Blobs =
             [
                 new(0.14, 0.12, 0.55, 0.10, 0.12, 38, 0.0),
@@ -79,6 +81,7 @@ namespace KTISV.Controls
             private bool _animated;
             private bool _scheduled;
             private TimeSpan _drawn;
+            private TimeSpan _flow;         // 光暈走了多久。停下來的時間不算,恢復時才不會跳位置
 
             public override void OnMessage(object message)
             {
@@ -105,9 +108,11 @@ namespace KTISV.Controls
             public override void OnAnimationFrameUpdate()
             {
                 _scheduled = false;
-                if (CompositionNow - _drawn >= FrameGap)
+                var gap = CompositionNow - _drawn;
+                if (gap >= FrameGap)
                 {
                     _drawn = CompositionNow;
+                    _flow += gap < LongestStep ? gap : LongestStep;
                     Invalidate();
                 }
                 Schedule();
@@ -117,7 +122,7 @@ namespace KTISV.Controls
             {
                 var (width, height) = (EffectiveSize.X, EffectiveSize.Y);
                 if (width <= 0 || height <= 0) return;
-                var now = _drawn.TotalSeconds;
+                var now = _flow.TotalSeconds;
                 var size = Math.Max(width, height);
                 using var _ = context.PushClip(new Rect(0, 0, width, height));
                 for (var i = 0; i < Blobs.Length && i < _brushes.Length; i++)

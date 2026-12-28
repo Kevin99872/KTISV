@@ -76,6 +76,58 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
+    <!-- 播放控制圖示(Styles/Icons.axaml)。三角形的重心偏左,往右推一點才看起來置中 -->
+    <Style Selector="PathIcon.ico-play">
+        <Setter Property="Data" Value="{StaticResource Icon.Play}"/>
+        <Setter Property="Width" Value="15"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Margin" Value="2,0,0,0"/>
+    </Style>
+    <Style Selector="PathIcon.ico-pause">
+        <Setter Property="Data" Value="{StaticResource Icon.Pause}"/>
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="PathIcon.ico-stop">
+        <Setter Property="Data" Value="{StaticResource Icon.Stop}"/>
+        <Setter Property="Width" Value="13"/>
+        <Setter Property="Height" Value="13"/>
+    </Style>
+    <Style Selector="PathIcon.ico-prev">
+        <Setter Property="Data" Value="{StaticResource Icon.Previous}"/>
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="13"/>
+    </Style>
+    <Style Selector="PathIcon.ico-next">
+        <Setter Property="Data" Value="{StaticResource Icon.Next}"/>
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="13"/>
+    </Style>
+    <Style Selector="PathIcon.ico-up">
+        <Setter Property="Data" Value="{StaticResource Icon.Up}"/>
+        <Setter Property="Width" Value="11"/>
+        <Setter Property="Height" Value="12"/>
+    </Style>
+    <Style Selector="PathIcon.ico-down">
+        <Setter Property="Data" Value="{StaticResource Icon.Down}"/>
+        <Setter Property="Width" Value="11"/>
+        <Setter Property="Height" Value="12"/>
+    </Style>
+    <Style Selector="PathIcon.ico-remove">
+        <Setter Property="Data" Value="{StaticResource Icon.Remove}"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+    </Style>
+    <Style Selector="PathIcon.ico-add">
+        <Setter Property="Data" Value="{StaticResource Icon.Add}"/>
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+    </Style>
+    <Style Selector="PathIcon.small">
+        <Setter Property="Width" Value="12"/>
+        <Setter Property="Height" Value="10"/>
+    </Style>
+
     <Style Selector="Button.accent">
         <Setter Property="Background" Value="{DynamicResource Ktisv.AccentGradient}"/>
         <Setter Property="Foreground" Value="White"/>
@@ -103,6 +155,13 @@
         <Setter Property="Padding" Value="7,3"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="MinWidth" Value="0"/>
+    </Style>
+
+    <!-- 只有圖示的小按鈕:固定大小,圖示寬窄不同也排得整齊 -->
+    <Style Selector="Button.icon">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Padding" Value="0"/>
     </Style>
 
     <!-- 按下去的回饋。只縮放,不改大小,旁邊的東西不會跟著動 -->

@@ -78,16 +78,17 @@ namespace KTISV.ViewModels
             }
         }
 
-        private bool _isWindowActive = true;
+        private bool _isWindowShown = true;
+        private bool _isWindowFocused = true;
 
         /// <summary>視窗看不看得到(由 View 回報)。看不到就停掉背景動畫、影片解碼與電平表。</summary>
         public bool IsWindowShown
         {
-            get => _isWindowActive;
+            get => _isWindowShown;
             set
             {
-                if (_isWindowActive == value) return;
-                _isWindowActive = value;
+                if (_isWindowShown == value) return;
+                _isWindowShown = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsBackdropAnimated));
                 OnPropertyChanged(nameof(IsVideoActive));
@@ -95,7 +96,23 @@ namespace KTISV.ViewModels
             }
         }
 
-        public bool IsBackdropAnimated => MotionEnabled && IsWindowShown;
+        /// <summary>
+        /// 視窗是不是正在使用中(由 View 回報)。切到別的程式時只停背景流動 ——
+        /// 視窗可能還看得到,電平表、歌詞和影片都要繼續。
+        /// </summary>
+        public bool IsWindowFocused
+        {
+            get => _isWindowFocused;
+            set
+            {
+                if (_isWindowFocused == value) return;
+                _isWindowFocused = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsBackdropAnimated));
+            }
+        }
+
+        public bool IsBackdropAnimated => MotionEnabled && IsWindowShown && IsWindowFocused;
 
         public ITransform UiTransform
         {

@@ -18,7 +18,7 @@ namespace KTISV.Services
         [JsonPropertyName("setup_skipped")]
         public bool SetupSkipped { get; set; }
 
-        /// <summary>介面語言代碼(zh-Hant / en)。</summary>
+        /// <summary>介面語言代碼,清單見 <see cref="Localization"/>。</summary>
         [JsonPropertyName("language")]
         public string Language { get; set; } = "zh-Hant";
 
@@ -105,6 +105,7 @@ namespace KTISV.Services
                     var json = File.ReadAllText(FilePath);
                     return (JsonSerializer.Deserialize<UiSettings>(json) ?? new UiSettings()).Upgrade();
                 }
+                return new UiSettings { Language = Localization.FromSystem() }.Upgrade();
             }
             catch (Exception)
             {

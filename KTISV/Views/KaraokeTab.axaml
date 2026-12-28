@@ -270,11 +270,16 @@
                                     <controls:HelpButton Text="{l:Tr '耳機會念出「1 2 3 4」,你跟著一起念出聲。引擎記下每一拍送出的時間,再從麥克風找出你實際出聲的位置,兩者的差就是要補的量 —— 包含耳機延遲、你的反應、麥克風延遲。校準期間音樂與送出那一路會靜音,不會吵到通話中的人。'}"/>
                                 </StackPanel>
 
-                                <Button Content="{l:Tr '▶  開始校準 —— 跟著念 1 2 3 4'}"
+                                <Button AutomationProperties.Name="{l:Tr '開始校準 —— 跟著念 1 2 3 4'}"
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Center"
                                         Command="{Binding StartCalibrationCommand}"
-                                        IsVisible="{Binding !IsCalibrating}"/>
+                                        IsVisible="{Binding !IsCalibrating}">
+                                    <StackPanel Orientation="Horizontal" Spacing="9">
+                                        <PathIcon Classes="ico-play small"/>
+                                        <TextBlock Text="{l:Tr '開始校準 —— 跟著念 1 2 3 4'}"/>
+                                    </StackPanel>
+                                </Button>
 
                                 <StackPanel Spacing="4" IsVisible="{Binding IsCalibrating}">
                                     <ProgressBar Height="4" Minimum="0" Maximum="100"
@@ -553,7 +558,13 @@
 
                     <Button Classes="accent" HorizontalAlignment="Stretch"
                             Command="{Binding ToggleAudioCommand}"
-                            Content="{Binding AudioButtonText}"/>
+                            AutomationProperties.Name="{Binding AudioButtonText}">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Classes="ico-play small" IsVisible="{Binding !IsAudioRunning}"/>
+                            <PathIcon Classes="ico-stop small" IsVisible="{Binding IsAudioRunning}"/>
+                            <TextBlock Text="{Binding AudioButtonText}"/>
+                        </StackPanel>
+                    </Button>
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                         <Button Grid.Column="0" Content="{l:Tr '重新掃描裝置'}"

@@ -12,6 +12,7 @@
         Icon="/Assets/ktisv.ico"
         Title="{l:Tr 'KTISV — YouTube 人聲分離混音台'}"
         Width="1300" Height="920" MinWidth="1080" MinHeight="720"
+        FontFamily="{Binding UiFont}"
         Background="{DynamicResource Ktisv.Window}"
         >
 
@@ -47,8 +48,14 @@
 
                     <Button DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Padding="10,9"
                             HorizontalContentAlignment="Center"
-                            Command="{Binding ToggleAudioCommand}" Content="{Binding AudioButtonText}"
-                            IsEnabled="{Binding IsUiUnlocked}"/>
+                            Command="{Binding ToggleAudioCommand}" AutomationProperties.Name="{Binding AudioButtonText}"
+                            IsEnabled="{Binding IsUiUnlocked}">
+                        <StackPanel Orientation="Horizontal" Spacing="9">
+                            <PathIcon Classes="ico-play small" IsVisible="{Binding !IsAudioRunning}"/>
+                            <PathIcon Classes="ico-stop small" IsVisible="{Binding IsAudioRunning}"/>
+                            <TextBlock Text="{Binding AudioButtonText}"/>
+                        </StackPanel>
+                    </Button>
 
                     <Panel VerticalAlignment="Top">
                         <Border Name="NavIndicator" Height="42" VerticalAlignment="Top" CornerRadius="11"
@@ -124,19 +131,35 @@
 
                     <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto"
                           ColumnSpacing="8">
-                        <Button Grid.Column="0" Classes="transport" Content="⏮&#xFE0E;"
+                        <Button Grid.Column="0" Classes="transport"
                                 ToolTip.Tip="{l:Tr '上一首'}"
+                                AutomationProperties.Name="{l:Tr '上一首'}"
                                 Command="{Binding PlayPreviousCommand}"
-                                IsVisible="{Binding HasPlaylist}"/>
+                                IsVisible="{Binding HasPlaylist}">
+                            <PathIcon Classes="ico-prev"/>
+                        </Button>
                         <Button Grid.Column="1" Classes="transport accent"
-                                Content="{Binding PlayPauseGlyph}"
-                                Command="{Binding PlayPauseCommand}"/>
-                        <Button Grid.Column="2" Classes="transport" Content="⏭&#xFE0E;"
+                                ToolTip.Tip="{Binding PlayPauseLabel}"
+                                AutomationProperties.Name="{Binding PlayPauseLabel}"
+                                Command="{Binding PlayPauseCommand}">
+                            <Panel>
+                                <PathIcon Classes="ico-play" IsVisible="{Binding !IsPlaying}"/>
+                                <PathIcon Classes="ico-pause" IsVisible="{Binding IsPlaying}"/>
+                            </Panel>
+                        </Button>
+                        <Button Grid.Column="2" Classes="transport"
                                 ToolTip.Tip="{l:Tr '下一首'}"
+                                AutomationProperties.Name="{l:Tr '下一首'}"
                                 Command="{Binding PlayNextCommand}"
-                                IsVisible="{Binding HasPlaylist}"/>
-                        <Button Grid.Column="3" Classes="transport" Content="■"
-                                Command="{Binding StopCommand}"/>
+                                IsVisible="{Binding HasPlaylist}">
+                            <PathIcon Classes="ico-next"/>
+                        </Button>
+                        <Button Grid.Column="3" Classes="transport"
+                                ToolTip.Tip="{l:Tr '停止'}"
+                                AutomationProperties.Name="{l:Tr '停止'}"
+                                Command="{Binding StopCommand}">
+                            <PathIcon Classes="ico-stop"/>
+                        </Button>
                         <CheckBox Grid.Column="4" Content="{l:Tr '循環'}" Margin="6,0"
                                   IsChecked="{Binding Loop}"/>
 

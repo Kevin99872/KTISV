@@ -84,9 +84,15 @@
                                                    Foreground="{DynamicResource Ktisv.TextFaint}"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-                                    <Button Grid.Column="2" Classes="tiny" Content="{l:Tr '＋ 歌單'}"
+                                    <Button Grid.Column="2" Classes="tiny"
+                                            AutomationProperties.Name="{l:Tr '加入歌單'}"
                                             Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).AddToPlaylistCommand}"
-                                            CommandParameter="{Binding}"/>
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <PathIcon Classes="ico-add"/>
+                                            <TextBlock Text="{l:Tr '歌單'}"/>
+                                        </StackPanel>
+                                    </Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -235,12 +241,22 @@
 
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="6"
                           IsVisible="{Binding HasPlaylist}">
-                        <Button Grid.Column="0" Content="{l:Tr '⏮ 上一首'}"
+                        <Button Grid.Column="0"
                                 HorizontalAlignment="Stretch"
-                                Command="{Binding PlayPreviousCommand}"/>
-                        <Button Grid.Column="1" Content="{l:Tr '下一首 ⏭'}"
+                                Command="{Binding PlayPreviousCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Classes="ico-prev small"/>
+                                <TextBlock Text="{l:Tr '上一首'}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1"
                                 HorizontalAlignment="Stretch"
-                                Command="{Binding PlayNextCommand}"/>
+                                Command="{Binding PlayNextCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <TextBlock Text="{l:Tr '下一首'}"/>
+                                <PathIcon Classes="ico-next small"/>
+                            </StackPanel>
+                        </Button>
                     </Grid>
                 </StackPanel>
 
@@ -259,18 +275,30 @@
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal"
                                                 Spacing="2" VerticalAlignment="Center">
-                                        <Button Classes="tiny" Content="▶" ToolTip.Tip="{l:Tr '播放'}"
+                                        <Button Classes="tiny icon" ToolTip.Tip="{l:Tr '播放'}"
+                                                AutomationProperties.Name="{l:Tr '播放'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).PlayItemCommand}"
-                                                CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="↑" ToolTip.Tip="{l:Tr '上移'}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Classes="ico-play small"/>
+                                        </Button>
+                                        <Button Classes="tiny icon" ToolTip.Tip="{l:Tr '上移'}"
+                                                AutomationProperties.Name="{l:Tr '上移'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).MoveUpCommand}"
-                                                CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="↓" ToolTip.Tip="{l:Tr '下移'}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Classes="ico-up"/>
+                                        </Button>
+                                        <Button Classes="tiny icon" ToolTip.Tip="{l:Tr '下移'}"
+                                                AutomationProperties.Name="{l:Tr '下移'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).MoveDownCommand}"
-                                                CommandParameter="{Binding}"/>
-                                        <Button Classes="tiny" Content="✕" ToolTip.Tip="{l:Tr '移除'}"
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Classes="ico-down"/>
+                                        </Button>
+                                        <Button Classes="tiny icon" ToolTip.Tip="{l:Tr '移除'}"
+                                                AutomationProperties.Name="{l:Tr '移除'}"
                                                 Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).RemoveFromPlaylistCommand}"
-                                                CommandParameter="{Binding}"/>
+                                                CommandParameter="{Binding}">
+                                            <PathIcon Classes="ico-remove"/>
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>

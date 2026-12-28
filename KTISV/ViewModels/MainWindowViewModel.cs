@@ -195,7 +195,7 @@ namespace KTISV.ViewModels
             return InitializeAsync();
         }
 
-        public string AudioButtonText => IsAudioRunning ? L.T("■  停止音訊") : L.T("▶  啟動音訊");
+        public string AudioButtonText => IsAudioRunning ? L.T("停止音訊") : L.T("啟動音訊");
 
         partial void OnIsAudioRunningChanged(bool value) => OnPropertyChanged(nameof(AudioButtonText));
 
@@ -489,7 +489,7 @@ namespace KTISV.ViewModels
 
         public string PositionText => FormatTime(PositionSeconds);
         public string DurationText => FormatTime(DurationSeconds);
-        public string PlayPauseGlyph => IsPlaying ? "❚❚" : "▶";
+        public string PlayPauseLabel => IsPlaying ? L.T("暫停") : L.T("播放");
 
         partial void OnPositionSecondsChanged(double value)
         {
@@ -499,7 +499,7 @@ namespace KTISV.ViewModels
         }
 
         partial void OnDurationSecondsChanged(double value) => OnPropertyChanged(nameof(DurationText));
-        partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseGlyph));
+        partial void OnIsPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseLabel));
 
         partial void OnLoopChanged(bool value)
         {
@@ -791,10 +791,12 @@ namespace KTISV.ViewModels
         [ObservableProperty] private int _selectedTabIndex;
 
         // ── 介面語言 ────────────────────────────────────────────────────
-        public ObservableCollection<string> Languages { get; } =
-            ["繁體中文", "English"];
+        public IReadOnlyList<string> Languages { get; } = Localization.Names;
 
-        private static readonly string[] LanguageCodes = ["zh-Hant", "en"];
+        /// <summary>介面字型:拉丁字母維持預設字型,後面接目前語言的漢字 / 假名 / 諺文字型。</summary>
+        public Avalonia.Media.FontFamily UiFont => Localization.Fonts is { } fonts
+            ? new($"fonts:Inter#Inter, {fonts}")
+            : Avalonia.Media.FontFamily.Default;
 
         [ObservableProperty] private int _languageIndex;
 
@@ -804,7 +806,7 @@ namespace KTISV.ViewModels
         {
             OnPropertyChanged(nameof(LanguageHint));
             if (_suppressPush) return;
-            var code = LanguageCodes[Math.Clamp(value, 0, LanguageCodes.Length - 1)];
+            var code = Localization.CodeAt(value);
             _uiSettings.Language = code;
             _uiSettings.Save();
             Localization.Current = code;
@@ -1202,7 +1204,7 @@ namespace KTISV.ViewModels
         public ObservableCollection<string> HumOptions { get; } = [.. HumOptionNames()];
 
         private static string[] HumOptionNames() =>
-            [L.T("不切哼聲"), L.T("50 Hz(台灣以外多數地區)"), L.T("60 Hz(台灣 / 日本東部 / 美洲)")];
+            [L.T("不切哼聲"), L.T("50 Hz(台灣以外多數地區)"), L.T("60 Hz(台灣 / 日本西部 / 美洲)")];
 
         private static readonly double[] HumFrequencies = [0, 50, 60];
 
@@ -1925,8 +1927,8 @@ namespace KTISV.ViewModels
                 case "load_failed":
                     IsBusy = false;
                     var error = data.TryGetProperty("error", out var e) ? e.GetString() : L.T("未知的錯誤");
-                    StatusText = L.T("載入失敗");
-                    AppendLog(L.F("載入失敗: {0}", L.FromEngine(error)));
+                    StatusText = L.F("載入失敗: {0}", L.FromEngine(error));
+                    AppendLog(StatusText);
                     break;
 
                 case "load_cancelled":

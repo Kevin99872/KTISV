@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        播放控制的向量圖示:SVG 路徑,24×24 畫布。
+        圓頭粗筆畫和 docs/ktisv-logo.svg 的 K 同一套語彙,顏色跟著按鈕的 Foreground 走。
+        不用 ⏮ ▶ 這些字元:字型決定長相,Windows 會把其中幾個畫成藍底的彩色表情符號。
+        PathIcon 依圖形本身的邊界縮放,所以大小寫在 Shared.axaml 的 PathIcon.ico-*。
+    -->
+    <StreamGeometry x:Key="Icon.Play">M4.5 5.7A2.6 2.6 0 0 1 8.4 3.45L19.3 9.75A2.6 2.6 0 0 1 19.3 14.25L8.4 20.55A2.6 2.6 0 0 1 4.5 18.3Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Pause">M5 6A2.5 2.5 0 0 1 10 6V18A2.5 2.5 0 0 1 5 18ZM14 6A2.5 2.5 0 0 1 19 6V18A2.5 2.5 0 0 1 14 18Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Stop">M5 8.5A3.5 3.5 0 0 1 8.5 5H15.5A3.5 3.5 0 0 1 19 8.5V15.5A3.5 3.5 0 0 1 15.5 19H8.5A3.5 3.5 0 0 1 5 15.5Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Next">M2.5 6.45A2.3 2.3 0 0 1 5.98 4.47L15.29 10.02A2.3 2.3 0 0 1 15.29 13.98L5.98 19.53A2.3 2.3 0 0 1 2.5 17.55ZM18 5.8A1.8 1.8 0 0 1 21.6 5.8V18.2A1.8 1.8 0 0 1 18 18.2Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Previous">M21.5 6.45A2.3 2.3 0 0 0 18.02 4.47L8.71 10.02A2.3 2.3 0 0 0 8.71 13.98L18.02 19.53A2.3 2.3 0 0 0 21.5 17.55ZM6 5.8A1.8 1.8 0 0 0 2.4 5.8V18.2A1.8 1.8 0 0 0 6 18.2Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Up">M10.9 20.1V7.96L6.68 12.18A1.6 1.6 0 0 1 4.42 9.92L11.37 2.97A1.6 1.6 0 0 1 13.63 2.97L20.58 9.92A1.6 1.6 0 0 1 18.32 12.18L14.1 7.96V20.1A1.6 1.6 0 0 1 10.9 20.1Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Down">M10.9 3.9V16.04L6.68 11.82A1.6 1.6 0 0 0 4.42 14.08L11.37 21.03A1.6 1.6 0 0 0 13.63 21.03L20.58 14.08A1.6 1.6 0 0 0 18.32 11.82L14.1 16.04V3.9A1.6 1.6 0 0 0 10.9 3.9Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Remove">M12 9.74L17.37 4.37A1.6 1.6 0 0 1 19.63 6.63L14.26 12L19.63 17.37A1.6 1.6 0 0 1 17.37 19.63L12 14.26L6.63 19.63A1.6 1.6 0 0 1 4.37 17.37L9.74 12L4.37 6.63A1.6 1.6 0 0 1 6.63 4.37Z</StreamGeometry>
+    <StreamGeometry x:Key="Icon.Add">M10.4 5A1.6 1.6 0 0 1 13.6 5V10.4H19A1.6 1.6 0 0 1 19 13.6H13.6V19A1.6 1.6 0 0 1 10.4 19V13.6H5A1.6 1.6 0 0 1 5 10.4H10.4Z</StreamGeometry>
+</ResourceDictionary>

@@ -9,15 +9,21 @@ namespace KTISV.Services
     /// 介面字串的本地化。
     ///
     /// 用**中文原文當鍵**:程式碼與 XAML 裡讀到的就是畫面上的字,不必另外對照代號;
-    /// 英文表查不到時回傳原文,缺翻譯只會顯示中文,不會變成空白或代號。
-    /// 英文表在 <c>LocalizationEnglish.cs</c>。
+    /// 各語言的表在 <c>Localization{語言}.cs</c>,鍵都一樣。表裡查不到時先退回英文,
+    /// 再退回中文原文(簡體中文直接退回原文),缺翻譯不會變成空白或代號。
     /// </summary>
     public static partial class Localization
     {
         public const string TraditionalChinese = "zh-Hant";
+        public const string SimplifiedChinese = "zh-Hans";
         public const string English = "en";
+        public const string Japanese = "ja";
+        public const string Korean = "ko";
+        public const string Spanish = "es";
 
         private static string _current = TraditionalChinese;
+        private static (string Code, string Name, Dictionary<string, string>? Table, string? Fonts)[]? _supported;
+        private static string _previous = TraditionalChinese;
 
         /// <summary>語言變更時觸發,讓介面重新取字串。</summary>
         public static event Action? LanguageChanged;
@@ -29,30 +35,87 @@ namespace KTISV.Services
             {
                 var code = Normalize(value);
                 if (_current == code) return;
+                _previous = _current;
                 _current = code;
                 LanguageChanged?.Invoke();
             }
         }
 
-        public static bool IsEnglish => _current == English;
+        /// <summary>
+        /// 支援的語言,順序就是語言選單的順序。繁體中文是原文,沒有表。
+        /// 字型要指名:系統是照 Windows 的語言挑退回字型,在繁中系統上
+        /// 簡體字會缺字、日文漢字會變成台灣字形。
+        /// 第一次用到才建立:各語言的表在別的檔案,靜態欄位的初始化順序不保證表已經好了。
+        /// </summary>
+        private static (string Code, string Name, Dictionary<string, string>? Table, string? Fonts)[] Supported => _supported ??=
+        [
+            (TraditionalChinese, "繁體中文", null, null),
+            (SimplifiedChinese, "简体中文", SimplifiedChineseTable, "Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC"),
+            (English, "English", EnglishTable, null),
+            (Japanese, "日本語", JapaneseTable, "Yu Gothic UI, Hiragino Sans, Noto Sans CJK JP"),
+            (Korean, "한국어", KoreanTable, "Malgun Gothic, Apple SD Gothic Neo, Noto Sans CJK KR"),
+            (Spanish, "Español", SpanishTable, null),
+        ];
 
-        private static string Normalize(string? code) =>
-            string.IsNullOrWhiteSpace(code) ? TraditionalChinese
-            : code.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? English
-            : TraditionalChinese;
+        /// <summary>語言選單顯示的名稱,各用自己的文字寫。</summary>
+        public static IReadOnlyList<string> Names => Array.ConvertAll(Supported, x => x.Name);
 
-        public static int IndexOf(string? code) => Normalize(code) == English ? 1 : 0;
+        /// <summary>目前語言要優先使用的字型;沒有特別指定時為 null。</summary>
+        public static string? Fonts => Supported[IndexOf(_current)].Fonts;
+
+        private static string Normalize(string? code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return TraditionalChinese;
+            var parts = code.ToLowerInvariant().Split('-', '_');
+            if (parts[0] == "zh")
+                return Array.Exists(parts, x => x is "hans" or "cn" or "sg") ? SimplifiedChinese : TraditionalChinese;
+            // 沒支援的語言用英文,比中文更多人看得懂
+            return Array.Exists(Supported, x => x.Code == parts[0]) ? parts[0] : English;
+        }
+
+        /// <summary>第一次開啟時依系統語言挑的介面語言。</summary>
+        public static string FromSystem() => Normalize(CultureInfo.CurrentUICulture.Name);
+
+        public static int IndexOf(string? code)
+        {
+            var normalized = Normalize(code);
+            return Array.FindIndex(Supported, x => x.Code == normalized);
+        }
+
+        public static string CodeAt(int index) => Supported[Math.Clamp(index, 0, Supported.Length - 1)].Code;
 
         /// <summary>取目前語言的字串。</summary>
-        public static string T(string chinese) =>
-            IsEnglish && EnglishTable.TryGetValue(chinese, out var value) ? value : chinese;
+        public static string T(string chinese)
+        {
+            if (Supported[IndexOf(_current)].Table is not { } table) return chinese;
+            if (table.TryGetValue(chinese, out var value)) return value;
+            return _current != SimplifiedChinese && EnglishTable.TryGetValue(chinese, out value) ? value : chinese;
+        }
 
         /// <summary>帶參數的版本;格式字串用 <c>{0}</c>、<c>{1:0.#}</c> 這種寫法。</summary>
         public static string F(string chineseFormat, params object?[] args) =>
             string.Format(CultureInfo.CurrentCulture, T(chineseFormat), args);
 
-        /// <summary>把幾個名稱連成一串,中文用頓號、英文用逗號。</summary>
-        public static string List(IEnumerable<string?> items) => string.Join(IsEnglish ? ", " : "、", items);
+        /// <summary>把幾個名稱連成一串,中文與日文用頓號、其他用逗號。</summary>
+        public static string List(IEnumerable<string?> items) =>
+            string.Join(_current is TraditionalChinese or SimplifiedChinese or Japanese ? "、" : ", ", items);
+
+        /// <summary>觀看次數的縮寫,各語言的單位不同(萬 / 億、K / M、mil)。</summary>
+        public static string Count(long value)
+        {
+            (double Size, string Suffix)[] units = _current switch
+            {
+                TraditionalChinese => [(1e8, " 億"), (1e4, " 萬")],
+                SimplifiedChinese => [(1e8, " 亿"), (1e4, " 万")],
+                Japanese => [(1e8, "億"), (1e4, "万")],
+                Korean => [(1e8, "억"), (1e4, "만")],
+                Spanish => [(1e6, " M"), (1e3, " mil")],
+                _ => [(1e9, "B"), (1e6, "M"), (1e3, "K")],
+            };
+            foreach (var (size, suffix) in units)
+                if (value >= size) return $"{value / size:0.#}{suffix}";
+            return value.ToString(CultureInfo.CurrentCulture);
+        }
 
         /// <summary>
         /// 翻譯引擎送來的訊息(進度階段、失敗原因)。
@@ -62,7 +125,7 @@ namespace KTISV.Services
         /// </summary>
         public static string FromEngine(string? message)
         {
-            if (string.IsNullOrEmpty(message) || !IsEnglish) return message ?? "";
+            if (string.IsNullOrEmpty(message) || _current == TraditionalChinese) return message ?? "";
 
             var trial = TuneTrial().Match(message);
             if (trial.Success)
@@ -86,8 +149,8 @@ namespace KTISV.Services
         }
 
         /// <summary>
-        /// 引擎那邊用 f-string 組出來的句子 → 格式字串(即英文表的鍵)。
-        /// 改了引擎的訊息,這裡與英文表要跟著改。
+        /// 引擎那邊用 f-string 組出來的句子 → 格式字串(即翻譯表的鍵)。
+        /// 改了引擎的訊息,這裡與各語言的表要跟著改。
         /// </summary>
         private static readonly (Regex Pattern, string Format)[] EnginePatterns = Array.ConvertAll(
             new (string, string)[]
@@ -123,14 +186,11 @@ namespace KTISV.Services
         /// </summary>
         public static string Retranslate(string text)
         {
-            if (EnglishTable.TryGetValue(text, out var english))
-                return IsEnglish ? english : text;
-            if (!IsEnglish)
-            {
-                foreach (var (chinese, value) in EnglishTable)
-                    if (value == text) return chinese;
-            }
-            return text;
+            // 畫面上的字是用切換前的語言寫的,先認回中文原文再翻
+            if (Supported[IndexOf(_previous)].Table is { } table)
+                foreach (var (chinese, value) in table)
+                    if (value == text) return T(chinese);
+            return T(text);
         }
 
         [GeneratedRegex(@"^測試 (獨佔|共享) / (\d+) 取樣$")]
