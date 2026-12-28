@@ -90,8 +90,8 @@ export const en: Content = {
   },
   tune: {
     title: 'Fit the song to your voice',
-    karaokeAlt: 'The Karaoke tab in KTISV, with vocal separation, song key, microphone and output controls',
-    eqAlt: 'The Equalizer tab in KTISV, with separate parametric EQs and response curves for music and microphone',
+    karaokeAlt: 'The Karaoke page in KTISV, with vocal separation, song key, microphone and output controls',
+    eqAlt: 'The EQ page in KTISV, with separate parametric EQs and response curves for music and microphone',
     items: [
       { name: 'Key change', text: 'Move the song in semitones, up to an octave either way. Speed and your own voice stay the same.' },
       { name: 'Two equalizers', text: 'Separate EQs for music and microphone, up to 24 bands each. Type any frequency or Q.' },
@@ -131,7 +131,7 @@ export const en: Content = {
     text: 'The interface is C# and Avalonia, the audio engine is Python, and they talk only over a local connection. Bug reports, better separation and real-hardware tests on Linux and macOS are all welcome.',
     links: [
       { name: 'Browse the source', text: 'The project on GitHub', href: REPO },
-      { name: 'Report a problem', text: 'Include the log from the Settings tab to speed things up', href: `${REPO}/issues` },
+      { name: 'Report a problem', text: 'Include the log from the Settings page to speed things up', href: `${REPO}/issues` },
       { name: 'Technical docs', text: 'How each feature works and is tested (in Chinese)', href: blob('KTISV/README.md') },
       { name: 'Research report', text: 'How the custom model was trained and scored (in Chinese)', href: blob('docs/research/RESULTS.md') },
     ],
@@ -164,7 +164,7 @@ export const en: Content = {
         text: 'Pick your devices and get sound running.',
         steps: [
           'The installer also sets up the virtual microphone component. Approve the administrator prompt. USB devices disconnect for a second or two, and you may need to restart.',
-          'On the Karaoke tab, choose your microphone, headphones and virtual microphone.',
+          'On the Karaoke page, choose your microphone, headphones and virtual microphone.',
           'The same headphones may be listed several times. Pick the WASAPI entry for the lowest latency.',
           'Press “Start audio”.',
         ],
@@ -174,7 +174,7 @@ export const en: Content = {
         title: 'Songs and lyrics',
         text: 'Keywords, links and local files all go in one box.',
         steps: [
-          'On the YouTube tab, type a song name or paste a link. For a local file, press “Browse…”.',
+          'On the Songs & lyrics page, type a song name or paste a link. For a local file, press “Browse…”.',
           'Click a result to load it. Press “＋ Queue” to line songs up, and the next one starts by itself.',
           'Before you search, the list shows songs already downloaded to this computer. Separated songs are not separated again.',
           'Lyrics are found automatically and scroll along. If they are wrong, change the caption language or search again.',
@@ -185,9 +185,9 @@ export const en: Content = {
         title: 'Remove vocals and change key',
         text: 'Take the singer out, then move the song into your range.',
         steps: [
-          'On the Karaoke tab, tick “Remove vocals”. The default real-time mode works at once.',
+          'On the Karaoke page, tick “Remove vocals”. The default real-time mode works at once.',
           'If drums or bass get thin, open “Advanced” and adjust “Keep lows” and “Keep highs”.',
-          'For a cleaner result, switch the separation engine to Demucs and reload the song. The Models tab compares the scores.',
+          'For a cleaner result, switch the separation engine to Demucs and reload the song. The Separation models page compares the scores.',
           'Too high? Press ♭ to go down a semitone. Too low? Press ♯. “Original” resets it.',
         ],
         tip: 'Beyond 5 semitones, drums and cymbals start to sound processed.',
@@ -207,9 +207,9 @@ export const en: Content = {
         title: 'EQ and echo',
         text: 'Music and microphone have their own controls.',
         steps: [
-          'On the Equalizer tab, drag the faders or start from Vocal, Telephone or Smile.',
+          'On the EQ page, drag the faders or start from Vocal, Telephone or Smile.',
           'Type a frequency or Q under any fader and press Enter.',
-          'Back on the Karaoke tab, tick “Echo” and set its delay, repeats and level.',
+          'Back on the Karaoke page, tick “Echo” and set its delay, repeats and level.',
         ],
         tip: 'If the echo sounds like a tin can, raise “Damping” to between 30% and 50%.',
       },
@@ -217,7 +217,7 @@ export const en: Content = {
         title: 'Lower the monitoring delay',
         text: 'Exclusive mode helps most, then buffer size.',
         steps: [
-          'On the Settings tab, turn on “WASAPI exclusive mode”.',
+          'On the Settings page, turn on “WASAPI exclusive mode”.',
           'With your microphone and headphones selected, press “Start auto-tune”. Choppy sound during the test is normal.',
           'If the xrun count in the status bar keeps rising, go one step up in “Buffer size”.',
           'When it feels right, press “Save current settings” to restore them next time.',
@@ -235,7 +235,7 @@ export const en: Content = {
       { q: 'The sound is distorted', a: 'Lower the master output first. If a meter shows its clipping light, pull that channel’s fader down too.' },
       { q: 'Audio stutters and xrun keeps rising', a: 'Go one step up in “Buffer size”. Key change makes this more likely, and returning to the original key removes that load.' },
       { q: 'I hear a loud squeal', a: 'You are probably on speakers. Turn off “Hear yourself” or put on headphones.' },
-      { q: 'The app opens but the engine will not start', a: 'In the portable build, KTISV.exe must stay next to the engine-bin folder. If it still fails, attach the log from the Settings tab to a GitHub issue.' },
+      { q: 'The app opens but the engine will not start', a: 'In the portable build, KTISV.exe must stay next to the engine-bin folder. If it still fails, attach the log from the Settings page to a GitHub issue.' },
       { q: 'My settings were gone after a restart', a: 'Faders, EQ, separation and devices are kept only after you press “Save settings”. Language, appearance, buffer size and exclusive mode are remembered automatically.' },
       { q: 'Does it work with OBS and other apps?', a: 'Yes. In any app that lets you choose a microphone, pick KTISV Virtual Mic as the input device.' },
     ],

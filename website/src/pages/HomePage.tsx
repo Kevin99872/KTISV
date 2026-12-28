@@ -9,7 +9,7 @@ const SCALE = 60
 export function HomePage() {
   const t = useContent()
   const { lang, to, asset } = useRoute()
-  const { hero, tour, separation, tune, latency, limits, open } = t
+  const { hero, tour, renewed, separation, tune, latency, limits, open } = t
   return (
     <>
       <div className="band hero">
@@ -29,6 +29,11 @@ export function HomePage() {
         <div className="intro"><h2 id="tour">{tour.title}</h2><p>{tour.text}</p></div>
         <Video id="overview" title={tour.title} />
         <p className="after"><a href={to('guide')}>{tour.more}</a></p>
+      </section>
+
+      <section className="band" aria-labelledby="renewed">
+        <div className="intro"><h2 id="renewed">{renewed.title}</h2><p>{renewed.text}</p></div>
+        <Video id="whatsnew" title={renewed.title} />
       </section>
 
       <section className="band ink" aria-labelledby="separation">

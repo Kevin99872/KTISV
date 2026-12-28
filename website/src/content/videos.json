@@ -3,7 +3,7 @@
     "id": "overview",
     "width": 1600,
     "height": 1000,
-    "duration": 40.67,
+    "duration": 40.3,
     "chapters": [
       {
         "t": 0,
@@ -26,22 +26,22 @@
         "en": "Remove the vocals"
       },
       {
-        "t": 20.3,
+        "t": 19.93,
         "zh": "升降 key",
         "en": "Change the key"
       },
       {
-        "t": 24.7,
+        "t": 24.33,
         "zh": "兩路輸出",
         "en": "Two outputs"
       },
       {
-        "t": 31.13,
+        "t": 30.77,
         "zh": "EQ 調整",
         "en": "Tune the EQ"
       },
       {
-        "t": 35.87,
+        "t": 35.5,
         "zh": "其他設定",
         "en": "Other settings"
       }
@@ -51,7 +51,7 @@
     "id": "setup",
     "width": 1600,
     "height": 1000,
-    "duration": 37.13,
+    "duration": 39.63,
     "chapters": [
       {
         "t": 0,
@@ -59,34 +59,34 @@
         "en": "Setup wizard"
       },
       {
-        "t": 4.07,
+        "t": 3.7,
+        "zh": "挑外觀",
+        "en": "Pick a look"
+      },
+      {
+        "t": 7.3,
+        "zh": "選聲音裝置",
+        "en": "Pick devices"
+      },
+      {
+        "t": 16.1,
         "zh": "安裝虛擬麥克風",
         "en": "Install the virtual mic"
       },
       {
-        "t": 9.07,
+        "t": 21.87,
         "zh": "同意權限",
         "en": "Allow it"
       },
       {
-        "t": 15.17,
-        "zh": "選耳機",
-        "en": "Pick headphones"
+        "t": 27.97,
+        "zh": "YouTube 播放",
+        "en": "YouTube playback"
       },
       {
-        "t": 20.47,
-        "zh": "選麥克風",
-        "en": "Pick a microphone"
-      },
-      {
-        "t": 24.17,
-        "zh": "確認虛擬麥克風",
-        "en": "Check the virtual mic"
-      },
-      {
-        "t": 31.13,
-        "zh": "啟動音訊",
-        "en": "Start audio"
+        "t": 32.03,
+        "zh": "完成",
+        "en": "Done"
       }
     ]
   },
@@ -94,30 +94,35 @@
     "id": "song",
     "width": 1600,
     "height": 1000,
-    "duration": 33.23,
+    "duration": 38.3,
     "chapters": [
       {
         "t": 0,
+        "zh": "本機的歌",
+        "en": "Saved songs"
+      },
+      {
+        "t": 5.07,
         "zh": "用關鍵字搜尋",
         "en": "Search by keyword"
       },
       {
-        "t": 6.2,
+        "t": 11.27,
         "zh": "加入歌單",
         "en": "Add to the playlist"
       },
       {
-        "t": 10.2,
+        "t": 15.27,
         "zh": "貼上網址",
         "en": "Paste a link"
       },
       {
-        "t": 18.5,
+        "t": 23.57,
         "zh": "歌詞捲動",
         "en": "Scrolling lyrics"
       },
       {
-        "t": 26.03,
+        "t": 31.1,
         "zh": "播放歌單",
         "en": "Play the playlist"
       }
@@ -198,7 +203,7 @@
     "id": "eq",
     "width": 1600,
     "height": 1000,
-    "duration": 32.83,
+    "duration": 32.33,
     "chapters": [
       {
         "t": 1.6,
@@ -226,7 +231,7 @@
         "en": "Turn on echo"
       },
       {
-        "t": 25.77,
+        "t": 25.27,
         "zh": "調整回音",
         "en": "Shape the echo"
       }
@@ -262,6 +267,34 @@
         "t": 36.2,
         "zh": "儲存設定",
         "en": "Save settings"
+      }
+    ]
+  },
+  {
+    "id": "whatsnew",
+    "width": 1600,
+    "height": 1000,
+    "duration": 21.6,
+    "chapters": [
+      {
+        "t": 0.0,
+        "zh": "選歌與歌詞",
+        "en": "Songs and lyrics"
+      },
+      {
+        "t": 5.4,
+        "zh": "卡拉 OK",
+        "en": "Karaoke"
+      },
+      {
+        "t": 10.8,
+        "zh": "EQ 調整",
+        "en": "Equalizer"
+      },
+      {
+        "t": 16.2,
+        "zh": "其他設定",
+        "en": "Settings"
       }
     ]
   }

@@ -273,6 +273,13 @@ namespace KTISV.Capture
                     return Status();
                 case "engine_start": Running = true; After(.3, () => Emit("status", Status())); return Status();
                 case "engine_stop": Running = false; return Status();
+                case "library":
+                    return new
+                    {
+                        results = new[] { demo.Songs[0], demo.Songs[3], demo.Songs[4] }.Select(s => new { url = s.Url, title = s.Title,
+                            duration = s.Seconds, duration_text = s.DurationText, uploader = s.Uploader, thumbnail = "" }),
+                    };
+                case "prefetch": return null;
                 case "search":
                     var query = Text("query");
                     After(1.1, () => EmitSearch(query));
@@ -320,7 +327,11 @@ namespace KTISV.Capture
                                  models = new[] { new { name = "ktisv-roformer", path = "ktisv-roformer.onnx", bytes = 172.5 * 1048576 } } };
                 case "melband_status":
                     return new { available = false, reason = "", checkpoint = "", models_dir = "models", backend = "", device = "" };
-                default: throw new NotSupportedException($"示範引擎沒有這個指令: {command}");
+                // 其餘的設定指令(下載選項、電平表開關…)對畫面沒有影響
+                case var other when other.StartsWith("set_", StringComparison.Ordinal): return null;
+                default:
+                    Console.Error.WriteLine($"MISSING {command}");
+                    throw new NotSupportedException($"示範引擎沒有這個指令: {command}");
             }
         }
     }

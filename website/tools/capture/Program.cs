@@ -40,7 +40,7 @@ namespace KTISV.Capture
             var data = Path.Combine(temp, $"appdata-{id}-{language}");
             if (Directory.Exists(data)) Directory.Delete(data, recursive: true);
             AppPaths.UseTemporary(data);
-            new UiSettings { Language = english ? "en" : "zh-Hant", BlockSize = 128, SetupCompleted = id != "setup",
+            new UiSettings { Language = english ? "en" : "zh-Hant", BlockSize = 128, SetupCompleted = id != "setup", Onboarding = id == "setup" ? 0 : 999,
                              ExclusiveMode = id == "shots" }.Save();
 
             CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(english ? "en-US" : "zh-TW");

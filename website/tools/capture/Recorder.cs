@@ -429,15 +429,19 @@ namespace KTISV.Capture
         public TextBlock Text(string key, int nth = 0) => Nth(All<TextBlock>().Where(t => t.Text == L.T(key)), key, nth);
 
         public Button Button(string key, int nth = 0) =>
-            Nth(All<Button>().Where(b => b.Content is string s && s == L.T(key)), key, nth);
+            Nth(All<Button>().Where(b => (b.Content as string ?? Avalonia.Automation.AutomationProperties.GetName(b)) == L.T(key)), key, nth);
 
         public CheckBox Check(string key) => Nth(All<CheckBox>().Where(b => b.Content is string s && s == L.T(key)), key, 0);
 
         public Expander Expander(string key) => Nth(All<Expander>().Where(b => b.Header is string s && s == L.T(key)), key, 0);
 
         /// <summary>用名稱找分頁,之後多加分頁也不會點錯。</summary>
-        public TabItem Tab(string key) =>
-            Nth(All<TabItem>().Where(t => (t.Header as string)?.Trim() == L.T("  " + key).Trim()), key, 0);
+        public ListBoxItem Tab(string key) =>
+            Nth(All<ListBoxItem>().Where(t => Avalonia.Automation.AutomationProperties.GetName(t) == L.T(key)), key, 0);
+
+        /// <summary>清單裡的項目(不含側欄的導覽項目)。</summary>
+        public ListBoxItem FirstResult() => Nth(All<ListBoxItem>().Where(t =>
+            t.GetVisualAncestors().OfType<ListBox>().First().Classes.Contains("nav") == false), "搜尋結果", 0);
 
         /// <summary>和這段標籤文字在同一列(Grid)裡的滑桿。</summary>
         public Slider SliderOf(string label) => Text(label).GetVisualAncestors().OfType<Grid>()

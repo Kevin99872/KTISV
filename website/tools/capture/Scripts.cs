@@ -84,7 +84,7 @@ namespace KTISV.Capture
             await Search(r, demo);
 
             await r.Say("點一首,載入完就會開始播放", "Click a result. It loads and starts playing", "載入並播放", "Load and play");
-            await r.Click(r.All<ListBoxItem>().First(), .3);
+            await r.Click(r.FirstResult(), .3);
             r.LookWide();
             await r.Wait(3.6);
 
@@ -93,9 +93,9 @@ namespace KTISV.Capture
             await r.Wait(4);
             r.Poster(poster);
 
-            await r.Say("在「卡拉 OK 設定」勾「剝離人聲」,只留伴奏", "On the Karaoke tab, tick Remove vocals to keep only the backing",
+            await r.Say("在「卡拉 OK」勾「剝離人聲」,只留伴奏", "On the Karaoke page, tick Remove vocals to keep only the backing",
                         "剝離人聲", "Remove the vocals");
-            await GoTab(r, "卡拉 OK 設定");
+            await GoTab(r, "卡拉 OK");
             var remove = r.Check("剝離人聲(留伴奏 · 卡拉 OK)");
             r.Look(720, 0, 60, r.PanelOf(remove));
             await r.Tick(remove);
@@ -127,14 +127,23 @@ namespace KTISV.Capture
         // ── 2. 首次設定 ─────────────────────────────────────────────────
         private static async Task Setup(Recorder r, string poster)
         {
-            var title = r.Text("設定虛擬麥克風");
-            await r.Say("第一次開啟,會先帶你設定虛擬麥克風", "On first launch, a wizard helps you set up a virtual mic", "設定精靈", "Setup wizard");
-            r.Poster(poster);
-            await r.Wait(1.2);
-            r.Look(760, 0, 170, title);
-            await r.Wait(1.6);
+            Button Next() => r.All<Button>().First(b => b.Content as string == r.Vm.WizardNextText);
 
-            await r.Say("安裝時沒勾到的話,在這裡按「安裝虛擬麥克風」", "If you skipped it in the installer, press Install virtual microphone here", "安裝虛擬麥克風", "Install the virtual mic");
+            await r.Say("第一次開啟,精靈會帶你走完設定", "On first launch, a wizard walks you through setup", "設定精靈", "Setup wizard");
+            r.Poster(poster);
+            await r.Wait(1.8);
+            await r.Click(Next(), seconds: .9);
+
+            await r.Say("先挑喜歡的外觀,改了立刻套用", "Pick a look you like. It applies at once", "挑外觀", "Pick a look");
+            await r.Wait(2.2);
+            await r.Click(Next(), seconds: .8);
+
+            await r.Say("選唱歌用的麥克風,和自己聽的耳機", "Choose the microphone you sing into and the headphones you listen on", "選聲音裝置", "Pick devices");
+            await r.Choose(r.Combo(r.Vm.InputDevices), IndexOf(r.Vm.InputDevices, DemoData.Microphone), .9);
+            await r.Choose(r.Combo(r.Vm.OutputDevices), IndexOf(r.Vm.OutputDevices, DemoData.Headphones), .9);
+            await r.Click(Next(), seconds: .8);
+
+            await r.Say("按「安裝虛擬麥克風」,讓 Discord 收得到你的混音", "Press Install virtual microphone so Discord can hear your mix", "安裝虛擬麥克風", "Install the virtual mic");
             // 只移過去、不按下去:真的按會在錄影的電腦上執行安裝程式。底下照實際流程演出畫面
             r.Vm.CanInstallBundledDriver = true;
             await r.Wait(.2);
@@ -148,33 +157,17 @@ namespace KTISV.Capture
             r.Vm.IsInstallingDriver = false;
             r.Engine.HasVirtualMic = true;
             r.Vm.RecheckDevicesCommand.Execute(null);
-            await r.Wait(1.4);
-            r.LookWide();
-            await r.Wait(.8);
+            await r.Wait(2);
+            await r.Click(Next(), seconds: .8);
 
-            await r.Say("到「卡拉 OK 設定」,選你自己聽的耳機", "On the Karaoke tab, choose the headphones you listen on", "選耳機", "Pick headphones");
-            await GoTab(r, "卡拉 OK 設定");
-            var headphones = r.Combo(r.Vm.OutputDevices);
-            var virtualMic = VirtualMic(r);
-            r.Look(760, 0, 60, headphones, virtualMic);
-            await r.Choose(headphones, IndexOf(r.Vm.OutputDevices, DemoData.Headphones), .9);
+            await r.Say("要不要在歌詞下方顯示影片,在這裡決定", "Decide whether to show the video under the lyrics", "YouTube 播放", "YouTube playback");
+            await r.Wait(2.2);
+            await r.Click(Next(), seconds: .8);
 
-            await r.Say("選你唱歌用的麥克風", "Choose the microphone you sing into", "選麥克風", "Pick a microphone");
-            var mic = r.Combo(r.Vm.InputDevices);
-            r.Look(760, 0, 60, mic);
-            await r.Choose(mic, IndexOf(r.Vm.InputDevices, DemoData.Microphone), .9);
-
-            await r.Say("「虛擬麥克風」會自動選好 KTISV Virtual Mic,確認一下", "The virtual mic is set to KTISV Virtual Mic for you. Just check it",
-                        "確認虛擬麥克風", "Check the virtual mic");
-            r.Look(760, 0, 60, headphones, virtualMic);
-            await r.MoveTo(virtualMic, .6, .6);
-            await r.Wait(1.6);
-
-            await r.Say("按「啟動音訊」,狀態列亮綠燈就完成了", "Press Start audio. A green light in the status bar means you're set", "啟動音訊", "Start audio");
-            await r.Click(r.All<Button>().First(b => b.Content as string == r.Vm.AudioButtonText));
-            await r.Wait(.4);
-            r.Look(760, -900, 0, r.Text("音訊執行中"));
+            await r.Say("最後確認一次,按完就可以開唱", "Check the summary, then you're ready to sing", "完成", "Done");
             await r.Wait(2.6);
+            await r.Click(Next(), seconds: .8);
+            await r.Wait(2);
         }
 
         /// <summary>「兩路輸出」有兩個裝置選單,第二個是虛擬麥克風。</summary>
@@ -187,13 +180,17 @@ namespace KTISV.Capture
         // ── 3. 選歌與歌詞 ───────────────────────────────────────────────
         private static async Task SongVideo(Recorder r, DemoData demo, string poster)
         {
+            await r.Say("還沒搜尋時,清單列出本機留存的歌,點一下就能載入", "Before you search, the list shows songs saved on this computer", "本機的歌", "Saved songs");
+            r.Look(760, 0, 170, r.All<TextBox>().First());
+            await r.Wait(3.2);
+
             await r.Say("輸入歌名,按「搜尋 / 載入」", "Type a song name and press Search / Load", "用關鍵字搜尋", "Search by keyword");
             await r.Wait(.6);
             await Search(r, demo);
 
             await r.Say("按「＋ 歌單」,把想唱的排進去", "Press + Queue to line up the ones you want to sing", "加入歌單", "Add to the playlist");
-            await r.Click(r.Button("＋ 歌單", 0));
-            await r.Click(r.Button("＋ 歌單", 4), seconds: .6);
+            await r.Click(r.Button("加入歌單", 0));
+            await r.Click(r.Button("加入歌單", 4), seconds: .6);
             r.LookWide();
             await r.Wait(1.4);
 
@@ -219,8 +216,8 @@ namespace KTISV.Capture
             await r.Wait(1);
 
             await r.Say("按 ▶ 播歌單裡的歌,播完自動接下一首", "Press ▶ to play from the playlist. The next song follows", "播放歌單", "Play the playlist");
-            var playlist = r.CardOf(r.Text("歌單"));
-            var play = playlist.GetVisualDescendants().OfType<Button>().First(b => b.Content as string == "▶");
+            var playlist = r.CardOf(r.Check("播完自動下一首"));
+            var play = playlist.GetVisualDescendants().OfType<Button>().First(b => b.Content is PathIcon icon && icon.Classes.Contains("ico-play"));
             r.Look(760, 0, 60, play);
             await r.Click(play);
             await r.Wait(1.2);
@@ -231,7 +228,7 @@ namespace KTISV.Capture
         // ── 4. 剝離人聲與變調 ───────────────────────────────────────────
         private static async Task Vocal(Recorder r, string poster)
         {
-            await GoTab(r, "卡拉 OK 設定");
+            await GoTab(r, "卡拉 OK");
             var remove = r.Check("剝離人聲(留伴奏 · 卡拉 OK)");
             await r.Say("勾「剝離人聲」,只留下伴奏", "Tick Remove vocals to keep only the backing", "剝離人聲", "Remove the vocals");
             r.Look(720, 0, 60, r.PanelOf(remove));
@@ -273,7 +270,7 @@ namespace KTISV.Capture
         // ── 5. 送進 Discord ─────────────────────────────────────────────
         private static async Task Discord(Recorder r, string poster)
         {
-            await GoTab(r, "卡拉 OK 設定");
+            await GoTab(r, "卡拉 OK");
             var virtualMic = VirtualMic(r);
             await r.Say("KTISV 的「虛擬麥克風」選 KTISV Virtual Mic", "In KTISV, set Virtual mic to KTISV Virtual Mic", "選虛擬麥克風", "Pick the virtual mic");
             r.Look(760, 0, 60, r.Combo(r.Vm.OutputDevices), virtualMic);
@@ -378,8 +375,8 @@ namespace KTISV.Capture
             await r.Click(r.Button("人聲", 1));
             await r.Wait(1.2);
 
-            await r.Say("回音在「卡拉 OK 設定」的麥克風欄,勾起來就有", "Echo is on the Karaoke tab, under Microphone. Tick to turn it on", "開啟回音", "Turn on echo");
-            await GoTab(r, "卡拉 OK 設定");
+            await r.Say("回音在「卡拉 OK」的麥克風欄,勾起來就有", "Echo is on the Karaoke tab, under Microphone. Tick to turn it on", "開啟回音", "Turn on echo");
+            await GoTab(r, "卡拉 OK");
             var echo = r.Check("回音(ECHO)");
             r.Look(760, 0, 20, r.PanelOf(echo));
             await r.Tick(echo);
@@ -460,7 +457,7 @@ namespace KTISV.Capture
             r.Engine.Position = 15;
             await r.Settle(1.4);
 
-            foreach (var (name, tab) in new[] { ("search", "YouTube 搜尋"), ("karaoke", "卡拉 OK 設定"),
+            foreach (var (name, tab) in new[] { ("search", "點歌與歌詞"), ("karaoke", "卡拉 OK"),
                                                 ("eq", "EQ 調整"), ("settings", "其他設定") })
             {
                 r.Tab(tab).IsSelected = true;
