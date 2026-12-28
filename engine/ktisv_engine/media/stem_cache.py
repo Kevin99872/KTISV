@@ -18,6 +18,7 @@ from .separator import _file_key, _stems_intact
 LIMIT_BYTES = 20 * 1024 ** 3          # 一首 3 分鐘約 70 MB,大約 280 首
 _PREFIX = "onnx-"
 _SCALE = 16383.0                      # 1.0 → 半刻度
+_FRAMES_AT_ONCE = 1 << 18            # 逐段讀寫,整首歌不會多存在一份 float64
 _NAMES = ("vocals.wav", "instrumental.wav")
 
 
@@ -40,8 +41,13 @@ def load(folder: str) -> tuple[np.ndarray, np.ndarray] | None:
         for path in paths:
             with wave.open(path, "rb") as f:
                 channels = f.getnchannels()
-                data = np.frombuffer(f.readframes(f.getnframes()), "<i2")
-            stems.append((data.reshape(-1, channels) / _SCALE).astype(np.float32))
+                stem = np.empty((f.getnframes(), channels), np.float32)
+                at = 0
+                while raw := f.readframes(_FRAMES_AT_ONCE):
+                    block = np.frombuffer(raw, "<i2").reshape(-1, channels) / _SCALE
+                    stem[at:at + len(block)] = block
+                    at += len(block)
+            stems.append(stem[:at])
             os.utime(path)                      # 清快取時照「最近用過」排序
     except (OSError, ValueError, EOFError, wave.Error):
         return None
@@ -58,7 +64,9 @@ def save(folder: str, vocals: np.ndarray, instrumental: np.ndarray, samplerate: 
                 f.setnchannels(data.shape[1])
                 f.setsampwidth(2)
                 f.setframerate(samplerate)
-                f.writeframes(np.clip(np.rint(data * _SCALE), -32768, 32767).astype("<i2").tobytes())
+                for start in range(0, len(data), _FRAMES_AT_ONCE):
+                    block = np.rint(data[start:start + _FRAMES_AT_ONCE] * _SCALE)
+                    f.writeframesraw(np.clip(block, -32768, 32767).astype("<i2").tobytes())
         shutil.rmtree(folder, ignore_errors=True)
         os.replace(partial, folder)             # 整批寫完才改名:半截的檔案不會被當成快取
         trim(os.path.dirname(folder), keep=folder)

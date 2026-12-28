@@ -302,9 +302,11 @@ def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
                 cancel: Callable[[], bool] | None,
                 progress: Callable[[float], None] | None,
                 cpu_fallback_model: str | None,
-                overlap: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+                overlap: float | None = None,
+                vocals_only: bool = False) -> tuple[np.ndarray, np.ndarray | None]:
     """整首切塊(預設重疊一半、斜坡加權)送進模型,回傳 (vocals, instrumental),各 (n, ch)。
 
+    ``vocals_only``:不累積伴奏(回傳 None),省一首歌的記憶體。
     ``holder`` = ``[session, model_path]``:GPU 中途掛掉改用 CPU 時,從那一塊接著做。
     """
     session, model_path = holder
@@ -319,7 +321,7 @@ def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
 
     padded = total + seg
     acc_v = np.zeros((padded, channels), dtype=np.float32)
-    acc_i = np.zeros((padded, channels), dtype=np.float32)
+    acc_i = None if vocals_only else np.zeros((padded, channels), dtype=np.float32)
     weight = np.zeros((padded, 1), dtype=np.float32)
 
     # 最後一塊對齊歌曲結尾,讓模型看到的是完整一段真實音訊。照固定間隔切到底的話,
@@ -370,9 +372,9 @@ def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
                 raise OnnxSeparatorError(f"推論失敗:{exc2}") from exc2
 
         v = np.ascontiguousarray(voc[0].T)      # (seg, ch)
-        a = np.ascontiguousarray(acc[0].T)
         acc_v[start:start + seg] += v * w
-        acc_i[start:start + seg] += a * w
+        if acc_i is not None:
+            acc_i[start:start + seg] += np.ascontiguousarray(acc[0].T) * w
         weight[start:start + seg] += w
 
         if progress:
@@ -380,8 +382,11 @@ def _run_chunks(holder: list, audio: np.ndarray, seg: int, channels: int,
 
     # 頭尾各只有一塊覆蓋,權重不是 1,要除回來
     np.maximum(weight, 1e-6, out=weight)
-    return ((acc_v[:total] / weight[:total]).astype(np.float32),
-            (acc_i[:total] / weight[:total]).astype(np.float32))
+    acc_v /= weight                             # 就地除:長歌多一份就是幾百 MB
+    if acc_i is None:
+        return acc_v[:total], None
+    acc_i /= weight
+    return acc_v[:total], acc_i[:total]
 
 
 def separate(path: str,
@@ -460,10 +465,20 @@ def separate(path: str,
             refine = False                  # 第一輪做到一半 GPU 掉了:不在 CPU 上補做第二輪
         if refine:
             gain = _vocal_gain(holder[0])
+
+            def second_pass(x: np.ndarray) -> np.ndarray:
+                again = _run_chunks(holder, x, seg, channels, cancel,
+                                    stage(1, "精修"), cpu_fallback_model,
+                                    vocals_only=True)[0]
+                again /= gain
+                return again
+
+            # 第一輪的伴奏用不到了;人聲交出去、這裡不留參照,精修才能沿用它的記憶體
+            vocals /= gain
+            first = [vocals]
+            del vocals, instrumental
             instrumental, vocals = refine_vocals(
-                audio, vocals / gain,
-                lambda x: _run_chunks(holder, x, seg, channels, cancel,
-                                      stage(1, "精修"), cpu_fallback_model)[0] / gain,
+                audio, first.pop(), second_pass,
                 final_gain=_meta_float(holder[0], "refine_gain", REFINE_GAIN),
                 beta=_meta_float(holder[0], "decorrelate_beta", _DEC_BETA),
                 cancel=cancel, samplerate=model_sr)
@@ -473,6 +488,7 @@ def separate(path: str,
     # 例外還活著的話會連帶抓住 GPU 模型,變成兩個模型同時佔記憶體。
     holder.clear()
     if fall_back:
+        del audio
         return separate(path, cpu_fallback_model, samplerate, suppression, progress, cancel,
                         refine=False, use_cache=False)
 
@@ -481,6 +497,7 @@ def separate(path: str,
             progress("抑制殘留人聲", 0.91)
         instrumental = suppress_vocal_leak(audio, vocals, suppression, cancel)
         vocals = (audio - instrumental).astype(np.float32)
+    del audio
 
     if samplerate != model_sr:
         if progress:
@@ -560,7 +577,8 @@ def _blockwise(total: int, channels: int, samplerate: int, fade: int,
         start = stop - fade
 
     np.maximum(weight, 1e-6, out=weight)
-    return (out / weight).astype(np.float32)
+    out /= weight
+    return out
 
 
 def suppress_vocal_leak(mixture: np.ndarray, vocals: np.ndarray,
@@ -659,16 +677,21 @@ def refine_vocals(audio: np.ndarray, vocals_raw: np.ndarray,
                   beta: float = _DEC_BETA) -> tuple[np.ndarray, np.ndarray]:
     """人聲放大再推論 + 區段去相關。回傳 (伴奏, 人聲)。
 
-    ``vocals_raw``:第一輪的人聲估計(不含增益)。``second_pass(x)``:對 x 再分離一次、回傳人聲估計(不含增益)。
+    ``vocals_raw``:第一輪的人聲估計(不含增益),**會被改寫**(沿用它的記憶體)。``second_pass(x)``:對 x 再分離一次、回傳人聲估計(不含增益)。
 
     1. 把第一輪人聲加回混音(人聲 +6 dB),模型更容易認出前一輪漏掉的尾巴;輸出除以 1+boost。
     2. 伴奏 = 混音 − 增益 × 人聲;再把伴奏裡跟人聲同相的部分扣掉一半。
     確認集(65 首沒看過):自訓 d192 嚴格殘留指標 +1.13 dB、伴奏 SI-SDR +0.08;成本是推論時間 ×2。
     """
-    boosted = audio + REFINE_BOOST * vocals_raw
+    boosted = vocals_raw
+    boosted *= REFINE_BOOST
+    boosted += audio
     vocals_new = second_pass(boosted) / (1.0 + REFINE_BOOST)
-    instrumental = (audio - final_gain * vocals_new).astype(np.float32)
+    del boosted, vocals_raw
+    instrumental = final_gain * vocals_new
+    np.subtract(audio, instrumental, out=instrumental)
     instrumental = decorrelate_vocal_leak(instrumental, vocals_new, beta=beta, cancel=cancel, samplerate=samplerate)
+    del vocals_new
     return instrumental, (audio - instrumental).astype(np.float32)
 
 

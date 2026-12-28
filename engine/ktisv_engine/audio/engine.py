@@ -98,6 +98,11 @@ class MixerParams:
         }
 
 
+# 停止播放多久、尾音小到多少(−120 dBFS)才略過音樂那一路的處理
+MUSIC_TAIL_SECONDS = 0.25
+MUSIC_TAIL_FLOOR = 1e-6
+
+
 class AudioEngine:
     def __init__(self, samplerate: int = SAMPLE_RATE, blocksize: int = BLOCK_SIZE) -> None:
         self.samplerate = samplerate
@@ -201,6 +206,9 @@ class AudioEngine:
         # 主時脈停住時的安全上限。刻意用時間而非 block 數 —— 用 block 數的話
         # 上限會跟著 block 大小放大(480 取樣時是 80 ms),那是純浪費。
         self._ring_cap = self._cap_for(blocksize)
+
+        self._music_idle_frames = 0
+        self._music_tail = 0.0
 
         self._lock = threading.RLock()
         self._tune_cancel = threading.Event()
@@ -607,21 +615,44 @@ class AudioEngine:
         self._cpu_load = 0.9 * self._cpu_load + 0.1 * ((time.perf_counter() - started) / budget)
 
     # ── 混音核心 ────────────────────────────────────────────────────────
+    def _music_silent(self, frames: int) -> bool:
+        """音樂那一路可不可以整條略過。要在 ``player.read()`` 之後問。
+
+        停止播放後,分離與變調的重疊相加緩衝裡還有幾十毫秒的聲音,EQ 的濾波器
+        也還在響;等夠久、而且真的量到沒聲音了才略過,尾音才不會被切斷。
+        """
+        if not self.player.idle:
+            self._music_idle_frames = 0
+            return False
+        waited = self._music_idle_frames
+        self._music_idle_frames = min(waited + frames, MUSIC_TAIL_SECONDS * self.samplerate + frames)
+        return (waited >= MUSIC_TAIL_SECONDS * self.samplerate
+                and self._music_tail <= MUSIC_TAIL_FLOOR and self.music_eq.settled)
+
     def _produce(self, frames: int) -> tuple[np.ndarray, np.ndarray]:
         p = self.params
 
         # --- 音樂路徑 ---
         music = self.player.read(frames)
-        self.meters["music_in"].process(music)
-        music = self.separator.process(music)
-        # 變調排在分離之後、EQ 之前:分離要看的是原始的左右相位關係,而 EQ
-        # 的頻率標的是使用者聽到的最終音高。
-        music = self.music_pitch.process(music)
-        music = self.music_eq.process(music)
-        music = music * p.music_fader.envelope(frames)
-        if p.music_muted:
-            music = np.zeros_like(music)
-        self.meters["music_out"].process(music)
+        if self._music_silent(frames):
+            # 沒在播,效果器的尾音也走完了:餵靜音進去只會得到靜音。
+            # 推桿照樣要走,否則恢復播放時會從舊音量滑過來。
+            p.music_fader.envelope(frames)
+            self.meters["music_in"].process_silence(frames)
+            self.meters["music_out"].process_silence(frames)
+        else:
+            self.meters["music_in"].process(music)
+            music = self.separator.process(music)
+            # 變調排在分離之後、EQ 之前:分離要看的是原始的左右相位關係,而 EQ
+            # 的頻率標的是使用者聽到的最終音高。
+            music = self.music_pitch.process(music)
+            music = self.music_eq.process(music)
+            if self._music_idle_frames:
+                self._music_tail = max(float(music.max()), -float(music.min()))
+            music = music * p.music_fader.envelope(frames)
+            if p.music_muted:
+                music = np.zeros_like(music)
+            self.meters["music_out"].process(music)
 
         # --- 麥克風路徑 ---
         mic_mono = self._mic_ring.read(frames) if self._mic_stream is not None \

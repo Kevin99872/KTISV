@@ -22,6 +22,7 @@ class Meter:
         self.samplerate = samplerate
         self._peak_release = peak_release_db_per_s
         self._rms_coef_time = rms_time_ms * 1e-3
+        self._alpha = (0, 0.0)              # (frames, 平滑係數):block 大小很少變
         self._hold_s = hold_ms * 1e-3
 
         self.peak_db = FLOOR_DB
@@ -38,13 +39,20 @@ class Meter:
         self._rms_sq = 0.0
 
     def process(self, block: np.ndarray) -> None:
-        frames = len(block)
-        if frames == 0:
+        if len(block) == 0:
             return
-        dt = frames / self.samplerate
-
         flat = block.ravel()
-        peak_lin = max(float(flat.max()), -float(flat.min())) if flat.size else 0.0
+        # 內積一次算完平方和,不必另外配置平方後的陣列
+        self._advance(len(block), max(float(flat.max()), -float(flat.min())),
+                      float(np.dot(flat, flat)) / flat.size)
+
+    def process_silence(self, frames: int) -> None:
+        """等於餵一個全是零的 block,只是不必真的去掃它。"""
+        if frames > 0:
+            self._advance(frames, 0.0, 0.0)
+
+    def _advance(self, frames: int, peak_lin: float, mean_sq: float) -> None:
+        dt = frames / self.samplerate
         if peak_lin >= 0.999:
             self.clipped = True
         peak_db = _to_db(peak_lin)
@@ -54,9 +62,9 @@ class Meter:
         else:
             self.peak_db = max(FLOOR_DB, self.peak_db - self._peak_release * dt)
 
-        # 內積一次算完平方和,不必另外配置平方後的陣列
-        mean_sq = float(np.dot(flat, flat)) / flat.size if flat.size else 0.0
-        alpha = 1.0 - math.exp(-dt / max(self._rms_coef_time, 1e-4))
+        if self._alpha[0] != frames:
+            self._alpha = (frames, 1.0 - math.exp(-dt / max(self._rms_coef_time, 1e-4)))
+        alpha = self._alpha[1]
         self._rms_sq += alpha * (mean_sq - self._rms_sq)
         self.rms_db = _to_db(math.sqrt(max(self._rms_sq, 0.0)))
 

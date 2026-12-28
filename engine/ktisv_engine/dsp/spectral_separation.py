@@ -185,10 +185,7 @@ class SpectralCenterSeparator:
         return out.astype(np.float32)
 
     def _process_frame(self, frame: np.ndarray) -> np.ndarray:
-        windowed = frame * self._window[:, np.newaxis]
-        left = np.fft.rfft(windowed[:, 0])
-        right = np.fft.rfft(windowed[:, 1])
-
+        left, right = np.fft.rfft(np.multiply(frame.T, self._window, order="C"))
         mag_l, mag_r = np.abs(left), np.abs(right)
 
         # 相位一致度:同相為 1,反相為 -1
@@ -205,14 +202,10 @@ class SpectralCenterSeparator:
         vocal = mid * vocal_mask
 
         if self.mode == MODE_REMOVE_VOCALS:
-            out_l, out_r = left - vocal, right - vocal
-        else:                                    # MODE_ISOLATE_VOCALS
-            out_l = out_r = vocal
-
-        result = np.empty((self.n_fft, 2), dtype=np.float64)
-        result[:, 0] = np.fft.irfft(out_l, n=self.n_fft)
-        result[:, 1] = np.fft.irfft(out_r, n=self.n_fft)
-        return result * self._window[:, np.newaxis]
+            out = np.fft.irfft(np.stack((left - vocal, right - vocal)), n=self.n_fft)
+        else:                                    # MODE_ISOLATE_VOCALS:兩邊相同,算一次就好
+            out = np.broadcast_to(np.fft.irfft(vocal, n=self.n_fft), (2, self.n_fft))
+        return (out * self._window).T
 
 
 def mode_from_flags(remove_vocals: bool, remove_instrumental: bool) -> str:

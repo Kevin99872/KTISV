@@ -17,6 +17,8 @@ import numpy as np
 
 from ..dsp.gain import SmoothGain
 
+_WAVEFORM_FRAMES = 1 << 18          # 算波形時一次展開的長度(約 5 秒)
+
 
 class StemPlayer:
     def __init__(self, samplerate: int = 48000) -> None:
@@ -88,18 +90,23 @@ class StemPlayer:
         edges = np.linspace(0, length, bins + 1).astype(np.int64)
         counts = np.diff(edges).astype(np.float64)
 
-        def envelope(power: np.ndarray) -> np.ndarray:
-            if len(power) < length:
-                power = np.pad(power, (0, length - len(power)))
-            return np.sqrt(np.add.reduceat(power, edges[:-1]) / counts)
+        def envelope(sources: list[np.ndarray]) -> np.ndarray:
+            """``sources`` 相加後每一格的 RMS。一次只展開幾格,不必複製整首歌。"""
+            env = np.empty(bins)
+            step = max(1, _WAVEFORM_FRAMES * bins // length)
+            for first in range(0, bins, step):
+                last = min(first + step, bins)
+                start, stop = int(edges[first]), int(edges[last])
+                total = np.zeros((stop - start, 2), np.float32)
+                for data in sources:
+                    part = data[start:stop]             # 較短的音軌後面當作靜音
+                    total[:len(part)] += part
+                power = np.einsum("ij,ij->i", total, total) * 0.5
+                env[first:last] = np.sqrt(
+                    np.add.reduceat(power, edges[first:last] - start) / counts[first:last])
+            return env
 
-        def power_of(data: np.ndarray) -> np.ndarray:
-            return np.einsum("ij,ij->i", data, data) * 0.5
-
-        mix = np.zeros((length, 2), np.float32)
-        for data in stems.values():
-            mix[:len(data)] += data
-        mix_env = envelope(power_of(mix))
+        mix_env = envelope(list(stems.values()))
         scale = 255.0 / max(float(mix_env.max()), 1e-9)
 
         def quantize(env: np.ndarray) -> list[int]:
@@ -107,7 +114,7 @@ class StemPlayer:
 
         result = {"bins": bins, "mix": quantize(mix_env)}
         if "vocals" in stems:
-            result["vocals"] = quantize(envelope(power_of(stems["vocals"])))
+            result["vocals"] = quantize(envelope([stems["vocals"]]))
         return result
 
     def unload(self) -> None:
@@ -131,6 +138,11 @@ class StemPlayer:
     @property
     def playing(self) -> bool:
         return self._playing
+
+    @property
+    def idle(self) -> bool:
+        """沒有在輸出,連淡出的尾巴也走完了。``read()`` 只會給靜音。"""
+        return not self._active or not self.loaded
 
     @property
     def duration(self) -> float:

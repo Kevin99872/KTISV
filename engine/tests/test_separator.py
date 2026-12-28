@@ -76,19 +76,23 @@ def test_encode_wav_atomic() -> None:
             check("寫得出正常的 WAV", wf.getnframes() == 100)
         os.remove(path)
 
-        original = wave.Wave_write.writeframes
+        original = wave.Wave_write.writeframesraw
+
+        interruptions = []
 
         def interrupted(self, data):
             original(self, data[:40])
+            interruptions.append(len(data[:40]))
             raise KeyboardInterrupt
 
-        wave.Wave_write.writeframes = interrupted
+        wave.Wave_write.writeframesraw = interrupted
         try:
             ffmpeg.encode_wav(path, np.zeros((100, 2), np.float32), 44100)
         except KeyboardInterrupt:
             pass
         finally:
-            wave.Wave_write.writeframes = original
+            wave.Wave_write.writeframesraw = original
+        check("真的有在寫到一半時中斷", interruptions == [40], f"{interruptions}")
         check("寫到一半中斷不會留下半截的快取", os.listdir(folder) == [], f"{os.listdir(folder)}")
 
 

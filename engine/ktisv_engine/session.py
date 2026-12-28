@@ -37,6 +37,9 @@ MODE_CUSTOM = "custom"
 
 CALIBRATION_STALL_SECONDS = 5.0
 
+# 離線分離同時要放原曲、人聲、伴奏與工作緩衝,一小時的歌峰值就有好幾 GB
+SEPARATION_MAX_SECONDS = 3600
+
 
 class Session:
     def __init__(self, host: str = "127.0.0.1", port: int = 0) -> None:
@@ -712,20 +715,20 @@ class Session:
 
             self._check_cancel()
             self._progress("解碼音訊", 0.45)
-            audio = ffmpeg_mod.decode_to_array(info.path, SAMPLE_RATE, 2,
-                                               cancel=self._cancel.is_set)
-            if not info.duration:
-                info.duration = len(audio) / SAMPLE_RATE
-
-            self._check_cancel()
-
-            if self.separation_mode == MODE_DEMUCS:
-                stems = self._run_demucs(info)
-            elif self.separation_mode == MODE_CUSTOM:
-                stems = self._run_custom(info)
+            mode = self.separation_mode
+            if mode in (MODE_DEMUCS, MODE_CUSTOM):
+                # 分離器會自己解碼成模型要的取樣率,這裡先解一份只是多佔一首歌的記憶體
+                length = info.duration or ffmpeg_mod.probe_duration(info.path)
+                if length > SEPARATION_MAX_SECONDS:
+                    raise RuntimeError("模型分離最長支援 1 小時,再長會用光記憶體。"
+                                       "請改用「即時中央消除」,或選較短的版本。")
+                stems = self._run_demucs(info) if mode == MODE_DEMUCS else self._run_custom(info)
             else:
+                stems = {"mix": ffmpeg_mod.decode_to_array(
+                    info.path, SAMPLE_RATE, 2, cancel=self._cancel.is_set)}
                 self._progress("準備即時分離", 0.9)
-                stems = {"mix": audio}
+            if not info.duration:
+                info.duration = max(map(len, stems.values())) / SAMPLE_RATE
 
             self._check_cancel()
             player = self.engine.player

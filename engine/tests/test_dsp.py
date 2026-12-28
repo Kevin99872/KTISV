@@ -858,6 +858,8 @@ def test_delay() -> None:
 class _Pulse:
     """只在第一個 block 打一個脈衝的假播放器。"""
 
+    idle = False
+
     def __init__(self) -> None:
         self.calls = 0
 
@@ -1404,8 +1406,53 @@ def test_waveform() -> None:
     check("沒有人聲軌就不附", "vocals" not in player.waveform())
 
 
+def test_idle_music() -> None:
+    print("停止播放時略過音樂處理")
+    engine = AudioEngine(blocksize=BLOCK_SIZE)
+    t = np.arange(SAMPLE_RATE * 4) / SAMPLE_RATE
+    tone = np.repeat((0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)[:, None], 2, axis=1)
+    engine.player.load({"mix": tone})
+    engine.set_music_pitch(2)
+    engine.music_eq.set_gain(2, 6.0)
+    calls = [0]
+    original = engine.music_pitch.process
+
+    def counted(block):
+        calls[0] += 1
+        return original(block)
+
+    engine.music_pitch.process = counted
+
+    def pump(seconds: float) -> np.ndarray:
+        return np.concatenate([engine._produce(BLOCK_SIZE)[0]
+                               for _ in range(int(seconds * SAMPLE_RATE / BLOCK_SIZE))])
+
+    engine.player.play()
+    loud = pump(1.0)
+    check("播放時有聲音", np.abs(loud[-4800:]).max() > 0.1)
+    engine.player.pause()
+    tail = pump(1.0)
+    step = np.abs(np.diff(tail[:, 0])).max()
+    check("暫停後的尾音有放完,沒有被切斷", step <= np.abs(np.diff(loud[-4800:, 0])).max() * 1.2,
+          f"最大跳變 {step:.4f}")
+    calls[0] = 0
+    quiet = pump(0.5)
+    check("之後不再處理音樂,輸出是靜音", calls[0] == 0 and np.abs(quiet).max() == 0.0,
+          f"{calls[0]} 次")
+    engine.music_eq.set_gain(3, 3.0)
+    pump(0.5)
+    check("停止時調 EQ 照樣滑到定位", engine.music_eq.settled)
+    engine.set_gain_db("music_fader", -6.0)
+    pump(0.5)
+    check("停止時調音量照樣到位",
+          engine.params.music_fader.current == engine.params.music_fader.target)
+    engine.player.play()
+    back = pump(1.0)
+    check("恢復播放後聲音回來", calls[0] > 0 and np.abs(back[-4800:]).max() > 0.05)
+
+
 def main() -> int:
-    for fn in (test_ring, test_smooth_gain, test_eq, test_eq_bands, test_eq_smoothing, test_pitch,
+    for fn in (test_ring, test_idle_music, test_smooth_gain, test_eq, test_eq_bands, test_eq_smoothing, test_pitch,
                test_echo, test_separation, test_delay, test_vc_sync,
                test_monitor_send, test_denoise, test_limiter, test_drift, test_drift_start,
                test_calibration,

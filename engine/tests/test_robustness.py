@@ -370,6 +370,25 @@ def test_decode_cancel() -> None:
     check("ffmpeg 行程已結束", spawned[0].poll() is not None)
 
 
+def test_decode_limit() -> None:
+    print("太長的檔案不會整個讀進記憶體")
+    original = ffmpeg.MAX_SECONDS
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "long.wav")
+        ffmpeg.encode_wav(path, np.full((48000 * 3, 2), 0.25, np.float32), 48000)
+        check("讀得出檔頭寫的長度", abs(ffmpeg.probe_duration(path) - 3.0) < 0.05)
+        check("上限以內照常解碼", ffmpeg.decode_to_array(path).shape == (48000 * 3, 2))
+        ffmpeg.MAX_SECONDS = 1
+        try:
+            ffmpeg.decode_to_array(path)
+            outcome = "沒有丟例外"
+        except ffmpeg.AudioTooLong:
+            outcome = ""
+        finally:
+            ffmpeg.MAX_SECONDS = original
+        check("超過上限就停下來", not outcome, outcome)
+
+
 def test_download_cancel() -> None:
     print("下載可以中途取消")
     import yt_dlp
@@ -612,7 +631,7 @@ def main() -> int:
     for fn in (test_ipc_queue_full, test_input_validation, test_eq_lost_update,
                test_live_parameter_changes, test_rescan_devices,
                test_demucs_partial_output, test_session,
-               test_tuning_exclusion, test_limiter_bypass, test_decode_cancel,
+               test_tuning_exclusion, test_limiter_bypass, test_decode_cancel, test_decode_limit,
                test_download_cancel, test_network_messages, test_demucs_output_capture,
                test_child_processes, test_stale_cache, test_melband_core_bundling,
                test_external_demucs_cancel):

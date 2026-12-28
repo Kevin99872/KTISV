@@ -461,6 +461,11 @@ class GraphicEQ:
             self._makeup = self._makeup_target
         return done
 
+    @property
+    def settled(self) -> bool:
+        """頻段都滑到定位了。還在滑的時候不能略過處理,否則會停在半路。"""
+        return self._settled
+
     # ── 處理 ────────────────────────────────────────────────────────────
     def process(self, x: np.ndarray) -> np.ndarray:
         """x: (frames, channels) float32 → 濾波後的陣列(旁通時是原陣列)。"""

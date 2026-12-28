@@ -50,6 +50,7 @@ class Limiter:
         self.release_ms = float(release_ms)
 
         self._pending: np.ndarray | None = None      # 還沒送出的那一個 block
+        self._pending_peak = 0.0                     # 它的峰值,進來時就量過了
         self._gain = 1.0
 
     def reset(self) -> None:
@@ -76,8 +77,9 @@ class Limiter:
             return block
 
         incoming = block
-        pending = self._pending
-        self._pending = incoming.copy()
+        pending, peak_out = self._pending, self._pending_peak
+        peak_next = max(float(incoming.max()), -float(incoming.min()))
+        self._pending, self._pending_peak = incoming.copy(), peak_next
 
         if pending is None or len(pending) != frames:
             # 第一個 block:還沒有東西可以送,輸出等長的靜音把管線填起來。
@@ -86,7 +88,6 @@ class Limiter:
 
         # 前瞻:看「即將送出的下一個 block」的峰值,增益就能在它出場前
         # 先降好,不必在大聲的當下急拉(那會有可聽見的抽動)。
-        peak_next = float(np.max(np.abs(incoming))) if incoming.size else 0.0
         target = 1.0 if peak_next <= self.ceiling else self.ceiling / peak_next
 
         if target < self._gain:
@@ -100,7 +101,6 @@ class Limiter:
         # 也必須壓得住它自己。串流剛開始、或大聲之後緊接著安靜時,前瞻算出
         # 的增益會是 1.0,若不再夾一次,那個大聲的 block 就原封不動漏出去
         # (實測會漏出峰值 4.0 的訊號)。
-        peak_out = float(np.max(np.abs(pending))) if pending.size else 0.0
         allowed = 1.0 if peak_out <= self.ceiling else self.ceiling / peak_out
         start_gain = min(self._gain, allowed)
         end_gain = min(new_gain, allowed)

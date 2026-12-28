@@ -75,6 +75,7 @@ class PitchShifter:
         self._ratio = 1.0              # 由 hop_s / ha 反推的實際音高比
 
         window = np.hanning(self.n_fft + 1)[:-1]
+        # FFT 沿記憶體連續的那一軸算比較快,所以逐幀的資料一律是 (聲道, 取樣)
         self._window = np.sqrt(window)
 
         # 窗平方在合成跳距上的疊加總和。實測而非查表,換 n_fft 也不會算錯。
@@ -84,12 +85,12 @@ class PitchShifter:
         self._ola_gain = float(np.median(accumulator[self.n_fft:self.n_fft * 2]))
 
         bins = self.n_fft // 2 + 1
-        self._omega = (2.0 * np.pi * np.arange(bins) / self.n_fft)[:, np.newaxis]
+        self._omega = (2.0 * np.pi * np.arange(bins) / self.n_fft)
 
         self._in = np.zeros((0, self.channels))
-        self._last_phase = np.zeros((bins, self.channels))
-        self._sum_phase = np.zeros((bins, self.channels))
-        self._accum = np.zeros((self.n_fft, self.channels))
+        self._last_phase = np.zeros((self.channels, bins))
+        self._sum_phase = np.zeros((self.channels, bins))
+        self._accum = np.zeros((self.channels, self.n_fft))
         self._stretched = np.zeros((0, self.channels))
         self._out_pos = 1.0            # 保留一個取樣的歷史給三次內插用
         self._first_frame = True
@@ -190,10 +191,16 @@ class PitchShifter:
             return self._resample(frames)
 
     def _analyse_frame(self) -> None:
-        spectrum = np.fft.rfft(self._in[:self.n_fft] * self._window[:, np.newaxis],
-                               axis=0)
+        spectrum = np.fft.rfft(
+            np.multiply(self._in[:self.n_fft].T, self._window, order="C"))
         magnitude = np.abs(spectrum)
-        phase = np.angle(spectrum)
+        # 三角函數用 float32 算:這一段佔變調大半的時間,而 1e-7 弧度的誤差
+        # 遠低於 16-bit 的底噪。累積相位仍是 float64,誤差不會越積越多。
+        single = spectrum.astype(np.complex64)
+        phase = np.arctan2(single.imag, single.real).astype(np.float64)
+        # 直流與奈奎斯特是實數,相位不是 0 就是 π。float32 的 π 比真正的 π 大一點,
+        # 下面折回 ±π 時會翻到另一邊去,這兩格要用原本的精度算。
+        phase[:, ::self.n_fft // 2] = np.angle(spectrum[:, ::self.n_fft // 2])
 
         if self._first_frame:
             # 第一幀沒有前一幀可比,相位差無從算起。直接沿用原相位,
@@ -202,30 +209,38 @@ class PitchShifter:
             self._first_frame = False
         else:
             deviation = phase - self._last_phase - self._omega * self._ha
-            deviation -= 2.0 * np.pi * np.round(deviation / (2.0 * np.pi))
+            deviation -= 2.0 * np.pi * np.rint(deviation / (2.0 * np.pi))
             true_omega = self._omega + deviation / self._ha
-            self._sum_phase = self._sum_phase + true_omega * self.hop_s
+            total = self._sum_phase + true_omega * self.hop_s
+            # 折回 ±π:數字一直長大的話,轉成 float32 會越來越不準
+            total -= 2.0 * np.pi * np.rint(total / (2.0 * np.pi))
+            self._sum_phase = total
         self._last_phase = phase
 
-        shifted = magnitude * np.exp(1j * self._sum_phase)
+        angle = self._sum_phase.astype(np.float32)
+        shifted = np.empty_like(spectrum)
+        shifted.real = np.cos(angle)
+        shifted.imag = np.sin(angle)
+        shifted *= magnitude
 
         # 相位鎖定:把相鄰頻格綁在一起,避免同一個諧波散開成水聲。
         # 相減不是相加 —— 理由見模組說明,寫錯會安靜地掉 6 dB。
         locked = shifted.copy()
-        locked[1:-1] -= shifted[:-2] + shifted[2:]
-        shifted = magnitude * locked / (np.abs(locked) + EPS)
+        locked[:, 1:-1] -= shifted[:, :-2]
+        locked[:, 1:-1] -= shifted[:, 2:]
+        locked *= magnitude / (np.abs(locked) + EPS)
 
-        frame = np.fft.irfft(shifted, n=self.n_fft, axis=0) \
-            * self._window[:, np.newaxis]
+        frame = np.fft.irfft(locked, n=self.n_fft)
+        frame *= self._window
         self._accum += frame
 
         # 最前面 hop_s 個取樣的重疊已經全部到齊,可以送出去了
         self._stretched = np.concatenate(
-            [self._stretched, self._accum[:self.hop_s] / self._ola_gain], axis=0)
+            [self._stretched, self._accum[:, :self.hop_s].T / self._ola_gain], axis=0)
         # 就地左移。這條路每一幀都會走,而累加器是 2048×2 的 float64 ——
         # 用 concatenate 等於每幀在音訊回呼裡配置並複製 32 KB。
-        self._accum[:-self.hop_s] = self._accum[self.hop_s:]
-        self._accum[-self.hop_s:] = 0.0
+        self._accum[:, :-self.hop_s] = self._accum[:, self.hop_s:]
+        self._accum[:, -self.hop_s:] = 0.0
 
     def _resample(self, frames: int) -> np.ndarray:
         """以 ratio 倍速讀出被拉長的訊號,縮回原本的長度。"""

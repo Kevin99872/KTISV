@@ -189,6 +189,16 @@ def _load(device: str):
     return _model, device
 
 
+def _unload() -> None:
+    """放掉模型。權重有 900 MB 左右,留著等下一首會一直佔住記憶體或顯存;
+    分離一首要幾分鐘,重新載入只要幾秒。"""
+    global _model, _model_device, _core
+    _model = _model_device = _core = None
+    import torch
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def _vocals(mixture: np.ndarray, device: str, overlap: float, batch: int,
             progress: Callable[[str, float], None] | None,
             cancel: Callable[[], bool] | None) -> np.ndarray:
@@ -249,15 +259,19 @@ def separate(path: str,
     if not (os.path.isfile(vocals_path) and os.path.isfile(inst_path)):
         if progress:
             progress("解碼音訊", 0.02)
-        mixture = ffmpeg.decode_to_array(path, MODEL_SR, 2, cancel=cancel).astype(np.float32)
+        mixture = ffmpeg.decode_to_array(path, MODEL_SR, 2, cancel=cancel)
         ok, why = available()
         if not ok:
             raise MelBandError(why)
         batch = 4 if _backend(device)[1] == "cuda" else 1
-        vocals = _vocals(mixture, device, overlap, batch, progress, cancel)
-        instrumental = mixture - vocals
+        try:
+            vocals = _vocals(mixture, device, overlap, batch, progress, cancel)
+        finally:
+            _unload()
+        instrumental = np.subtract(mixture, vocals, out=mixture)
         ffmpeg.encode_wav(vocals_path, vocals, MODEL_SR)
         ffmpeg.encode_wav(inst_path, instrumental, MODEL_SR)
+        del mixture, vocals, instrumental
 
     if progress:
         progress("載入分離結果", 0.95)
