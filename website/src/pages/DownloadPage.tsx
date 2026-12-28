@@ -49,6 +49,19 @@ export function DownloadPage() {
         </p>
       </div>
 
+      <section className="band" aria-labelledby="specs">
+        <div className="intro"><h2 id="specs">{t.specs.title}</h2><p>{t.specs.text}</p></div>
+        <table className="specs">
+          <thead><tr>{t.specs.head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {t.specs.rows.map(([name, ...cells]) => (
+              <tr key={name}><th scope="row">{name}</th>{cells.map((c, i) => <td key={i} data-label={t.specs.head[i + 1]}>{c}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="fine">{t.specs.note}</p>
+      </section>
+
       <section className="band" aria-labelledby="install">
         <div className="intro"><h2 id="install">{t.installTitle}</h2></div>
         <div className="platforms">

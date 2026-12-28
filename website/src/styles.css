@@ -218,6 +218,15 @@ a:hover { text-decoration-thickness: 2px; }
 .ink .code { background: #26262e; margin-top: 0; }
 .code pre { flex: 1; margin: 0; padding: 18px 20px; overflow-x: auto; font: 15px/1.7 ui-monospace, Consolas, monospace; }
 .code button { flex: none; margin: 9px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: #3a3a46; color: #fff; font: 14px/1 system-ui, sans-serif; cursor: pointer; }
+.specs { width: 100%; border-collapse: collapse; margin-block: 8px 20px; }
+.specs th, .specs td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+.specs thead th { font-size: 14px; color: var(--quiet); }
+@media (max-width: 640px) {
+  .specs thead { display: none; }
+  .specs tr { display: block; padding-block: 12px; border-bottom: 1px solid var(--rule); }
+  .specs th, .specs td { display: block; border: 0; padding: 2px 0; }
+  .specs td::before { content: attr(data-label) "　"; color: var(--quiet); }
+}
 .sums { display: grid; gap: 16px; margin-block: 28px; }
 .sums code { font: 14px/1.6 ui-monospace, Consolas, monospace; color: var(--quiet); overflow-wrap: anywhere; }
 .sums dt { font: 700 16px/1.6 system-ui, sans-serif; }
