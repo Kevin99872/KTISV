@@ -10,6 +10,11 @@
   <key>LSRequiresIPhoneOS</key><true/>
   <!-- 沒有啟動畫面宣告時,iOS 會用舊機型尺寸的相容模式跑(上下黑邊) -->
   <key>UILaunchScreen</key><dict/>
+  <!-- iOS 27 SDK 起必須宣告場景生命週期,否則建置失敗、在 iOS 27 上也打不開。
+       不要在這裡加 UISceneConfigurations:場景由 Avalonia 的 AppDelegate 在程式裡設定,
+       有具名的設定時它會略過,畫面會是空的。 -->
+  <key>UIApplicationSceneManifest</key>
+  <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
   <key>MinimumOSVersion</key><string>15.0</string>
   <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
   <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
