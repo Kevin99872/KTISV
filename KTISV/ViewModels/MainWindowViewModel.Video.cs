@@ -36,7 +36,6 @@ namespace KTISV.ViewModels
         partial void OnSelectedTabIndexChanged(int value)
         {
             OnPropertyChanged(nameof(IsVideoActive));
-            OnPropertyChanged(nameof(ShowRequiredGate));
         }
         partial void OnShowSetupWizardChanged(bool value) => OnPropertyChanged(nameof(IsVideoActive));
 

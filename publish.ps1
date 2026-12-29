@@ -66,4 +66,4 @@ Write-Host "`n完成。整包在:" -ForegroundColor Green
 Write-Host "  $pub"
 Write-Host "`n把整個 publish 資料夾壓成 zip 就能散布。對方解壓後雙擊 KTISV.exe 即可,"
 Write-Host "不需要另外安裝 Python 或 .NET。" -ForegroundColor Green
-Write-Host "`n提醒:免安裝版第一次開啟時,按「安裝虛擬麥克風」裝一次元件。" -ForegroundColor Yellow
+Write-Host "`n提醒:要讓 Discord / OBS 收到聲音,才需要在「其他設定 → 設定虛擬麥克風」裝一次元件。" -ForegroundColor Yellow

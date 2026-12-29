@@ -10,7 +10,7 @@
 ![平台](https://img.shields.io/badge/Windows-10%20%2F%2011-7C3AED?style=flat-square)
 ![前端](https://img.shields.io/badge/前端-Avalonia%2012%20%C2%B7%20net10.0-5331D0?style=flat-square)
 ![引擎](https://img.shields.io/badge/引擎-Python%203.12-22C7EE?style=flat-square&labelColor=5331D0)
-![版本](https://img.shields.io/badge/版本-2.2.0-F4557E?style=flat-square&labelColor=5331D0)
+![版本](https://img.shields.io/badge/版本-2.2.1-F4557E?style=flat-square&labelColor=5331D0)
 ![授權](https://img.shields.io/badge/授權-MIT-7C3AED?style=flat-square)
 
 </div>
@@ -57,7 +57,7 @@
 
 | 平台 | 狀態 | 虛擬麥克風怎麼來 |
 |---|---|---|
-| **Windows 10 / 11**(x64) | ✅ 主要開發與實測平台 | KTISV 自帶「KTISV Virtual Mic」,開著軟體時才出現(元件 [usbip-win2](https://github.com/vadimgrn/usbip-win2) 由安裝檔自動安裝,需要管理員一次) |
+| **Windows 10 / 11**(x64) | ✅ 主要開發與實測平台 | KTISV 自帶「KTISV Virtual Mic」,開著軟體時才出現(元件 [usbip-win2](https://github.com/vadimgrn/usbip-win2) 選用,安裝檔可勾選,需要管理員一次) |
 | **Linux**(PipeWire / PulseAudio) | 🧪 已實作,尚未在實機驗證 | **不需要驅動**。引擎啟動時用 `pactl` 自動建立「KTISV Virtual Speaker / Mic」 |
 | **macOS**(Apple Silicon / Intel) | 🧪 已實作,尚未在實機驗證 | 安裝 [BlackHole](https://existential.audio/blackhole/)(`brew install blackhole-2ch`) |
 
@@ -122,8 +122,9 @@ KTISV/                  ← 版本庫根目錄
    - **免安裝版** `KTISV-win-x64-portable.zip`:解壓縮到任一可寫入的資料夾,執行 `KTISV.exe`。
      旁邊的 `engine-bin\` 必須一起保留,少了它程式開得起來但沒有聲音。
 2. 出現「Windows 已保護您的電腦」時按「其他資訊 → 仍要執行」(原因見 [SIGNING.md](SIGNING.md))。
-3. 安裝檔會接著安裝**虛擬麥克風元件**:在 UAC 按「是」。USB 裝置會斷線一兩秒,裝完可能需要重新開機。
-   免安裝版第一次開啟時按「安裝虛擬麥克風」。沒裝好之前,程式只開放使用說明。
+3. **虛擬麥克風元件是選用的**,要讓 Discord / OBS 收到聲音才需要;只在自己電腦上唱可以取消勾選。
+   要裝的話在 UAC 按「是」,USB 裝置會斷線一兩秒,裝完可能需要重新開機。
+   免安裝版(或之後想補裝)在「其他設定 → 設定虛擬麥克風」安裝。
 4. 接線:KTISV 的「虛擬麥克風」和 Discord / OBS 的輸入裝置都選 `KTISV Virtual Mic`(KTISV 那邊會自動選好,
    而且 KTISV 開著時才會出現);
    Windows 預設播放裝置維持你的耳機。Discord 語音設定裡**關掉回音消除與噪音抑制**。

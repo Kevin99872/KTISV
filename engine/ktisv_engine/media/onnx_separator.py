@@ -45,6 +45,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
+import time
 from math import gcd
 from typing import Callable
 
@@ -170,8 +172,12 @@ def _gpu_session(ort, model_path: str, provider: str):
 
 
 _GPU_PROBED: set[tuple[str, float, str]] = set()   # 子行程自檢通過過的 (模型, mtime, 裝置)
-_PROBE_TIMEOUT = 120.0
+_PROBE_TIMEOUT = 120.0         # 子行程啟動加載入模型的上限。筆電用電池時會降速,載入可能要好幾十秒,別設太短
+# 載入模型之後,兩次試跑的時限。顯存不夠的卡(實測 2 GB 的 MX450)不會失敗,只是一直換頁:
+# 一段要 35 秒以上,同一台的 CPU 只要 4 秒。跑得完但比 CPU 慢的卡沒有用處,不必等它。
+_PROBE_RUN_LIMIT = 20.0
 GPU_PROBE_FLAG = "--gpu-selftest"
+_PROBE_LOADED_ENV = "KTISV_GPU_PROBE_LOADED"      # 子行程載入完模型就建立這個檔案
 
 
 def _probe_command(model_path: str, provider: str) -> tuple[list[str], dict]:
@@ -184,7 +190,10 @@ def _probe_command(model_path: str, provider: str) -> tuple[list[str], dict]:
 
 
 def _gpu_probe(model_path: str, provider: str) -> bool:
-    """在子行程裡建 GPU session 並自檢。子行程崩潰、逾時、失敗都回 False。
+    """在子行程裡建 GPU session 並自檢。子行程崩潰、逾時、太慢、失敗都回 False。
+
+    時限由這一端計:DirectML 推論到一半時,子行程自己結束(os._exit、TerminateProcess)
+    都會被驅動拖住,實測 MX450 要再等 37 秒以上;從外面結束它則是立刻。
 
     通過的結果記著,同一個模型這次執行只付一次(多載入一遍模型)。
     """
@@ -193,9 +202,18 @@ def _gpu_probe(model_path: str, provider: str) -> bool:
         return True
     cmd, env = _probe_command(model_path, provider)
     try:
-        with procs.child(cmd, env=env, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL) as proc:
-            code = proc.wait(timeout=_PROBE_TIMEOUT)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            loaded = os.path.join(folder, "loaded")
+            env[_PROBE_LOADED_ENV] = loaded
+            with procs.child(cmd, env=env, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL) as proc:
+                deadline, running = time.monotonic() + _PROBE_TIMEOUT, False
+                while (code := proc.poll()) is None:
+                    if not running and os.path.exists(loaded):
+                        deadline, running = time.monotonic() + _PROBE_RUN_LIMIT, True
+                    if time.monotonic() > deadline:
+                        return False
+                    time.sleep(0.05)
     except (OSError, subprocess.SubprocessError):
         return False
     if code != 0:
@@ -213,6 +231,8 @@ def run_gpu_probe(model_path: str, provider: str) -> int:
     import onnxruntime as ort
 
     session = _gpu_session(ort, model_path, provider)
+    if os.environ.get(_PROBE_LOADED_ENV):
+        open(os.environ[_PROBE_LOADED_ENV], "wb").close()
     ok = session.get_providers()[0] == provider and _gpu_self_test(session)
     return 0 if ok else 3
 

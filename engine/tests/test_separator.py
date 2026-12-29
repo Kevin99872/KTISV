@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+import time
 import wave
 
 import numpy as np
@@ -50,6 +51,35 @@ def test_gpu_probe() -> None:
             check("模型檔換過就重新自檢", sep._gpu_probe(model, "X") is False)
         finally:
             sep._probe_command = original
+            sep._GPU_PROBED.clear()
+
+
+def test_gpu_probe_too_slow() -> None:
+    print("GPU 自檢:太慢的顯示卡")
+    original = sep._probe_command, sep._PROBE_RUN_LIMIT, sep._PROBE_TIMEOUT
+    loaded = f"open(os.environ['{sep._PROBE_LOADED_ENV}'], 'wb').close()"
+    with tempfile.TemporaryDirectory() as folder:
+        model = os.path.join(folder, "m.onnx")
+        open(model, "wb").close()
+
+        def probe(code: str) -> tuple[bool, float]:
+            sep._GPU_PROBED.clear()
+            sep._probe_command = lambda *_: ([sys.executable, "-c", "import os, time; " + code],
+                                             dict(os.environ))
+            started = time.monotonic()
+            return sep._gpu_probe(model, "X"), time.monotonic() - started
+
+        try:
+            sep._PROBE_RUN_LIMIT, sep._PROBE_TIMEOUT = 1.0, 15.0
+            ok, took = probe(f"{loaded}; time.sleep(60)")
+            check("載入後試跑太久 → False,不等到總上限", not ok and took < 12, f"{took:.1f} 秒")
+            ok, took = probe(f"time.sleep(2.5); {loaded}")
+            check("只是載入慢、試跑很快 → True", ok, f"{took:.1f} 秒")
+            sep._PROBE_TIMEOUT = 1.0
+            ok, took = probe("time.sleep(60)")
+            check("一直載入不完 → False", not ok and took < 12, f"{took:.1f} 秒")
+        finally:
+            sep._probe_command, sep._PROBE_RUN_LIMIT, sep._PROBE_TIMEOUT = original
             sep._GPU_PROBED.clear()
 
 
@@ -303,7 +333,7 @@ def test_release_model() -> None:
 
 
 def main() -> int:
-    for fn in (test_gpu_probe, test_chunking, test_resample, test_encode_wav_atomic,
+    for fn in (test_gpu_probe, test_gpu_probe_too_slow, test_chunking, test_resample, test_encode_wav_atomic,
                test_refine, test_cancel_during_separation,
                test_release_model):
         fn()

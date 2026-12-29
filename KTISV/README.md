@@ -114,7 +114,8 @@ KTISV\bin\Release\net10.0\win-x64\publish\
 
 Windows 沒有內建「把程式輸出變成麥克風」的功能。KTISV 自己模擬一支 USB 麥克風「KTISV Virtual Mic」,
 **開著軟體時才出現,關掉就消失**。它需要裝一次元件 usbip-win2(Microsoft 簽章,見 [driver/README.md](../driver/README.md)):
-安裝檔會自動安裝,免安裝版在程式裡按「安裝虛擬麥克風」。沒偵測到時,除了「使用說明」以外的介面都停用。
+安裝檔可以勾選要不要裝,免安裝版或之後補裝在「其他設定 → 設定虛擬麥克風」。沒裝也能點歌、唱歌,
+只是 Discord / OBS 收不到聲音。
 
 自己裝了 [VB-CABLE](https://www.vb-cable.com) 也能用,下面括號裡是它的選法。
 

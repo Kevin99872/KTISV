@@ -7,7 +7,7 @@
 ; 產物:installer\Output\KTISV-Setup.exe
 
 #define AppName "KTISV"
-#define AppVersion "2.2.0"
+#define AppVersion "2.2.1"
 #define AppPublisher "KTISV"
 #define AppExeName "KTISV.exe"
 #define PublishDir "..\KTISV\bin\Release\net10.0\win-x64\publish"
@@ -53,6 +53,9 @@ Name: "chinesetrad"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "建立桌面捷徑"; GroupDescription: "附加工作:"
+; 選用:只在自己電腦上唱的人用不到。已經裝過就不列出來
+Name: "virtualmic"; Description: "安裝虛擬麥克風元件(要讓 Discord、OBS 收到聲音才需要,之後也能在 KTISV 裡安裝)"; \
+    GroupDescription: "選用元件:"; Check: not MicInstalled
 
 [Files]
 ; 整個發佈資料夾(自包含,不需要目標電腦裝 .NET / Python)。
@@ -104,10 +107,10 @@ begin
   Result := FileExists(ExpandConstant('{commonpf64}\USBip\usbip.exe'));
 end;
 
-// 已經裝過就不必再問;靜默安裝時沒有人能回應 UAC
+// 有勾選才裝;已經裝過就不必再裝;靜默安裝時沒有人能回應 UAC
 function NeedsMic: Boolean;
 begin
-  Result := (not MicInstalled) and (not WizardSilent);
+  Result := WizardIsTaskSelected('virtualmic') and (not MicInstalled) and (not WizardSilent);
 end;
 
 // 以系統管理員執行 install-driver.ps1,回傳它的結束碼(-1 = 使用者沒同意提權)
@@ -125,7 +128,7 @@ begin
 end;
 
 // 虛擬麥克風元件只要裝一次。KTISV 本身不提權,只有這一步跳 UAC。
-// 靜默安裝時沒有人能回應,留給 App 第一次開啟時處理。
+// 沒裝也能用 KTISV,之後可以在設定精靈或「其他設定」裡安裝。
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -145,7 +148,7 @@ begin
                mbInformation, MB_OK);
   else
     MsgBox('虛擬麥克風沒有裝成功(結束碼 ' + IntToStr(ResultCode) + ')。' + #13#10 + #13#10 +
-           '開啟 KTISV 後可以再安裝一次。', mbError, MB_OK);
+           'KTISV 仍然可以使用。要讓 Discord 收到聲音時,再到「其他設定 → 設定虛擬麥克風」安裝。', mbError, MB_OK);
   end;
 end;
 

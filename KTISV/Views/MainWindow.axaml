@@ -48,8 +48,7 @@
 
                     <Button DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" Padding="10,9"
                             HorizontalContentAlignment="Center"
-                            Command="{Binding ToggleAudioCommand}" AutomationProperties.Name="{Binding AudioButtonText}"
-                            IsEnabled="{Binding IsUiUnlocked}">
+                            Command="{Binding ToggleAudioCommand}" AutomationProperties.Name="{Binding AudioButtonText}">
                         <StackPanel Orientation="Horizontal" Spacing="9">
                             <PathIcon Classes="ico-play small" IsVisible="{Binding !IsAudioRunning}"/>
                             <PathIcon Classes="ico-stop small" IsVisible="{Binding IsAudioRunning}"/>
@@ -63,31 +62,31 @@
                                 BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="1"/>
                         <ListBox Classes="nav" Background="Transparent"
                                  SelectedIndex="{Binding SelectedTabIndex}">
-                            <ListBoxItem AutomationProperties.Name="{l:Tr '點歌與歌詞'}" IsEnabled="{Binding IsUiUnlocked}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '點歌與歌詞'}">
                                 <StackPanel Orientation="Horizontal" Spacing="11">
                                     <PathIcon Data="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19zM9.5 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>
                                     <TextBlock Text="{l:Tr '點歌與歌詞'}"/>
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.Name="{l:Tr '卡拉 OK'}" IsEnabled="{Binding IsUiUnlocked}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '卡拉 OK'}">
                                 <StackPanel Orientation="Horizontal" Spacing="11">
                                     <PathIcon Data="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3a5.3 5.3 0 0 1-10.6 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/>
                                     <TextBlock Text="{l:Tr '卡拉 OK'}"/>
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.Name="{l:Tr '分離模型'}" IsEnabled="{Binding IsUiUnlocked}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '分離模型'}">
                                 <StackPanel Orientation="Horizontal" Spacing="11">
                                     <PathIcon Data="M12 2 1 8l11 6 11-6zM1 12.5 12 18.5l11-6v2.6l-11 6-11-6z"/>
                                     <TextBlock Text="{l:Tr '分離模型'}"/>
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.Name="{l:Tr 'EQ 調整'}" IsEnabled="{Binding IsUiUnlocked}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr 'EQ 調整'}">
                                 <StackPanel Orientation="Horizontal" Spacing="11">
                                     <PathIcon Data="M10 20h4V4h-4zM4 20h4v-8H4zM16 9v11h4V9z"/>
                                     <TextBlock Text="{l:Tr 'EQ 調整'}"/>
                                 </StackPanel>
                             </ListBoxItem>
-                            <ListBoxItem AutomationProperties.Name="{l:Tr '其他設定'}" IsEnabled="{Binding IsUiUnlocked}">
+                            <ListBoxItem AutomationProperties.Name="{l:Tr '其他設定'}">
                                 <StackPanel Orientation="Horizontal" Spacing="11">
                                     <PathIcon Data="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/>
                                     <TextBlock Text="{l:Tr '其他設定'}"/>
@@ -125,7 +124,6 @@
 
             <!-- ══ 傳輸列(永遠可見,不隨分頁切換)════════════════════ -->
             <Border DockPanel.Dock="Top" Background="{DynamicResource Ktisv.Bar}" Padding="16,10"
-                    IsEnabled="{Binding IsUiUnlocked}"
                     BorderBrush="{DynamicResource Ktisv.Border}" BorderThickness="0,0,0,1">
                 <StackPanel Spacing="8">
 
@@ -219,8 +217,7 @@
             <!-- ══ 分頁 ═══════════════════════════════════════════════ -->
             <Panel>
                 <controls:PageHost SelectedIndex="{Binding SelectedTabIndex}"
-                                   IsAnimated="{Binding MotionEnabled}"
-                                   IsVisible="{Binding !ShowRequiredGate}">
+                                   IsAnimated="{Binding MotionEnabled}">
                     <views:YouTubeTab/>
                     <views:KaraokeTab/>
                     <views:ModelsTab/>
@@ -228,7 +225,6 @@
                     <views:SettingsTab/>
                     <views:HelpTab/>
                 </controls:PageHost>
-                <views:RequiredComponentView IsVisible="{Binding ShowRequiredGate}"/>
             </Panel>
         </DockPanel>
 

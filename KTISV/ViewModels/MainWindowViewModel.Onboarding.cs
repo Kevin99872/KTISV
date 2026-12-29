@@ -57,8 +57,6 @@ namespace KTISV.ViewModels
         public string SummaryHeadphone => DeviceSummary(HeadphoneDevice);
         public string SummaryVirtual => VirtualMicReady ? L.T("已就緒") : L.T("尚未安裝");
 
-        /// <summary>虛擬麥克風是必要元件,Windows 上沒偵測到時精靈停在這一步。</summary>
-        public bool CanWizardNext => WizardStep != VirtualMicStep || !NeedsVirtualMic;
         public string SummaryVideo => VideoEnabled ? VideoQualities[VideoQualityIndex] : L.T("不顯示");
 
         private static string DeviceSummary(Models.AudioDevice? device) =>
@@ -80,7 +78,7 @@ namespace KTISV.ViewModels
                      {
                          nameof(CanWizardBack), nameof(IsWizardLast), nameof(WizardNextText),
                          nameof(WizardProgressText), nameof(SummaryMic), nameof(SummaryHeadphone),
-                         nameof(SummaryVirtual), nameof(SummaryVideo), nameof(CanWizardNext),
+                         nameof(SummaryVirtual), nameof(SummaryVideo),
                      })
                 OnPropertyChanged(name);
         }

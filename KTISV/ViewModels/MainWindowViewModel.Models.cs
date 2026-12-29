@@ -27,8 +27,8 @@ namespace KTISV.ViewModels
             var size = L.F("2,530 萬參數 · {0:0} MB · 有顯卡時最快", mb);
             return name switch
             {
-                "ktisv-roformer" => (L.T("自訓模型 · 第二輪(預設)"),
-                    L.T("加強副歌和聲、疊唱的版本。伴奏分數 13.9。僅限非商業使用。"), size),
+                "ktisv-roformer" => (L.T("自訓模型 · 第四輪(預設)"),
+                    L.T("人聲殘留更少,副歌和聲與疊唱也更乾淨。伴奏分數 14.1。僅限非商業使用。"), size),
                 "ktisv-roformer-round1" => (L.T("自訓模型 · 第一輪"),
                     L.T("泛化微調版。伴奏分數 13.7。僅限非商業使用。"), size),
                 "ktisv-roformer-original" => (L.T("自訓模型 · 舊版"),

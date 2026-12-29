@@ -745,7 +745,7 @@ namespace KTISV.ViewModels
         /// <summary>有沒有附虛擬麥克風元件,決定要不要顯示「安裝」按鈕。</summary>
         [ObservableProperty] private bool _canInstallBundledDriver;
 
-        /// <summary>裝置清單讀到之前不下判斷,免得啟動時介面先鎖一下。</summary>
+        /// <summary>裝置清單讀到之前不下判斷。</summary>
         private bool _devicesKnown;
         /// <summary>KTISV 自己的虛擬麥克風已經接上(引擎開著時才存在)。</summary>
         private bool _hasOwnMic;
@@ -756,12 +756,12 @@ namespace KTISV.ViewModels
             ? _hasOwnMic || _hasVbCable
             : HasVirtualInput && HasVirtualOutput;
 
-        /// <summary>Windows 上沒有虛擬麥克風:除了「使用說明」以外的介面都停用。</summary>
+        /// <summary>
+        /// Windows 上沒有虛擬麥克風。元件是選用的:沒裝照樣能點歌、唱歌,
+        /// 只是 Discord 和 OBS 收不到聲音。
+        /// </summary>
         public bool NeedsVirtualMic => OperatingSystem.IsWindows() && _devicesKnown && !VirtualMicReady;
 
-        public bool IsUiUnlocked => !NeedsVirtualMic;
-        public bool ShowRequiredGate => NeedsVirtualMic && SelectedTabIndex != HelpTabIndex;
-        public const int HelpTabIndex = 5;
 
         /// <summary>Discord / OBS 要選的那支麥克風的名稱。</summary>
         public string VirtualMicName => UsesVbCable ? "CABLE Output (VB-Audio Virtual Cable)"
@@ -775,8 +775,7 @@ namespace KTISV.ViewModels
         {
             foreach (var name in new[]
                      {
-                         nameof(VirtualMicReady), nameof(NeedsVirtualMic), nameof(IsUiUnlocked),
-                         nameof(ShowRequiredGate), nameof(SummaryVirtual), nameof(CanWizardNext),
+                         nameof(VirtualMicReady), nameof(NeedsVirtualMic), nameof(SummaryVirtual),
                          nameof(VirtualMicName), nameof(UsesVbCable),
                      })
                 OnPropertyChanged(name);

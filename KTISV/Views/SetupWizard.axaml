@@ -148,8 +148,7 @@
                     <ScrollViewer>
                         <StackPanel Spacing="14" Margin="4,0,14,0">
                             <TextBlock Classes="wizardTitle" Text="{l:Tr '設定虛擬麥克風'}"/>
-                            <TextBlock Classes="wizardLead" IsVisible="{Binding IsWindowsPlatform}" Text="{l:Tr '虛擬麥克風負責把混音送進 Discord 和 OBS,是必要元件。裝好並偵測到之後才能繼續。'}"/>
-                            <TextBlock Classes="wizardLead" IsVisible="{Binding !IsWindowsPlatform}" Text="{l:Tr '虛擬麥克風負責把混音送進 Discord 和 OBS。只在自己電腦上唱的話,可以直接按「下一步」。'}"/>
+                            <TextBlock Classes="wizardLead" Text="{l:Tr '虛擬麥克風負責把混音送進 Discord 和 OBS。只在自己電腦上唱的話,可以直接按「下一步」。'}"/>
                             <Border Classes="panel" Padding="12" IsVisible="{Binding VirtualMicReady}">
                                 <TextBlock Classes="hint" Foreground="{DynamicResource Ktisv.Good}" Text="{Binding VirtualStatusText}"/>
                             </Border>
@@ -290,7 +289,7 @@
                     <Button Grid.Column="2" Content="{l:Tr '上一步'}" MinWidth="96" HorizontalContentAlignment="Center"
                             IsEnabled="{Binding CanWizardBack}" Command="{Binding WizardBackCommand}"/>
                     <Button Grid.Column="3" Classes="accent" Content="{Binding WizardNextText}" MinWidth="120"
-                            HorizontalContentAlignment="Center" IsDefault="True" IsEnabled="{Binding CanWizardNext}"
+                            HorizontalContentAlignment="Center" IsDefault="True"
                             Command="{Binding WizardNextCommand}"/>
                 </Grid>
             </Grid>
