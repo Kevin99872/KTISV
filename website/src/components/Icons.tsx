@@ -13,3 +13,7 @@ export const PlayIcon = () => (
 export const StopIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" /></svg>
 )
+
+export const GlobeIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0c5 5 5 13 0 18-5-5-5-13 0-18Z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
+)

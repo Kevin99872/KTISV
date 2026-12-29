@@ -143,7 +143,7 @@ namespace KTISV.Capture
             await r.Choose(r.Combo(r.Vm.OutputDevices), IndexOf(r.Vm.OutputDevices, DemoData.Headphones), .9);
             await r.Click(Next(), seconds: .8);
 
-            await r.Say("按「安裝虛擬麥克風」,讓 Discord 收得到你的混音", "Press Install virtual microphone so Discord can hear your mix", "安裝虛擬麥克風", "Install the virtual mic");
+            await r.Say("要給 Discord 聽就按「安裝虛擬麥克風」,只自己唱可以跳過", "For Discord, press Install virtual microphone. Singing alone? Skip it", "安裝虛擬麥克風", "Install the virtual mic");
             // 只移過去、不按下去:真的按會在錄影的電腦上執行安裝程式。底下照實際流程演出畫面
             r.Vm.CanInstallBundledDriver = true;
             await r.Wait(.2);
@@ -188,7 +188,7 @@ namespace KTISV.Capture
             await r.Wait(.6);
             await Search(r, demo);
 
-            await r.Say("按「＋ 歌單」,把想唱的排進去", "Press + Queue to line up the ones you want to sing", "加入歌單", "Add to the playlist");
+            await r.Say("按「＋ 歌單」,把想唱的排進去", "Press ＋ Playlist to line up the ones you want to sing", "加入歌單", "Add to the playlist");
             await r.Click(r.Button("加入歌單", 0));
             await r.Click(r.Button("加入歌單", 4), seconds: .6);
             r.LookWide();
@@ -316,30 +316,38 @@ namespace KTISV.Capture
 
         private static void DiscordCard(SKCanvas canvas, float alpha, double time)
         {
-            var english = L.IsEnglish;
+            var family = Captions.Languages.Values.First(x => x.Ui == L.Current).Font;
             using var layer = new SKPaint { Color = SKColors.White.WithAlpha((byte)(255 * alpha)) };
             canvas.SaveLayer(layer);
             canvas.Clear(new SKColor(0x12, 0x14, 0x18));
-            using var face = SKTypeface.FromFamilyName(english ? "Segoe UI" : "Microsoft JhengHei UI", SKFontStyle.Normal);
-            using var bold = SKTypeface.FromFamilyName(english ? "Segoe UI" : "Microsoft JhengHei UI", SKFontStyle.Bold);
+            using var face = SKTypeface.FromFamilyName(family, SKFontStyle.Normal);
+            using var bold = SKTypeface.FromFamilyName(family, SKFontStyle.Bold);
             using var titleFont = new SKFont(bold, 58);
             using var rowFont = new SKFont(face, 44);
             using var valueFont = new SKFont(bold, 44);
             using var strong = new SKPaint { IsAntialias = true, Color = new SKColor(0xee, 0xf3, 0xf9) };
-            canvas.DrawText(english ? "In Discord: Voice settings" : "在 Discord 的語音設定裡", 200, 300, titleFont, strong);
-            (string, string, double)[] rows = english
-                ? [("Input device", "Line (KTISV Virtual Mic)", .5), ("Echo cancellation", "Off", 4.4), ("Noise suppression", "Off", 5.0)]
-                : [("輸入裝置", "線路 (KTISV Virtual Mic)", .5), ("回音消除", "關閉", 4.4), ("雜訊抑制", "關閉", 5.0)];
+            // Discord 自己的介面用語,跟 KTISV 的翻譯表無關
+            var (title, input, line, echo, noise, off) = L.Current switch
+            {
+                L.English => ("In Discord: Voice settings", "Input device", "Line", "Echo cancellation", "Noise suppression", "Off"),
+                L.SimplifiedChinese => ("在 Discord 的语音设置里", "输入设备", "线路", "回声消除", "噪音抑制", "关闭"),
+                L.Japanese => ("Discord の音声設定", "入力デバイス", "ライン", "エコー除去", "ノイズ抑制", "オフ"),
+                L.Korean => ("Discord 음성 설정", "입력 장치", "라인", "반향 제거", "잡음 제거", "끔"),
+                L.Spanish => ("En Discord: ajustes de voz", "Dispositivo de entrada", "Línea", "Cancelación de eco", "Supresión de ruido", "No"),
+                _ => ("在 Discord 的語音設定裡", "輸入裝置", "線路", "回音消除", "雜訊抑制", "關閉"),
+            };
+            canvas.DrawText(title, 200, 300, titleFont, strong);
+            (string, string, double)[] rows = [(input, $"{line} (KTISV Virtual Mic)", .5), (echo, off, 4.4), (noise, off, 5.0)];
             var y = 440f;
             foreach (var (label, value, at) in rows)
             {
                 var shown = (byte)(255 * Math.Clamp((time - at) / .4, 0, 1));
-                using var line = new SKPaint { Color = new SKColor(0x2b, 0x30, 0x3a, shown), StrokeWidth = 2 };
+                using var rule = new SKPaint { Color = new SKColor(0x2b, 0x30, 0x3a, shown), StrokeWidth = 2 };
                 using var muted = new SKPaint { IsAntialias = true, Color = new SKColor(0xa8, 0xb3, 0xc2, shown) };
                 using var ink = new SKPaint { IsAntialias = true, Color = new SKColor(0xee, 0xf3, 0xf9, shown) };
                 canvas.DrawText(label, 200, y, rowFont, muted);
                 canvas.DrawText(value, 1400, y, SKTextAlign.Right, valueFont, ink);
-                canvas.DrawLine(200, y + 42, 1400, y + 42, line);
+                canvas.DrawLine(200, y + 42, 1400, y + 42, rule);
                 y += 130;
             }
             canvas.Restore();

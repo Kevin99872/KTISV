@@ -22,7 +22,7 @@ using KTISV.ViewModels;
 namespace KTISV.Capture
 {
     /// <summary>
-    /// 用法:capture &lt;影片 id | shots&gt; &lt;zh | en&gt; &lt;輸出資料夾&gt; &lt;暫存資料夾&gt; [ffmpeg 路徑]
+    /// 用法:capture &lt;影片 id | shots&gt; &lt;語言代碼,見 Captions.Languages&gt; &lt;輸出資料夾&gt; &lt;暫存資料夾&gt; [ffmpeg 路徑]
     /// 一次只錄一支;整批請用 capture.ps1。不給 ffmpeg 就是試跑:只走一遍腳本,不輸出影片。
     /// </summary>
     public static class Program
@@ -32,7 +32,7 @@ namespace KTISV.Capture
             var (id, language, output, temp) = (args[0], args[1], args[2], args[3]);
             var ffmpeg = args.Length > 4 ? args[4] : null;
             Console.OutputEncoding = Encoding.UTF8;
-            var english = language == "en";
+            var (ui, culture, _) = Captions.Languages[language];
             Directory.CreateDirectory(output);
             Directory.CreateDirectory(temp);
 
@@ -40,13 +40,13 @@ namespace KTISV.Capture
             var data = Path.Combine(temp, $"appdata-{id}-{language}");
             if (Directory.Exists(data)) Directory.Delete(data, recursive: true);
             AppPaths.UseTemporary(data);
-            new UiSettings { Language = english ? "en" : "zh-Hant", BlockSize = 128, SetupCompleted = id != "setup", Onboarding = id == "setup" ? 0 : 999,
+            new UiSettings { Language = ui, BlockSize = 128, SetupCompleted = id != "setup", Onboarding = id == "setup" ? 0 : 999,
                              ExclusiveMode = id == "shots" }.Save();
 
-            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(english ? "en-US" : "zh-TW");
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentCulture;
 
-            var demo = new DemoData(english);
+            var demo = new DemoData(language);
             var engine = new FakeEngine(demo);
             Platform.HostFactory = () => engine;
             Scripts.Prepare(id, engine);
@@ -127,21 +127,26 @@ namespace KTISV.Capture
                 if (encoder.ExitCode != 0) throw new InvalidOperationException($"ffmpeg 失敗({encoder.ExitCode})");
             }
 
-            await File.WriteAllTextAsync(Path.Combine(output, name + ".vtt"), ToVtt(recorder.Cues, language == "en"));
+            await File.WriteAllTextAsync(Path.Combine(output, name + ".vtt"), ToVtt(recorder.Cues, language));
             await File.WriteAllTextAsync(Path.Combine(temp, name + ".json"), JsonSerializer.Serialize(new
             {
                 id, width = Recorder.Width, height = Recorder.Height, duration = Math.Round(recorder.Now, 2),
-                chapters = recorder.Chapters.Select(c => new { t = Math.Round(c.T, 2), zh = c.Zh, en = c.En }),
+                chapters = recorder.Chapters.Select(c =>
+                {
+                    var chapter = new Dictionary<string, object> { ["t"] = Math.Round(c.T, 2) };
+                    foreach (var (code, text) in c.Title) chapter[code] = text;
+                    return chapter;
+                }),
             }, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
             Console.WriteLine($"{name}: {recorder.Now:0.00} 秒,{recorder.FrameCount} 格,花了 {clock.Elapsed.TotalSeconds:0} 秒");
         }
 
-        private static string ToVtt(IEnumerable<Cue> cues, bool english)
+        private static string ToVtt(IEnumerable<Cue> cues, string language)
         {
             static string Time(double s) => TimeSpan.FromSeconds(s).ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
             var text = new StringBuilder("WEBVTT\n");
             foreach (var cue in cues)
-                text.Append($"\n{Time(cue.Start)} --> {Time(cue.End)}\n{(english ? cue.En : cue.Zh)}\n");
+                text.Append($"\n{Time(cue.Start)} --> {Time(cue.End)}\n{cue.Text[language]}\n");
             return text.ToString();
         }
 

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useContent } from '../content'
 import data from '../content/videos.json'
-import { HTML_LANG, useRoute } from '../site'
+import { HTML_LANG, useRoute, type Lang } from '../site'
 import { PlayIcon } from './Icons'
 
-type VideoInfo = { id: string; width: number; height: number; duration: number; chapters: { t: number; zh: string; en: string }[] }
+type VideoInfo = { id: string; width: number; height: number; duration: number; chapters: ({ t: number } & Record<Lang, string>)[] }
 export const videos = Object.fromEntries((data as VideoInfo[]).map((v) => [v.id, v]))
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`

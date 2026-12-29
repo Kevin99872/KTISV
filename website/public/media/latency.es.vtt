@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:01.600 --> 00:00:06.833
+Mira la Latencia de monitor: con más de 30 ms cuesta cantar
+
+00:00:06.833 --> 00:00:12.066
+Baja hasta Baja latencia y marca Modo exclusivo WASAPI
+
+00:00:12.066 --> 00:00:17.500
+En esta demo baja de 51,5 ms a 13,2 ms
+
+00:00:17.500 --> 00:00:23.266
+A cambio, los demás programas callan, incluidas las voces de Discord
+
+00:00:23.266 --> 00:00:28.766
+Un búfer menor baja la latencia, pero demasiado pequeño chasquea
+
+00:00:28.766 --> 00:00:36.366
+¿Dudas? Pulsa Iniciar ajuste automático. Tarda medio minuto (aquí, menos)
+
+00:00:36.366 --> 00:00:39.966
+El modo exclusivo y el búfer se recuerdan solos
+
+00:00:39.966 --> 00:00:43.566
+Para lo demás, pulsa Guardar ajustes actuales

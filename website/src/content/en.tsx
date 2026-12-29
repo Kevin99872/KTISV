@@ -26,7 +26,7 @@ export const en: Content = {
     guide: 'Guide',
     download: 'Download',
     source: 'GitHub',
-    langLabel: '繁體中文',
+    langLabel: 'Language',
   },
   hero: {
     title: ['Sing along,', 'and let Discord', 'hear the full mix'],
@@ -82,7 +82,7 @@ export const en: Content = {
     cols: ['', 'Real-time centre cancel', 'Demucs', 'Custom RoFormer'],
     rows: [
       ['Waiting time', 'None, adjust while it plays', 'A few minutes per song on CPU', 'About 5 to 10× real time with a GPU'],
-      ['Vocal removal', 'Good. Centred vocals drop 27 dB', 'Very good, scores 15.3', 'Very good, scores 13.9'],
+      ['Vocal removal', 'Good. Centred vocals drop 27 dB', 'Very good, scores 15.3', 'Very good, scores 14.1'],
       ['Vocals only', 'Fair', 'Very good', 'Not supported, backing only'],
       ['How to get it', 'Built in', 'Built in, downloads weights on first use', 'Included on Windows; bring your own model file elsewhere'],
     ],
@@ -122,7 +122,7 @@ export const en: Content = {
     items: [
       { name: 'Choruses may keep some vocals', text: 'It is most noticeable with harmonies and layered voices, in any language. Work on this continues.' },
       { name: 'Windows shows a warning', text: 'The installer has no commercial signature. On first run choose “More info”, then “Run anyway”.' },
-      { name: 'A virtual microphone component is needed', text: 'The Windows build uses it to send sound to Discord and OBS, and the installer sets it up. It needs administrator approval, USB devices disconnect for a second or two, and you may need to restart.' },
+      { name: 'The virtual microphone is optional', text: 'You need it only to send sound to Discord and OBS, not to sing on your own PC. Installing it takes administrator approval, USB devices disconnect for a second or two, and you may need to restart.' },
       { name: 'Android is a smaller app', text: 'It plays local audio files only, with no YouTube, lyrics or key change, and cannot send sound to other apps.' },
     ],
   },
@@ -163,7 +163,7 @@ export const en: Content = {
         title: 'First launch',
         text: 'Pick your devices and get sound running.',
         steps: [
-          'The installer also sets up the virtual microphone component. Approve the administrator prompt. USB devices disconnect for a second or two, and you may need to restart.',
+          'For Discord or OBS, keep the virtual microphone option ticked in the installer and approve the administrator prompt. USB devices disconnect for a second or two, and you may need to restart. Untick it if you only sing on your own PC.',
           'On the Karaoke page, choose your microphone, headphones and virtual microphone.',
           'The same headphones may be listed several times. Pick the WASAPI entry for the lowest latency.',
           'Press “Start audio”.',
@@ -175,7 +175,7 @@ export const en: Content = {
         text: 'Keywords, links and local files all go in one box.',
         steps: [
           'On the Songs & lyrics page, type a song name or paste a link. For a local file, press “Browse…”.',
-          'Click a result to load it. Press “＋ Queue” to line songs up, and the next one starts by itself.',
+          'Click a result to load it. Press “＋ Playlist” to line songs up, and the next one starts by itself.',
           'Before you search, the list shows songs already downloaded to this computer. Separated songs are not separated again.',
           'Lyrics are found automatically and scroll along. If they are wrong, change the caption language or search again.',
         ],
@@ -229,7 +229,7 @@ export const en: Content = {
     faqTitle: 'Common problems',
     faq: [
       { q: 'Discord cannot hear my song', a: 'Look at the virtual microphone meter in KTISV. If it moves, KTISV is fine, so check that Discord’s input device is KTISV Virtual Mic. If it does not, set KTISV’s virtual microphone to it as well.' },
-      { q: 'KTISV Virtual Mic is missing in Discord', a: 'Open KTISV first, as the device exists only while it runs. If it is still missing, restart the PC, then fully quit and reopen Discord.' },
+      { q: 'KTISV Virtual Mic is missing in Discord', a: 'Open KTISV first, as the device exists only while it runs. If you skipped the virtual microphone, press “Set up a virtual microphone” under Settings to install it. If it is still missing, restart the PC, then fully quit and reopen Discord.' },
       { q: 'The song cuts in and out for others', a: 'Discord’s echo cancellation and noise suppression are treating music as noise. Turn both off in Discord’s voice settings.' },
       { q: 'My headphones went silent, or others hear my browser', a: 'The Windows default output may have changed. Switch it back to your headphones in Settings → System → Sound → Output.' },
       { q: 'The sound is distorted', a: 'Lower the master output first. If a meter shows its clipping light, pull that channel’s fader down too.' },
@@ -281,7 +281,7 @@ export const en: Content = {
         steps: [
           'Run KTISV-Setup.exe, or unzip the portable build into a folder you can write to.',
           'When “Windows protected your PC” appears, choose “More info”, then “Run anyway”.',
-          (<>The installer also sets up <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a> for the virtual microphone. Approve the administrator prompt; you may need to restart. In the portable build, press “Install virtual microphone” on first launch.</>),
+          (<>To send sound to Discord or OBS, keep the virtual microphone component, <a href="https://github.com/vadimgrn/usbip-win2">usbip-win2</a>, ticked and approve the administrator prompt; you may need to restart. For the portable build, or to add it later, press “Set up a virtual microphone” under Settings.</>),
         ],
         code: '',
       },

@@ -1,6 +1,6 @@
 import { useContent } from '../content'
-import { REPO, useRoute, type PageId } from '../site'
-import { Logo } from './Icons'
+import { HTML_LANG, LANG_NAME, LANGS, REPO, useRoute, type PageId } from '../site'
+import { GlobeIcon, Logo } from './Icons'
 
 export function Header() {
   const t = useContent()
@@ -8,14 +8,20 @@ export function Header() {
   const link = (id: PageId) => (
     <a href={to(id)} aria-current={page === id ? 'page' : undefined} className={id === 'home' ? 'wide' : undefined}>{t.nav[id]}</a>
   )
-  const other = lang === 'zh' ? 'en' : 'zh'
   return (
     <header className="top">
       <a className="brand" href={to('home')} aria-label="KTISV"><Logo /><span>KTISV</span></a>
       <nav aria-label={t.nav.label}>
         {link('home')}{link('guide')}{link('download')}
         <a className="wide" href={REPO}>{t.nav.source}</a>
-        <a href={to(page, '', other)} lang={other === 'zh' ? 'zh-Hant-TW' : 'en'} hrefLang={other === 'zh' ? 'zh-Hant-TW' : 'en'}>{t.nav.langLabel}</a>
+        <details className="langs">
+          <summary><GlobeIcon /><span className="sr">{t.nav.langLabel}: </span><span className="langs-now">{LANG_NAME[lang]}</span></summary>
+          <ul>
+            {LANGS.map((l) => (
+              <li key={l}><a href={to(page, '', l)} lang={HTML_LANG[l]} hrefLang={HTML_LANG[l]} aria-current={l === lang ? 'true' : undefined}>{LANG_NAME[l]}</a></li>
+            ))}
+          </ul>
+        </details>
       </nav>
     </header>
   )

@@ -8,42 +8,74 @@
       {
         "t": 0,
         "zh": "搜尋歌曲",
-        "en": "Search for a song"
+        "zh-hans": "搜索歌曲",
+        "en": "Search for a song",
+        "ja": "曲を検索",
+        "ko": "곡 검색",
+        "es": "Buscar una canción"
       },
       {
         "t": 6.4,
         "zh": "載入並播放",
-        "en": "Load and play"
+        "zh-hans": "加载并播放",
+        "en": "Load and play",
+        "ja": "読み込んで再生",
+        "ko": "불러와서 재생",
+        "es": "Cargar y reproducir"
       },
       {
         "t": 11.4,
         "zh": "歌詞同步",
-        "en": "Follow the lyrics"
+        "zh-hans": "歌词同步",
+        "en": "Follow the lyrics",
+        "ja": "歌詞の同期",
+        "ko": "가사 맞춤",
+        "es": "Seguir la letra"
       },
       {
         "t": 15.4,
         "zh": "剝離人聲",
-        "en": "Remove the vocals"
+        "zh-hans": "剥离人声",
+        "en": "Remove the vocals",
+        "ja": "ボーカルを消す",
+        "ko": "보컬 제거",
+        "es": "Quitar la voz"
       },
       {
         "t": 19.93,
         "zh": "升降 key",
-        "en": "Change the key"
+        "zh-hans": "升降 key",
+        "en": "Change the key",
+        "ja": "キー変更",
+        "ko": "키 변경",
+        "es": "Cambiar el tono"
       },
       {
         "t": 24.33,
         "zh": "兩路輸出",
-        "en": "Two outputs"
+        "zh-hans": "两路输出",
+        "en": "Two outputs",
+        "ja": "2 つの出力",
+        "ko": "두 갈래 출력",
+        "es": "Dos salidas"
       },
       {
         "t": 30.77,
         "zh": "EQ 調整",
-        "en": "Tune the EQ"
+        "zh-hans": "EQ 调整",
+        "en": "Tune the EQ",
+        "ja": "EQ 調整",
+        "ko": "EQ 조절",
+        "es": "Ajustar el EQ"
       },
       {
         "t": 35.5,
         "zh": "其他設定",
-        "en": "Other settings"
+        "zh-hans": "其他设置",
+        "en": "Other settings",
+        "ja": "設定",
+        "ko": "설정",
+        "es": "Ajustes"
       }
     ]
   },
@@ -51,42 +83,70 @@
     "id": "setup",
     "width": 1600,
     "height": 1000,
-    "duration": 39.63,
+    "duration": 40.73,
     "chapters": [
       {
         "t": 0,
         "zh": "設定精靈",
-        "en": "Setup wizard"
+        "zh-hans": "设置向导",
+        "en": "Setup wizard",
+        "ja": "設定ウィザード",
+        "ko": "설정 마법사",
+        "es": "Asistente"
       },
       {
-        "t": 3.7,
+        "t": 4.13,
         "zh": "挑外觀",
-        "en": "Pick a look"
+        "zh-hans": "挑外观",
+        "en": "Pick a look",
+        "ja": "外観を選ぶ",
+        "ko": "모양 고르기",
+        "es": "Elegir apariencia"
       },
       {
-        "t": 7.3,
+        "t": 7.73,
         "zh": "選聲音裝置",
-        "en": "Pick devices"
+        "zh-hans": "选声音设备",
+        "en": "Pick devices",
+        "ja": "デバイスを選ぶ",
+        "ko": "장치 고르기",
+        "es": "Elegir dispositivos"
       },
       {
-        "t": 16.1,
+        "t": 16.53,
         "zh": "安裝虛擬麥克風",
-        "en": "Install the virtual mic"
+        "zh-hans": "安装虚拟麦克风",
+        "en": "Install the virtual mic",
+        "ja": "仮想マイクを入れる",
+        "ko": "가상 마이크 설치",
+        "es": "Instalar el mic virtual"
       },
       {
-        "t": 21.87,
+        "t": 22.97,
         "zh": "同意權限",
-        "en": "Allow it"
+        "zh-hans": "同意权限",
+        "en": "Allow it",
+        "ja": "権限を許可",
+        "ko": "권한 허용",
+        "es": "Dar permiso"
       },
       {
-        "t": 27.97,
+        "t": 29.07,
         "zh": "YouTube 播放",
-        "en": "YouTube playback"
+        "zh-hans": "YouTube 播放",
+        "en": "YouTube playback",
+        "ja": "YouTube 再生",
+        "ko": "YouTube 재생",
+        "es": "YouTube"
       },
       {
-        "t": 32.03,
+        "t": 33.13,
         "zh": "完成",
-        "en": "Done"
+        "zh-hans": "完成",
+        "en": "Done",
+        "ja": "完了",
+        "ko": "완료",
+        "es": "Listo"
       }
     ]
   },
@@ -94,37 +154,61 @@
     "id": "song",
     "width": 1600,
     "height": 1000,
-    "duration": 38.3,
+    "duration": 38.57,
     "chapters": [
       {
         "t": 0,
         "zh": "本機的歌",
-        "en": "Saved songs"
+        "zh-hans": "本地的歌",
+        "en": "Saved songs",
+        "ja": "保存済みの曲",
+        "ko": "저장된 곡",
+        "es": "Canciones guardadas"
       },
       {
         "t": 5.07,
         "zh": "用關鍵字搜尋",
-        "en": "Search by keyword"
+        "zh-hans": "用关键词搜索",
+        "en": "Search by keyword",
+        "ja": "キーワードで検索",
+        "ko": "검색어로 찾기",
+        "es": "Buscar por título"
       },
       {
         "t": 11.27,
         "zh": "加入歌單",
-        "en": "Add to the playlist"
+        "zh-hans": "加入歌单",
+        "en": "Add to the playlist",
+        "ja": "リストに追加",
+        "ko": "재생목록에 추가",
+        "es": "Añadir a la lista"
       },
       {
         "t": 15.27,
         "zh": "貼上網址",
-        "en": "Paste a link"
+        "zh-hans": "粘贴网址",
+        "en": "Paste a link",
+        "ja": "URL を貼り付け",
+        "ko": "주소 붙여넣기",
+        "es": "Pegar un enlace"
       },
       {
-        "t": 23.57,
+        "t": 23.83,
         "zh": "歌詞捲動",
-        "en": "Scrolling lyrics"
+        "zh-hans": "歌词滚动",
+        "en": "Scrolling lyrics",
+        "ja": "歌詞の表示",
+        "ko": "가사 넘기기",
+        "es": "Letra en movimiento"
       },
       {
-        "t": 31.1,
+        "t": 31.37,
         "zh": "播放歌單",
-        "en": "Play the playlist"
+        "zh-hans": "播放歌单",
+        "en": "Play the playlist",
+        "ja": "リストを再生",
+        "ko": "재생목록 재생",
+        "es": "Reproducir la lista"
       }
     ]
   },
@@ -132,32 +216,52 @@
     "id": "vocal",
     "width": 1600,
     "height": 1000,
-    "duration": 36.57,
+    "duration": 38.23,
     "chapters": [
       {
         "t": 1.6,
         "zh": "剝離人聲",
-        "en": "Remove the vocals"
+        "zh-hans": "剥离人声",
+        "en": "Remove the vocals",
+        "ja": "ボーカルを消す",
+        "ko": "보컬 제거",
+        "es": "Quitar la voz"
       },
       {
-        "t": 4.97,
+        "t": 5.33,
         "zh": "選分離引擎",
-        "en": "Choose an engine"
+        "zh-hans": "选分离引擎",
+        "en": "Choose an engine",
+        "ja": "分離エンジンを選ぶ",
+        "ko": "분리 엔진 고르기",
+        "es": "Elegir el motor"
       },
       {
-        "t": 13.5,
+        "t": 14.27,
         "zh": "保留低頻與高頻",
-        "en": "Keep lows and highs"
+        "zh-hans": "保留低频与高频",
+        "en": "Keep lows and highs",
+        "ja": "低音と高音を残す",
+        "ko": "저음과 고음 유지",
+        "es": "Conservar graves y agudos"
       },
       {
-        "t": 24.13,
+        "t": 25.8,
         "zh": "升降 key",
-        "en": "Change the key"
+        "zh-hans": "升降 key",
+        "en": "Change the key",
+        "ja": "キー変更",
+        "ko": "키 변경",
+        "es": "Cambiar el tono"
       },
       {
-        "t": 32.77,
+        "t": 34.43,
         "zh": "回到原調",
-        "en": "Back to the original key"
+        "zh-hans": "回到原调",
+        "en": "Back to the original key",
+        "ja": "原曲キーに戻す",
+        "ko": "원래 키로",
+        "es": "Volver al original"
       }
     ]
   },
@@ -165,37 +269,61 @@
     "id": "discord",
     "width": 1600,
     "height": 1000,
-    "duration": 40.43,
+    "duration": 40.9,
     "chapters": [
       {
         "t": 1.6,
         "zh": "選虛擬麥克風",
-        "en": "Pick the virtual mic"
+        "zh-hans": "选虚拟麦克风",
+        "en": "Pick the virtual mic",
+        "ja": "仮想マイクを選ぶ",
+        "ko": "가상 마이크 고르기",
+        "es": "Elegir el mic virtual"
       },
       {
         "t": 8.2,
         "zh": "看電平表",
-        "en": "Watch the meter"
+        "zh-hans": "看电平表",
+        "en": "Watch the meter",
+        "ja": "メーターを見る",
+        "ko": "미터 보기",
+        "es": "Mirar el medidor"
       },
       {
         "t": 12.27,
         "zh": "設定 Discord",
-        "en": "Set up Discord"
+        "zh-hans": "设置 Discord",
+        "en": "Set up Discord",
+        "ja": "Discord の設定",
+        "ko": "Discord 설정",
+        "es": "Configurar Discord"
       },
       {
-        "t": 25.63,
+        "t": 25.8,
         "zh": "套用建議起點",
-        "en": "Apply the suggested start"
+        "zh-hans": "应用建议起点",
+        "en": "Apply the suggested start",
+        "ja": "推奨値を使う",
+        "ko": "추천값 사용",
+        "es": "Usar valor sugerido"
       },
       {
-        "t": 32.07,
+        "t": 32.4,
         "zh": "微調對時",
-        "en": "Fine-tune the sync"
+        "zh-hans": "微调对时",
+        "en": "Fine-tune the sync",
+        "ja": "同期を微調整",
+        "ko": "싱크 미세 조정",
+        "es": "Afinar la sincronía"
       },
       {
-        "t": 35.53,
+        "t": 36,
         "zh": "儲存設定",
-        "en": "Save settings"
+        "zh-hans": "保存设置",
+        "en": "Save settings",
+        "ja": "設定を保存",
+        "ko": "설정 저장",
+        "es": "Guardar ajustes"
       }
     ]
   },
@@ -203,37 +331,61 @@
     "id": "eq",
     "width": 1600,
     "height": 1000,
-    "duration": 32.33,
+    "duration": 32.4,
     "chapters": [
       {
         "t": 1.6,
         "zh": "兩組 EQ",
-        "en": "Two EQs"
+        "zh-hans": "两组 EQ",
+        "en": "Two EQs",
+        "ja": "2 組の EQ",
+        "ko": "두 개의 EQ",
+        "es": "Dos ecualizadores"
       },
       {
         "t": 6.17,
         "zh": "套用預設曲線",
-        "en": "Apply a preset"
+        "zh-hans": "应用预设曲线",
+        "en": "Apply a preset",
+        "ja": "プリセットを使う",
+        "ko": "프리셋 적용",
+        "es": "Usar un preajuste"
       },
       {
-        "t": 9.7,
+        "t": 9.77,
         "zh": "拖動推桿",
-        "en": "Drag a fader"
+        "zh-hans": "拖动推子",
+        "en": "Drag a fader",
+        "ja": "フェーダーを動かす",
+        "ko": "페이더 조절",
+        "es": "Mover un control"
       },
       {
-        "t": 16.47,
+        "t": 16.53,
         "zh": "麥克風 EQ",
-        "en": "Microphone EQ"
+        "zh-hans": "麦克风 EQ",
+        "en": "Microphone EQ",
+        "ja": "マイクの EQ",
+        "ko": "마이크 EQ",
+        "es": "EQ del micrófono"
       },
       {
-        "t": 20.7,
+        "t": 20.77,
         "zh": "開啟回音",
-        "en": "Turn on echo"
+        "zh-hans": "打开回声",
+        "en": "Turn on echo",
+        "ja": "エコーをオンにする",
+        "ko": "에코 켜기",
+        "es": "Activar el eco"
       },
       {
-        "t": 25.27,
+        "t": 25.33,
         "zh": "調整回音",
-        "en": "Shape the echo"
+        "zh-hans": "调整回声",
+        "en": "Shape the echo",
+        "ja": "エコーを調整",
+        "ko": "에코 조절",
+        "es": "Ajustar el eco"
       }
     ]
   },
@@ -241,32 +393,52 @@
     "id": "latency",
     "width": 1600,
     "height": 1000,
-    "duration": 43.27,
+    "duration": 43.57,
     "chapters": [
       {
         "t": 1.6,
         "zh": "看目前延遲",
-        "en": "Check the latency"
+        "zh-hans": "看当前延迟",
+        "en": "Check the latency",
+        "ja": "遅延を確認",
+        "ko": "지연 확인",
+        "es": "Ver la latencia"
       },
       {
         "t": 6.83,
         "zh": "獨佔模式",
-        "en": "Exclusive mode"
+        "zh-hans": "独占模式",
+        "en": "Exclusive mode",
+        "ja": "排他モード",
+        "ko": "독점 모드",
+        "es": "Modo exclusivo"
       },
       {
-        "t": 23.1,
+        "t": 23.27,
         "zh": "緩衝大小",
-        "en": "Buffer size"
+        "zh-hans": "缓冲大小",
+        "en": "Buffer size",
+        "ja": "バッファサイズ",
+        "ko": "버퍼 크기",
+        "es": "Tamaño del búfer"
       },
       {
-        "t": 28.6,
+        "t": 28.77,
         "zh": "自動調校",
-        "en": "Auto-tune"
+        "zh-hans": "自动调校",
+        "en": "Auto-tune",
+        "ja": "自動調整",
+        "ko": "자동 조정",
+        "es": "Ajuste automático"
       },
       {
-        "t": 36.2,
+        "t": 36.37,
         "zh": "儲存設定",
-        "en": "Save settings"
+        "zh-hans": "保存设置",
+        "en": "Save settings",
+        "ja": "設定を保存",
+        "ko": "설정 저장",
+        "es": "Guardar ajustes"
       }
     ]
   },
@@ -279,22 +451,38 @@
       {
         "t": 0.0,
         "zh": "選歌與歌詞",
-        "en": "Songs and lyrics"
+        "zh-hans": "选歌与歌词",
+        "en": "Songs and lyrics",
+        "ja": "曲と歌詞",
+        "ko": "곡과 가사",
+        "es": "Canciones y letra"
       },
       {
         "t": 5.4,
         "zh": "卡拉 OK",
-        "en": "Karaoke"
+        "zh-hans": "卡拉 OK",
+        "en": "Karaoke",
+        "ja": "カラオケ",
+        "ko": "노래방",
+        "es": "Karaoke"
       },
       {
         "t": 10.8,
         "zh": "EQ 調整",
-        "en": "Equalizer"
+        "zh-hans": "EQ 调整",
+        "en": "Equalizer",
+        "ja": "EQ",
+        "ko": "EQ",
+        "es": "Ecualizador"
       },
       {
         "t": 16.2,
         "zh": "其他設定",
-        "en": "Settings"
+        "zh-hans": "其他设置",
+        "en": "Settings",
+        "ja": "設定",
+        "ko": "설정",
+        "es": "Ajustes"
       }
     ]
   }

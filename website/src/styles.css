@@ -15,6 +15,14 @@
   --head: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
 }
 
+/* 漢字的寫法隨語言不同,標題與內文都要換成該語言的字型 */
+:root { --sans: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC'; }
+:root:lang(zh-Hans) { --head: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; --sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC'; }
+:root:lang(ja) { --head: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', system-ui, sans-serif; --sans: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP'; }
+:root:lang(ko) { --head: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; --sans: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR'; }
+/* 韓文以空格斷詞,不要從詞的中間換行 */
+:root:lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
+
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
 body {
@@ -22,13 +30,16 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 17px/1.7 system-ui, -apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  /* system-ui 要排在語言字型後面:中文 Windows 的 system-ui 是正黑體,會搶走日文與簡中的字 */
+  font: 17px/1.7 'Segoe UI', -apple-system, var(--sans), system-ui, sans-serif;
   overflow-x: clip;
 }
 h1, h2, h3, p, dl, dd, ol, ul { margin: 0; }
 ol, ul { padding: 0; }
 h1, h2, h3, dt, .brand, .bar strong { font-family: var(--head); font-weight: 900; line-height: 1.2; }
 h1 { font-size: clamp(38px, 5.2vw, 72px); line-height: 1.14; letter-spacing: -.01em; }
+/* 日文與西班牙文的標題較長,縮小一級才能維持三行 */
+:root:lang(ja) h1, :root:lang(es) h1 { font-size: clamp(min(34px, 8.6vw), 4.2vw, 56px); }
 h2 { font-size: clamp(28px, 3.5vw, 46px); text-wrap: balance; }
 img { display: block; max-width: 100%; height: auto; }
 a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
@@ -72,6 +83,15 @@ a:hover { text-decoration-thickness: 2px; }
 .top nav { display: flex; gap: clamp(16px, 2.4vw, 34px); font-size: 16px; }
 .top nav a { display: flex; align-items: center; min-height: 44px; white-space: nowrap; }
 .top nav a:hover, .top nav [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
+
+.langs { position: relative; }
+.langs summary { display: flex; align-items: center; gap: 6px; min-height: 44px; list-style: none; white-space: nowrap; cursor: pointer; }
+.langs summary::-webkit-details-marker { display: none; }
+.langs summary:hover .langs-now { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
+.langs svg { width: 20px; height: 20px; }
+.langs ul { position: absolute; right: 0; top: 100%; z-index: 3; list-style: none; margin: 0; padding: 6px; border-radius: 12px; background: var(--black); box-shadow: 0 8px 28px #0006; }
+.top .langs li a { padding: 0 18px; border-radius: 8px; }
+.top .langs li a:hover { background: #ffffff22; text-decoration: none; }
 
 /* 首屏 */
 .hero { padding-block: calc(72px + clamp(20px, 3vw, 48px)) clamp(48px, 6vw, 88px); }

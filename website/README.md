@@ -1,6 +1,6 @@
 # KTISV 網站
 
-KTISV 的介紹、操作指引與下載頁(繁體中文與英文),部署在 GitHub Pages。
+KTISV 的介紹、操作指引與下載頁(繁體中文、簡體中文、英文、日文、韓文、西班牙文),部署在 GitHub Pages。
 React + TypeScript + Vite,建置時把每一頁預先算成靜態 HTML。
 
 ```bash
@@ -16,7 +16,9 @@ npm run preview    # 本機看建置結果
 
 | 要改什麼 | 檔案 |
 |---|---|
-| 文字(中 / 英) | `src/content/zh.tsx`、`src/content/en.tsx`(結構必須一致,少一欄建置就會失敗) |
+| 文字 | `src/content/<語言>.tsx`,以 `zh.tsx` 為準(結構必須一致,少一欄建置就會失敗) |
+| 語言清單與網址 | `src/site.ts` 的 `PATHS`、`HTML_LANG`、`LANG_NAME`;標題字型在 `src/main.tsx` |
+| 分享圖 | `public/og.<語言>.png`,新語言用 `node tools/make-og.mjs` 產生 |
 | 版本號、檔案大小、SHA-256 | `src/site.ts` 的 `RELEASE` |
 | 影片與步驟時間 | `public/media/`、`src/content/videos.json`,由 [`tools/capture`](tools/capture/README.md) 產生 |
 | 顏色與版面 | `src/styles.css` |

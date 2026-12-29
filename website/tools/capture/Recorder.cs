@@ -18,8 +18,8 @@ using L = KTISV.Services.Localization;
 
 namespace KTISV.Capture
 {
-    public sealed record Cue(double Start, double End, string Zh, string En);
-    public sealed record Chapter(double T, string Zh, string En);
+    public sealed record Cue(double Start, double End, Dictionary<string, string> Text);
+    public sealed record Chapter(double T, Dictionary<string, string> Title);
 
     /// <summary>
     /// 逐格驅動真正的視窗:滑鼠與鍵盤走 Headless 的輸入(真的命中測試、真的觸發指令),
@@ -189,24 +189,31 @@ namespace KTISV.Capture
         }
 
         // ── 字幕與章節 ──────────────────────────────────────────────────
-        private (double Start, string Zh, string En)? _cue;
+        private (double Start, Dictionary<string, string> Text)? _cue;
 
         /// <summary>開始一句字幕;有給標題就同時開一個章節。前一句至少停留到讀得完。</summary>
         public async Task Say(string zh, string en, string? titleZh = null, string? titleEn = null)
         {
             if (_cue is { } previous)
             {
-                var needed = Math.Max(1.0 + previous.Zh.Length * .17, 1.0 + previous.En.Length * .055);
+                // 每種語言都要讀得完,而且所有語言的時間軸要一樣
+                var needed = previous.Text.Max(x => 1.0 + x.Value.Length * x.Key switch
+                {
+                    "zh" or "zh-hans" => .17,
+                    "ja" => .11,
+                    "ko" => .1,
+                    _ => .055,
+                });
                 await Wait(previous.Start + needed - Now);
                 EndCue();
             }
-            if (titleZh is not null) Chapters.Add(new Chapter(Now, titleZh, titleEn!));
-            _cue = (Now, zh, en);
+            if (titleZh is not null) Chapters.Add(new Chapter(Now, Captions.All(titleZh, titleEn!)));
+            _cue = (Now, Captions.All(zh, en));
         }
 
         private void EndCue()
         {
-            if (_cue is { } cue) Cues.Add(new Cue(cue.Start, Now, cue.Zh, cue.En));
+            if (_cue is { } cue) Cues.Add(new Cue(cue.Start, Now, cue.Text));
             _cue = null;
         }
 

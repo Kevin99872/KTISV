@@ -1,36 +1,46 @@
 import { createContext, useContext } from 'react'
 
-export type Lang = 'zh' | 'en'
+export type Lang = 'zh' | 'zh-hans' | 'en' | 'ja' | 'ko' | 'es'
 export type PageId = 'home' | 'guide' | 'download'
 
 export const REPO = 'https://github.com/Kevin99872/KTISV'
 
 /** 目前公開的版本。發新版或重新打包時改這裡(大小與雜湊取自該版的 SHA256SUMS.txt 與 Release 頁)。 */
 export const RELEASE = {
-  version: '2.2.0',
+  version: '2.2.1',
   /** 下載檔最後一次更新的日期 */
-  date: '2026-12-28',
+  date: '2026-12-29',
   // latest/download 會自動指到最新版,只要檔名不變就不必改
   files: {
-    setup: { name: 'KTISV-Setup.exe', mb: 328, sha256: '73893a596ba6bab6f24d8f6982906c121d7fa49e607bafef8767900fbd85021c' },
-    portable: { name: 'KTISV-win-x64-portable.zip', mb: 441, sha256: '68e00f9c62c4634366306907225461e96f48186bfcc66302bab2aa4c1fba750d' },
-    android: { name: 'KTISV-android.apk', mb: 46, sha256: '90d591f090446dc09b577a1c4f715002aa2fa2ae04bf82f48b70cb2cc4a68524' },
-    linux: { name: 'KTISV-linux-x64.tar.gz', mb: 369, sha256: '4d603718d94f8e8ed43ad76b559d10e0782373a069b2d1d41cd13cdd95ae8c54' },
-    macArm: { name: 'KTISV-osx-arm64.tar.gz', mb: 340, sha256: '1caefebbddb3627bd175a0f18398931f319da8f74dcf83b8db2e70e6bd3baf9a' },
-    macIntel: { name: 'KTISV-osx-x64.tar.gz', mb: 136, sha256: '0d8e7b006f2fde94ebb916f0f594a2a762f017ccf80e4158cafa71868d94d4f3' },
+    setup: { name: 'KTISV-Setup.exe', mb: 328, sha256: '840767db6ad720a978591ebe88769097d37cd02c1943016374b18184999bf8df' },
+    portable: { name: 'KTISV-win-x64-portable.zip', mb: 441, sha256: 'b100e55cf9805db030a91dbccce2b37dde890d6280c02fb56e1ac0789f568e6f' },
+    android: { name: 'KTISV-android.apk', mb: 46, sha256: 'd0d4a968417fe8beb87155daf0902932d97ccf9f53a050e0c5510ae6d76ff6e7' },
+    linux: { name: 'KTISV-linux-x64.tar.gz', mb: 369, sha256: 'd4657af4bb88ce220f60446abc63ad7a15cc2c15e5e7113ba18fb98ad32871b2' },
+    macArm: { name: 'KTISV-osx-arm64.tar.gz', mb: 340, sha256: '0b34468dbed5858aa060f7c1225569640be301c7d82be5546e34b3feeebe3d79' },
+    macIntel: { name: 'KTISV-osx-x64.tar.gz', mb: 136, sha256: '2ec31e9fc5632d841a9c67c7f1cdcff0317096fd1e63c9a6680fccbdfb1c0361' },
   },
 } as const
 
 export type FileKey = keyof typeof RELEASE.files
 export const fileUrl = (key: FileKey) => `${REPO}/releases/latest/download/${RELEASE.files[key].name}`
 
-/** 每一頁相對於網站根目錄的資料夾。 */
-export const PATHS: Record<Lang, Record<PageId, string>> = {
-  zh: { home: '', guide: 'guide/', download: 'download/' },
-  en: { home: 'en/', guide: 'en/guide/', download: 'en/download/' },
-}
+const pages = (prefix: string): Record<PageId, string> =>
+  ({ home: prefix, guide: `${prefix}guide/`, download: `${prefix}download/` })
 
-export const HTML_LANG: Record<Lang, string> = { zh: 'zh-Hant-TW', en: 'en' }
+/** 每一頁相對於網站根目錄的資料夾。順序就是語言選單的順序。 */
+export const PATHS: Record<Lang, Record<PageId, string>> = {
+  zh: pages(''),
+  'zh-hans': pages('zh-hans/'),
+  en: pages('en/'),
+  ja: pages('ja/'),
+  ko: pages('ko/'),
+  es: pages('es/'),
+}
+export const LANGS = Object.keys(PATHS) as Lang[]
+
+export const HTML_LANG: Record<Lang, string> = { zh: 'zh-Hant-TW', 'zh-hans': 'zh-Hans-CN', en: 'en', ja: 'ja', ko: 'ko', es: 'es' }
+/** 語言選單上的名稱,各用自己的文字寫。 */
+export const LANG_NAME: Record<Lang, string> = { zh: '繁體中文', 'zh-hans': '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español' }
 
 export type Route = {
   lang: Lang
@@ -49,7 +59,8 @@ export const routeFromPath = (pathname: string): Route => {
   const parts = pathname.replace(/index\.html$/, '').split('/').filter(Boolean)
   const last = parts.at(-1)
   const page: PageId = last === 'guide' || last === 'download' ? last : 'home'
-  const lang: Lang = (page === 'home' ? last : parts.at(-2)) === 'en' ? 'en' : 'zh'
+  const folder = page === 'home' ? last : parts.at(-2)
+  const lang = LANGS.find((l) => l === folder) ?? 'zh'
   return routeFor(lang, page)
 }
 
