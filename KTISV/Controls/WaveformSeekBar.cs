@@ -78,7 +78,10 @@ namespace KTISV.Controls
         {
             base.OnAttachedToVisualTree(e);
             AppTheme.Changed += InvalidateVisual;
+            _framePending = false;
+            _lastFrame = _anchorTime = null;
             InvalidateVisual();
+            RequestFrame();
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -87,9 +90,67 @@ namespace KTISV.Controls
             base.OnDetachedFromVisualTree(e);
         }
 
+        public static readonly StyledProperty<bool> IsPlayingProperty =
+            AvaloniaProperty.Register<WaveformSeekBar, bool>(nameof(IsPlaying));
+
+        public bool IsPlaying { get => GetValue(IsPlayingProperty); set => SetValue(IsPlayingProperty, value); }
+
+        // 引擎每秒只回報幾次位置;中間用螢幕每一格的時間往前推,播放頭才會連續移動
+        private double _shownValue;
+        private double _anchorValue;
+        private TimeSpan? _anchorTime;
+        private TimeSpan? _lastFrame;
+        private bool _framePending;
+
+        /// <summary>超過這麼久沒有新位置就停住,引擎卡住時播放頭不會自己往前跑。</summary>
+        private const double LongestGuess = 0.5;
+
+        private void RequestFrame()
+        {
+            if (_framePending || !IsPlaying || TopLevel.GetTopLevel(this) is not { } top) return;
+            _framePending = true;
+            top.RequestAnimationFrame(OnFrame);
+        }
+
+        private void OnFrame(TimeSpan now)
+        {
+            _framePending = false;
+            if (!IsPlaying || _dragging) { _lastFrame = null; return; }
+            var step = _lastFrame is { } last ? Math.Min(0.1, (now - last).TotalSeconds) : 0;
+            _lastFrame = now;
+            _anchorTime ??= now;
+            var target = _anchorValue + Math.Min(LongestGuess, (now - _anchorTime.Value).TotalSeconds);
+            var next = _shownValue + step;
+            // 和引擎的差距慢慢補回來;跳轉(差很多)直接過去
+            next = Math.Abs(target - next) > LongestGuess ? target : next + (target - next) * Math.Min(1, step * 6);
+            _shownValue = next;
+            InvalidateVisual();
+            RequestFrame();
+        }
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == ValueProperty)
+            {
+                _anchorValue = Value;
+                _anchorTime = null;             // 下一格開始計時
+                if (!IsPlaying || _dragging || Math.Abs(Value - _shownValue) > LongestGuess) _shownValue = Value;
+                InvalidateVisual();
+                RequestFrame();
+            }
+            else if (change.Property == IsPlayingProperty)
+            {
+                _shownValue = _anchorValue = Value;
+                _anchorTime = _lastFrame = null;
+                InvalidateVisual();
+                RequestFrame();
+            }
+        }
+
         static WaveformSeekBar()
         {
-            AffectsRender<WaveformSeekBar>(ValueProperty, MaximumProperty,
+            AffectsRender<WaveformSeekBar>(MaximumProperty,
                                            PeaksProperty, VocalPeaksProperty);
             FocusableProperty.OverrideDefaultValue<WaveformSeekBar>(false);
         }
@@ -111,7 +172,7 @@ namespace KTISV.Controls
             context.DrawRectangle(BackgroundBrush, null, new Rect(0, 0, w, h), 4, 4);
             var mid = Math.Round(h / 2) + 0.5;
             var half = h / 2 - 3;
-            var progress = Maximum > 0 ? Math.Clamp(Value / Maximum, 0, 1) : 0;
+            var progress = Maximum > 0 ? Math.Clamp(_shownValue / Maximum, 0, 1) : 0;
             var playX = progress * w;
 
             var peaks = Peaks;

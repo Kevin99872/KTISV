@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import contextlib
+import html
 import os
 import re
 from dataclasses import dataclass, field
@@ -38,9 +39,14 @@ PREFERRED_LANGUAGES = ("zh-Hant", "zh-TW", "zh-HK", "zh", "zh-Hans", "zh-CN",
 class LyricLine:
     time: float          # 秒
     text: str
+    # 逐字字幕的分段 (開始秒數, 文字),接起來就是 text;一般字幕是空的
+    words: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"time": round(self.time, 3), "text": self.text}
+        data = {"time": round(self.time, 3), "text": self.text}
+        if self.words:
+            data["words"] = [{"time": round(t, 3), "text": w} for t, w in self.words]
+        return data
 
 
 @dataclass
@@ -111,12 +117,20 @@ def parse_vtt(text: str) -> Lyrics:
     lines: list[LyricLine] = []
     current_time: float | None = None
     buffer: list[str] = []
+    # YouTube 自動字幕是滾動的:每一段都帶著上一行再加新的一行。行內有時間戳
+    # 就是這一種,上一段出現過的行要拿掉,不然每句都會出現兩次
+    rolling = _INLINE_TIME.search(text) is not None
+    previous: list[str] = []
 
     def flush() -> None:
+        nonlocal previous
         if current_time is None or not buffer:
             return
-        content = " ".join(part.strip() for part in buffer if part.strip())
-        content = _TAG_STRIP.sub("", content).strip()
+        parts = [_clean(_TAG_STRIP.sub("", part)) for part in buffer]
+        parts = [part for part in parts if part]
+        fresh = [part for part in parts if part not in previous] if rolling else parts
+        previous = parts
+        content = " ".join(fresh)
         if content:
             lines.append(LyricLine(time=current_time, text=content))
 
@@ -142,16 +156,51 @@ def parse_vtt(text: str) -> Lyrics:
             buffer.append(stripped)
 
     flush()
-    return Lyrics(lines=_dedupe(lines), source="vtt", synced=bool(lines))
+    return Lyrics(lines=_tidy(lines), source="vtt", synced=bool(lines))
 
 
-def _dedupe(lines: list[LyricLine]) -> list[LyricLine]:
-    """自動字幕常把同一句重複送好幾次(滾動效果),去掉連續重複。"""
+_INLINE_TIME = re.compile(r"<\d{2}:\d{2}:\d{2}\.\d{3}>")
+_INVISIBLE = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
+
+# 特效字幕的影格彼此相距不到這麼久;歌詞本身的重唱隔得比較開
+_SAME_FRAME = 1.0
+
+
+def _clean(text: str) -> str:
+    return " ".join(_INVISIBLE.sub("", html.unescape(text)).split())
+
+
+def _tidy(lines: list[LyricLine]) -> list[LyricLine]:
+    """整理成「一個時間點一行」。只收掉特效造成的重複,歌詞本身的重唱要留著。
+
+    - 很短時間內再出現同一句:描邊、陰影等圖層,或閃爍效果的影格。
+    - 很短時間內變長的同一句:逐字打出的效果,併成一行並記下每段的時間。
+    - 同一時間的不同句:上下兩排(原文與翻譯),併成兩行一起顯示,
+      不然高亮會在兩者之間跳來跳去。
+    """
     result: list[LyricLine] = []
-    for line in lines:
-        if result and result[-1].text == line.text:
-            continue
+    seen = 0.0                                  # 併進最後一行的最新一格時間
+    for line in sorted(lines, key=lambda item: item.time):
+        if result:
+            last = result[-1]
+            near = line.time - seen < _SAME_FRAME
+            if line.time - seen <= _SAME_FRAME and line.text in last.text.split("\n"):
+                seen = line.time
+                continue
+            if near and line.text.startswith(last.text):
+                if not last.words:
+                    last.words = [(last.time, last.text)]
+                last.words.append((line.time, line.text[len(last.text):]))
+                last.text = line.text
+                seen = line.time
+                continue
+            if line.time - last.time < 0.05:
+                last.text += "\n" + line.text
+                last.words = []
+                seen = line.time
+                continue
         result.append(line)
+        seen = line.time
     return result
 
 
@@ -215,12 +264,11 @@ def parse_ass(text: str) -> Lyrics:
         content = _ASS_OVERRIDE.sub("", content)
         for token, replacement in (("\\N", " "), ("\\n", " "), ("\\h", " ")):
             content = content.replace(token, replacement)
-        content = content.strip()
+        content = _clean(content)
         if content:
             lines.append(LyricLine(time=start, text=content))
 
-    lines.sort(key=lambda line: line.time)
-    return Lyrics(lines=_dedupe(lines), source="ass", synced=bool(lines))
+    return Lyrics(lines=_tidy(lines), source="ass", synced=bool(lines))
 
 
 # ── TTML / DFXP ─────────────────────────────────────────────────────────
@@ -269,21 +317,19 @@ def parse_ttml(text: str) -> Lyrics:
         start = _ttml_time(node.attrib.get("begin", ""))
         if start is None:
             continue
-        content = " ".join(part.strip() for part in node.itertext() if part.strip())
+        content = _clean(" ".join(part.strip() for part in node.itertext() if part.strip()))
         if content:
             lines.append(LyricLine(time=start, text=content))
 
-    lines.sort(key=lambda line: line.time)
-    return Lyrics(lines=_dedupe(lines), source="ttml", synced=bool(lines))
+    return Lyrics(lines=_tidy(lines), source="ttml", synced=bool(lines))
 
 
 # ── YouTube json3 / srv3 ────────────────────────────────────────────────
 def parse_json3(text: str) -> Lyrics:
     """解析 YouTube 自家的 json3 字幕。
 
-    自動字幕在 json3 底下是逐字送的:一個 event 裡有好幾個 segs,各自帶
-    tOffsetMs。這裡把同一個 event 的 segs 併成一句、時間取 event 的起點 ——
-    逐字時間要做卡拉 OK 才有意義,當成歌詞行反而太碎。
+    自動字幕與動態字幕在 json3 底下是逐字送的:一個 event 裡有好幾個 segs,
+    各自帶 tOffsetMs。同一個 event 併成一行,逐字時間另外留著做逐字高亮。
     """
     import json as json_mod
 
@@ -298,13 +344,65 @@ def parse_json3(text: str) -> Lyrics:
         segments = event.get("segs")
         if start_ms is None or not segments:
             continue
-        content = "".join(seg.get("utf8", "") for seg in segments)
-        content = " ".join(content.split())          # 換行與連續空白收成一個
-        if content:
-            lines.append(LyricLine(time=float(start_ms) / 1000.0, text=content))
+        line = _timed_line(float(start_ms) / 1000.0,
+                           [(float(seg.get("tOffsetMs") or 0) / 1000.0, seg.get("utf8", ""))
+                            for seg in segments])
+        if line:
+            lines.append(line)
 
-    lines.sort(key=lambda line: line.time)
-    return Lyrics(lines=_dedupe(lines), source="json3", synced=bool(lines))
+    return Lyrics(lines=_tidy(lines), source="json3", synced=bool(lines))
+
+
+def _timed_line(start: float, pieces: list[tuple[float, str]]) -> LyricLine | None:
+    """把 (相對秒數, 文字) 的分段組成一行。有兩個以上不同時間才算逐字字幕。"""
+    words: list[tuple[float, str]] = []
+    text = ""
+    for offset, piece in pieces:
+        piece = re.sub(r"\s+", " ", _INVISIBLE.sub("", html.unescape(piece)))
+        if not text or text.endswith(" "):
+            piece = piece.lstrip()
+        if piece:
+            text += piece
+            words.append((start + offset, piece))
+    text = text.rstrip()
+    if not text:
+        return None
+    if len({time for time, _ in words}) < 2:
+        words = []
+    else:
+        words[-1] = (words[-1][0], words[-1][1].rstrip())
+    return LyricLine(time=start, text=text, words=words)
+
+
+# ── YouTube srv1 / srv2 / srv3(XML)────────────────────────────────────
+def parse_srv(text: str) -> Lyrics:
+    import xml.etree.ElementTree as ElementTree
+
+    try:
+        root = ElementTree.fromstring(text)
+    except Exception:
+        return Lyrics(lines=[], source="srv", synced=False)
+
+    lines: list[LyricLine] = []
+    for node in root.iter():
+        try:
+            if node.tag == "p" and "t" in node.attrib:        # srv3:毫秒
+                start = float(node.attrib["t"]) / 1000.0
+                spans = node.findall("s")
+                pieces = ([(float(s.attrib.get("t", 0)) / 1000.0, s.text or "") for s in spans]
+                          if spans else [(0.0, "".join(node.itertext()))])
+            elif node.tag == "text":                          # srv1 用 start、srv2 用 t
+                start = (float(node.attrib["start"]) if "start" in node.attrib
+                         else float(node.attrib["t"]) / 1000.0)
+                pieces = [(0.0, "".join(node.itertext()))]
+            else:
+                continue
+        except (KeyError, ValueError):
+            continue
+        line = _timed_line(start, pieces)
+        if line:
+            lines.append(line)
+    return Lyrics(lines=_tidy(lines), source="srv", synced=bool(lines))
 
 
 def parse_plain(text: str) -> Lyrics:
@@ -324,6 +422,11 @@ def parse_auto(text: str) -> Lyrics:
 
     if head.startswith("{") and '"events"' in text[:4000]:
         parsed = parse_json3(text)
+        if not parsed.is_empty:
+            return parsed
+
+    if head.startswith("<") and ("<timedtext" in head or "<transcript" in head):
+        parsed = parse_srv(text)
         if not parsed.is_empty:
             return parsed
 
@@ -559,7 +662,8 @@ def _cache_file(url: str, language: str) -> str | None:
     if not found:
         return None
     safe = re.sub(r"[^\w-]", "_", language) or "original"
-    return os.path.join(cache_dir("lyrics"), f"{found}.{safe}.json")
+    # v2:解析方式改了,舊快取裡的重複行不能再拿出來用
+    return os.path.join(cache_dir("lyrics"), f"{found}.{safe}.v2.json")
 
 
 def _read_cache(url: str, language: str) -> Lyrics | None:
@@ -573,7 +677,9 @@ def _read_cache(url: str, language: str) -> Lyrics | None:
             return None
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
-        lines = [LyricLine(time=float(x["time"]), text=str(x["text"])) for x in data["lines"]]
+        lines = [LyricLine(time=float(x["time"]), text=str(x["text"]),
+                           words=[(float(w["time"]), str(w["text"])) for w in x.get("words", [])])
+                 for x in data["lines"]]
         return Lyrics(lines=lines, source=data["source"], synced=bool(data["synced"]),
                       language=data["language"], available=data["available"]) if lines else None
     except (OSError, ValueError, KeyError, TypeError):
@@ -591,7 +697,7 @@ def _write_cache(url: str, language: str, lyrics: Lyrics) -> None:
     try:
         with open(partial, "w", encoding="utf-8") as handle:
             json.dump({
-                "lines": [{"time": x.time, "text": x.text} for x in lyrics.lines],
+                "lines": [x.to_dict() for x in lyrics.lines],
                 "source": lyrics.source, "synced": lyrics.synced,
                 "language": lyrics.language, "available": lyrics.available,
             }, handle, ensure_ascii=False)
@@ -652,14 +758,13 @@ def _pick_captions(info: dict, language: str, opener) -> Lyrics:
 
 
 def _download_track(formats: list, opener) -> str:
-    """從字幕格式清單裡挑一個下載。偏好 vtt / srt 這類純文字格式。"""
+    """從字幕格式清單裡挑一個下載。偏好帶逐字時間、不重複的格式。"""
     import time
 
     def rank(entry: dict) -> int:
         ext = (entry.get("ext") or "").lower()
-        # 偏好斷句乾淨、解析穩定的格式。json3 排在 ttml 之前是因為
-        # YouTube 的自動字幕在 ttml 下常把同一句拆成很多個 <p>。
-        return {"vtt": 0, "srt": 1, "json3": 2, "srv3": 3,
+        # json3 / srv3 帶逐字時間,自動字幕也不會像 vtt 那樣滾動重複
+        return {"json3": 0, "srv3": 1, "vtt": 2, "srt": 3,
                 "ttml": 4, "srv1": 5, "srv2": 6}.get(ext, 9)
 
     for entry in sorted(formats or [], key=rank):

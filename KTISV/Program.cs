@@ -19,6 +19,18 @@ namespace KTISV
 #if DEBUG
                 .WithDeveloperTools()
 #endif
+                // 預設的合成方式在實測裡只有 40 格上下;低延遲交換鏈能跟上螢幕更新率。
+                // 後面幾項是不支援時的退路(Avalonia 依序嘗試)
+                .With(new Win32PlatformOptions
+                {
+                    CompositionMode =
+                    [
+                        Win32CompositionMode.LowLatencyDxgiSwapChain,
+                        Win32CompositionMode.WinUIComposition,
+                        Win32CompositionMode.DirectComposition,
+                        Win32CompositionMode.RedirectionSurface,
+                    ],
+                })
                 .WithInterFont()
                 .LogToTrace();
     }

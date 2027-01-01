@@ -16,6 +16,25 @@ namespace KTISV.ViewModels
         /// <summary>正在唱的那一行。用來做高亮。</summary>
         [ObservableProperty] private bool _isCurrent;
 
+        /// <summary>逐字字幕的分段:開始秒數,以及唱到這段時已經唱過的字數。</summary>
+        public (double Time, int Length)[] Words { get; init; } = [];
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(SungText), nameof(RestText))]
+        private int _sungLength;
+
+        /// <summary>已唱與未唱分開上色。一般字幕整行算已唱。</summary>
+        public string SungText => Words.Length == 0 ? Text : Text[..SungLength];
+        public string RestText => Words.Length == 0 ? "" : Text[SungLength..];
+
+        public void Sing(double seconds)
+        {
+            var length = 0;
+            foreach (var word in Words)
+                if (word.Time <= seconds) length = word.Length;
+            SungLength = Math.Min(length, Text.Length);
+        }
+
         public string TimeText => TimeSpan.FromSeconds(Time).ToString(@"m\:ss");
     }
 
@@ -162,7 +181,7 @@ namespace KTISV.ViewModels
                     var time = item.TryGetProperty("time", out var t) ? t.GetDouble() : 0;
                     var text = item.TryGetProperty("text", out var s) ? s.GetString() ?? "" : "";
                     if (!string.IsNullOrWhiteSpace(text))
-                        Lines.Add(new LyricLineViewModel(time, text));
+                        Lines.Add(new LyricLineViewModel(time, text) { Words = ReadWords(item) });
                 }
             }
 
@@ -179,6 +198,17 @@ namespace KTISV.ViewModels
             Status = Lines.Count > 0 ? "" : L.T("這首歌找不到歌詞");
             OnPropertyChanged(nameof(HasLines));
             OnPropertyChanged(nameof(CurrentLine));
+        }
+
+        private static (double, int)[] ReadWords(JsonElement line)
+        {
+            if (!line.TryGetProperty("words", out var words) || words.ValueKind != JsonValueKind.Array)
+                return [];
+            var length = 0;
+            return words.EnumerateArray()
+                .Select(w => (w.GetProperty("time").GetDouble(),
+                              length += w.GetProperty("text").GetString()?.Length ?? 0))
+                .ToArray();
         }
 
         private static string DescribeSource(string? source, string? language)
@@ -216,6 +246,7 @@ namespace KTISV.ViewModels
             }
 
             if (found != CurrentIndex) CurrentIndex = found;
+            CurrentLine?.Sing(seconds);
         }
     }
 

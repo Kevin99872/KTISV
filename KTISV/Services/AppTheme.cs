@@ -131,6 +131,16 @@ namespace KTISV.Services
             r["Ktisv.Accent"] = new SolidColorBrush(accent);
             r["Ktisv.AccentHover"] = new SolidColorBrush(Mix(accent, Colors.White, 0.15));
             r["Ktisv.AccentPressed"] = new SolidColorBrush(Mix(accent, Colors.Black, 0.18));
+
+            // 按鈕向外發散的光:靜止、滑過、按下。三組的層數一樣,過場才能一層對一層地漸變
+            BoxShadows Glow(byte near, double nearBlur, byte far, double farBlur) => BoxShadows.Parse(
+                string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"0 0 {nearBlur} 0 #{near:x2}{accent.R:x2}{accent.G:x2}{accent.B:x2}, 0 0 {farBlur} 2 #{far:x2}{accent.R:x2}{accent.G:x2}{accent.B:x2}"));
+            r["Ktisv.GlowNone"] = Glow(0, 0, 0, 0);
+            r["Ktisv.GlowSoft"] = Glow(0x70, 12, 0x30, 22);
+            r["Ktisv.GlowAccent"] = Glow(0x90, 12, 0x40, 24);
+            r["Ktisv.GlowStrong"] = Glow(0xd0, 16, 0x70, 34);
+            r["Ktisv.GlowPressed"] = Glow(0xff, 8, 0x60, 16);
             r["Ktisv.AccentText"] = new SolidColorBrush(accentText);
 
             // Fluent 控制項(滑桿、勾選框、分頁指示線…)吃的是這一組

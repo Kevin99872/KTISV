@@ -84,8 +84,51 @@ namespace KTISV.Controls
 
         static LevelMeter()
         {
-            AffectsRender<LevelMeter>(RmsDbProperty, PeakDbProperty,
-                                      HoldDbProperty, IsClippingProperty);
+            AffectsRender<LevelMeter>(IsClippingProperty);
+        }
+
+        // 電平每秒只送來二十幾次;畫面上的長度每一格往目標靠近,看起來才是連續的
+        private double _shownRms = -72;
+        private double _shownHold = -72;
+        private TimeSpan? _lastFrame;
+        private bool _framePending;
+
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+        {
+            base.OnPropertyChanged(change);
+            if (change.Property == RmsDbProperty || change.Property == HoldDbProperty) RequestFrame();
+        }
+
+        private void RequestFrame()
+        {
+            if (_framePending) return;
+            if (!IsEffectivelyVisible || TopLevel.GetTopLevel(this) is not { } top)
+            {
+                (_shownRms, _shownHold, _lastFrame) = (RmsDb, HoldDb, null);
+                InvalidateVisual();
+                return;
+            }
+            _framePending = true;
+            top.RequestAnimationFrame(OnFrame);
+        }
+
+        private void OnFrame(TimeSpan now)
+        {
+            _framePending = false;
+            var step = _lastFrame is { } last ? Math.Min(0.1, (now - last).TotalSeconds) : 1.0 / 60;
+            _shownRms = Approach(_shownRms, RmsDb, step);
+            _shownHold = Approach(_shownHold, HoldDb, step);
+            InvalidateVisual();
+            if (_shownRms == RmsDb && _shownHold == HoldDb) _lastFrame = null;
+            else { _lastFrame = now; RequestFrame(); }
+        }
+
+        /// <summary>上升快、下降慢一點,和實體電平表的手感一致。</summary>
+        private static double Approach(double from, double to, double seconds)
+        {
+            if (!double.IsFinite(to) || !double.IsFinite(from)) return to;
+            var next = to + (from - to) * Math.Exp(-seconds / (to > from ? 0.02 : 0.06));
+            return Math.Abs(next - to) < 0.1 ? to : next;
         }
 
         protected override Size MeasureOverride(Size availableSize) => new(availableSize.Width, 14);
@@ -102,7 +145,7 @@ namespace KTISV.Controls
 
             context.DrawRectangle(TrackBrush, null, track, 2, 2);
 
-            var rms = Normalize(RmsDb);
+            var rms = Normalize(_shownRms);
             if (rms > 0)
             {
                 var barRect = new Rect(0, 0, trackWidth * rms, bounds.Height);
@@ -118,7 +161,7 @@ namespace KTISV.Controls
                                  new Point(x, 1), new Point(x, bounds.Height - 1));
             }
 
-            var hold = Normalize(HoldDb);
+            var hold = Normalize(_shownHold);
             if (hold > 0.001)
             {
                 var x = Math.Min(trackWidth - 1.5, trackWidth * hold);

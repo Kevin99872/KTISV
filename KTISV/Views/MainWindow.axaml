@@ -168,6 +168,7 @@
                             <controls:WaveformSeekBar Grid.Column="1" Name="SeekBar" Height="40"
                                     Maximum="{Binding DurationSeconds}"
                                     Value="{Binding PositionSeconds}"
+                                    IsPlaying="{Binding IsPlaying}"
                                     Peaks="{Binding WaveformPeaks}"
                                     VocalPeaks="{Binding WaveformVocalPeaks}"
                                     VerticalAlignment="Center"/>

@@ -11,8 +11,7 @@ namespace KTISV.Controls
     /// <summary>
     /// 緩慢流動的極光背景。
     ///
-    /// 動畫跑在渲染執行緒上,UI 執行緒忙的時候也不會停頓。光暈移動得很慢,
-    /// 每秒 15 格就看不出差別,所以刻意不跑滿更新率 —— 省下來的留給音訊。
+    /// 動畫跑在渲染執行緒上,UI 執行緒忙的時候也不會停頓,每一格螢幕更新都重畫。
     /// 視窗最小化、切到別的程式或關掉動態效果時完全不重畫。
     /// </summary>
     public sealed class AuroraBackground : Control
@@ -65,8 +64,6 @@ namespace KTISV.Controls
 
         private sealed class Handler : CompositionCustomVisualHandler
         {
-            private static readonly TimeSpan FrameGap = TimeSpan.FromMilliseconds(1000.0 / 15 - 4);
-
             private static readonly TimeSpan LongestStep = TimeSpan.FromMilliseconds(200);
 
             private static readonly Blob[] Blobs =
@@ -109,12 +106,9 @@ namespace KTISV.Controls
             {
                 _scheduled = false;
                 var gap = CompositionNow - _drawn;
-                if (gap >= FrameGap)
-                {
-                    _drawn = CompositionNow;
-                    _flow += gap < LongestStep ? gap : LongestStep;
-                    Invalidate();
-                }
+                _drawn = CompositionNow;
+                _flow += gap < LongestStep ? gap : LongestStep;
+                Invalidate();
                 Schedule();
             }
 

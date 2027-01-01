@@ -158,10 +158,11 @@
                             <DataTemplate x:DataType="vm:LyricLineViewModel">
                                 <!-- Classes.current 綁 IsCurrent,讓下面的樣式規則
                                      依「是不是正在唱的那一行」切換外觀 -->
-                                <TextBlock Text="{Binding Text}"
-                                           Classes.current="{Binding IsCurrent}"
+                                <TextBlock Classes.current="{Binding IsCurrent}"
                                            TextWrapping="Wrap" Padding="2,5"
-                                           FontSize="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).Lyrics.FontSize}"/>
+                                           FontSize="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).Lyrics.FontSize}">
+                                    <Run Text="{Binding SungText}"/><Run Classes="rest" Text="{Binding RestText}"/>
+                                </TextBlock>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                         <ListBox.Styles>
@@ -182,6 +183,10 @@
                             <Style Selector="TextBlock.current">
                                 <Setter Property="Foreground" Value="{DynamicResource Ktisv.AccentText}"/>
                                 <Setter Property="Opacity" Value="1"/>
+                            </Style>
+                            <!-- 逐字字幕:目前這行還沒唱到的字 -->
+                            <Style Selector="TextBlock.current Run.rest">
+                                <Setter Property="Foreground" Value="{DynamicResource Ktisv.TextMuted}"/>
                             </Style>
                         </ListBox.Styles>
                     </ListBox>

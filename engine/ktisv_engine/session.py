@@ -180,7 +180,7 @@ class Session:
                 if self._meters_enabled:
                     self.server.broadcast("meters", self.engine.meter_snapshot())
                 tick += 1
-                if tick % 5 == 0:  # 5 Hz:播放位置與引擎統計
+                if tick % 2 == 0:  # 約 12 Hz:播放位置與引擎統計(逐字歌詞要跟得上)
                     state = self.engine.player.state()
                     self.server.broadcast("player", state)
                     if state.get("finished") and not self._last_player_state.get("finished"):

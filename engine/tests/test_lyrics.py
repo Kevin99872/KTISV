@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -64,6 +65,39 @@ plain line B
 
 plain line C
 """
+
+
+def test_youtube_tidy() -> None:
+    print("YouTube 字幕的重複與逐字")
+    rolling = """WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+alpha<00:00:01.500><c> beta</c>
+
+00:00:03.000 --> 00:00:03.010
+alpha beta
+
+00:00:03.010 --> 00:00:05.000
+alpha beta
+gamma<00:00:03.500><c> delta</c>
+"""
+    got = [x.text for x in L.parse_vtt(rolling).lines]
+    check("滾動字幕不重複", got == ["alpha beta", "gamma delta"], str(got))
+
+    def events(*rows):
+        return json.dumps({"events": [{"tStartMs": t, "segs": segs} for t, segs in rows]})
+
+    got = L.parse_json3(events((1000, [{"utf8": "la"}]), (1000, [{"utf8": "la"}]),
+                               (1300, [{"utf8": "la la"}]), (9000, [{"utf8": "la la"}]),
+                               (9000, [{"utf8": "啦啦"}]))).lines
+    check("圖層與打字效果併成一行,重唱保留",
+          [x.text for x in got] == ["la la", "la la\n啦啦"], str([x.text for x in got]))
+    got = L.parse_json3(events((2000, [{"utf8": "one "}, {"utf8": "two", "tOffsetMs": 500}]))).lines
+    check("逐字時間有留下", got[0].words == [(2.0, "one "), (2.5, "two")], str(got[0].words))
+    got = L.parse_auto('<?xml version="1.0"?><timedtext><body><p t="1000" d="2000">'
+                       '<s>hi</s><s t="400"> there</s></p></body></timedtext>').lines
+    check("srv3 解析", [(x.text, len(x.words)) for x in got] == [("hi there", 2)],
+          str([x.text for x in got]))
 
 
 def test_lrc() -> None:
@@ -361,7 +395,7 @@ def main() -> int:
              test_dedupe, test_sidecar, test_language_pick_basic, test_current_index,
              test_ass, test_ttml, test_json3,
              test_auto_detect_new, test_language_pick, test_auto_caption_pick,
-             test_original_first)
+             test_original_first, test_youtube_tidy)
     for fn in tests:
         fn()
         print()

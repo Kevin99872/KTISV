@@ -178,6 +178,57 @@
         <Setter Property="RenderTransform" Value="scale(0.96)"/>
     </Style>
 
+    <!--
+        燈光發散:一般按鈕滑過才亮,主色按鈕平時就帶光,停用的按鈕不發光。
+        光畫在內容後面另一層 Border 上:直接給 ContentPresenter 加 BoxShadow,按鈕上的字和圖示會不見。
+        內建佈景的滑過、按下、停用底色認的是 PART_ContentPresenter,名字要照舊。
+    -->
+    <Style Selector="Button">
+        <Setter Property="ClipToBounds" Value="False"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <Border x:Name="Glow" CornerRadius="{TemplateBinding CornerRadius}" IsHitTestVisible="False"/>
+                    <ContentPresenter x:Name="PART_ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Padding="{TemplateBinding Padding}"
+                                      RecognizesAccessKey="True"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowNone}"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.22" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowSoft}"/>
+    </Style>
+    <Style Selector="Button.accent /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowAccent}"/>
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowStrong}"/>
+    </Style>
+    <Style Selector="Button:pressed /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowPressed}"/>
+    </Style>
+    <Style Selector="Button:disabled /template/ Border#Glow">
+        <Setter Property="BoxShadow" Value="{DynamicResource Ktisv.GlowNone}"/>
+    </Style>
+
     <!-- 主視窗左側導覽。42 高 + 4 間距 = MainWindow.axaml.cs 的 NavItemHeight -->
     <Style Selector="ListBox.nav > ListBoxItem">
         <Setter Property="Height" Value="42"/>
