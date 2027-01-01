@@ -72,7 +72,7 @@ export const zh = {
     fallback: '你的瀏覽器無法播放這支影片。',
   },
   renewed: {
-    title: '2.2.0 介面換新',
+    title: '介面換新',
     text: '分頁移到左側，多了使用說明頁，搜尋前就列出本機的歌。畫面由舊版掃成新版，可以直接比對。',
   },
   separation: {

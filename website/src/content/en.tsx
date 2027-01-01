@@ -73,7 +73,7 @@ export const en: Content = {
     fallback: 'Your browser cannot play this video.',
   },
   renewed: {
-    title: 'A new interface in 2.2.0',
+    title: 'A new interface',
     text: 'Tabs moved to a sidebar, there is a new Help page, and saved songs are listed before you search. Each screen wipes from the old version to the new one.',
   },
   separation: {

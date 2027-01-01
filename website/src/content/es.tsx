@@ -73,7 +73,7 @@ export const es: Content = {
     fallback: 'Tu navegador no puede reproducir este vídeo.',
   },
   renewed: {
-    title: 'Interfaz renovada en la 2.2.0',
+    title: 'Interfaz renovada',
     text: 'Las pestañas pasan a la izquierda, hay una página de ayuda y las canciones guardadas aparecen antes de buscar. Cada pantalla cambia de la versión anterior (en inglés) a la nueva para que puedas compararlas.',
   },
   separation: {

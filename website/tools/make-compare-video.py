@@ -18,12 +18,12 @@ W, H, FPS = 1600, 1000, 30
 OLD_HOLD, WIPE, NEW_HOLD = 1.8, 1.2, 2.4
 # 語言代碼 → (舊截圖用哪個語言, 標籤字型, 舊版標籤, 新版標籤, 字幕)
 LANGS = {
-    "zh": ("zh", "msjhbd.ttc", "舊版 2.0.0", "新版 2.2.0", "{}:舊版往右掃成新版"),
-    "zh-hans": ("zh", "msyhbd.ttc", "旧版 2.0.0", "新版 2.2.0", "{}:旧版往右扫成新版"),
-    "en": ("en", "msjhbd.ttc", "Before · 2.0.0", "Now · 2.2.0", "{}: the old screen wipes into the new one"),
-    "ja": ("en", "YuGothB.ttc", "旧版 2.0.0", "新版 2.2.0", "{}:旧版から新版へ切り替わる"),
-    "ko": ("en", "malgunbd.ttf", "이전 2.0.0", "새 버전 2.2.0", "{}: 이전 화면이 새 화면으로 바뀝니다"),
-    "es": ("en", "msjhbd.ttc", "Antes · 2.0.0", "Ahora · 2.2.0", "{}: la pantalla antigua pasa a la nueva"),
+    "zh": ("zh", "msjhbd.ttc", "舊版", "新版 2.2.1", "{}:舊版往右掃成新版"),
+    "zh-hans": ("zh", "msyhbd.ttc", "旧版", "新版 2.2.1", "{}:旧版往右扫成新版"),
+    "en": ("en", "msjhbd.ttc", "Before", "Now · 2.2.1", "{}: the old screen wipes into the new one"),
+    "ja": ("en", "YuGothB.ttc", "旧版", "新版 2.2.1", "{}:旧版から新版へ切り替わる"),
+    "ko": ("en", "malgunbd.ttf", "이전", "새 버전 2.2.1", "{}: 이전 화면이 새 화면으로 바뀝니다"),
+    "es": ("en", "msjhbd.ttc", "Antes", "Ahora · 2.2.1", "{}: la pantalla antigua pasa a la nueva"),
 }
 SCREENS = {
     "search": dict(zip(LANGS, ("選歌與歌詞", "选歌与歌词", "Songs and lyrics", "曲と歌詞", "곡과 가사", "Canciones y letra"))),

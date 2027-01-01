@@ -73,7 +73,7 @@ export const zhHans: Content = {
     fallback: '你的浏览器无法播放这个视频。',
   },
   renewed: {
-    title: '2.2.0 界面换新',
+    title: '界面换新',
     text: '标签页移到左侧，多了使用说明页，搜索前就列出本地的歌。画面由旧版（繁体界面）扫成新版，可以直接对比。',
   },
   separation: {
